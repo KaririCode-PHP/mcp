@@ -11,7 +11,9 @@ level is declared.
 
 ## Result
 
-Measured on PHP 8.4.28 and 8.5.13, with the same result on both.
+Measured on PHP 8.4.28 and 8.5.13, and repeated on another machine by
+[CI run 51083607417](https://github.com/KaririCode-PHP/mcp/actions/runs/51083607417) on PHP 8.4.29 and 8.5.14. All four give the
+same result.
 
 | Condition of ADR-002 | Check | Result |
 | --- | --- | --- |
