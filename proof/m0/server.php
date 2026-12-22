@@ -8,13 +8,13 @@ declare(strict_types=1);
 use KaririCode\Mcp\Proof\Codec\Frames;
 use KaririCode\Mcp\Proof\Codec\Protocol;
 use KaririCode\Mcp\Proof\Codec\StdioServer;
-use KaririCode\Mcp\Proof\Codec\WireOutput;
+use KaririCode\Mcp\Proof\Codec\Wire;
 use KaririCode\Mcp\Proof\Server\DiagnosticTools;
 
-// Standard output is set apart before anything else is loaded, so that not
-// even a failure of the autoloader can write among the messages.
-require __DIR__ . '/codec/WireOutput.php';
-$output = WireOutput::claim();
+// The standard streams are set apart before anything else is loaded, so that
+// not even a failure of the autoloader can write among the messages.
+require __DIR__ . '/codec/Wire.php';
+$wire = Wire::claim();
 
 ini_set('error_log', 'php://stderr');
 
@@ -22,4 +22,4 @@ require __DIR__ . '/vendor/autoload.php';
 
 $protocol = new Protocol(tools: new DiagnosticTools(), name: 'kariricode-mcp-m0-proof', version: '0.0.0');
 
-new StdioServer(new Frames(STDIN, $output->stream), $protocol)->run();
+new StdioServer(new Frames($wire->input, $wire->output), $protocol)->run();
