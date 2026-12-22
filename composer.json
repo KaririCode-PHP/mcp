@@ -34,7 +34,7 @@
     },
     "require-dev": {
         "kariricode/authorization": "^5.2.1",
-        "kariricode/idempotency": "dev-main as 1.1.0",
+        "kariricode/idempotency": "^1.1",
         "kariricode/openapi": "^3.1.5"
     },
     "suggest": {
@@ -57,13 +57,6 @@
             "KaririCode\\Mcp\\Tests\\": "tests/"
         }
     },
-    "repositories": [
-        {
-            "type": "vcs",
-            "url": "https://github.com/KaririCode-PHP/idempotency",
-            "no-api": true
-        }
-    ],
     "scripts": {
         "spec-check": "tests/spec_check.sh",
         "cs-check": "kcode cs:fix --check",

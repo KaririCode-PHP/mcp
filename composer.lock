@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "0679e5dc404a3b9f4eeaca164f835a2b",
+    "content-hash": "280b52732af3a5ac94383cec2375d0f2",
     "packages": [
         {
             "name": "kariricode/contract",
@@ -355,16 +355,16 @@
         },
         {
             "name": "kariricode/idempotency",
-            "version": "dev-main",
+            "version": "v1.1.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/KaririCode-PHP/idempotency",
-                "reference": "4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab"
+                "url": "https://github.com/KaririCode-PHP/idempotency.git",
+                "reference": "8575aea1f464846e209f3cafd6be36bf855ba86c"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/idempotency/zipball/4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab",
-                "reference": "4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab",
+                "url": "https://api.github.com/repos/KaririCode-PHP/idempotency/zipball/8575aea1f464846e209f3cafd6be36bf855ba86c",
+                "reference": "8575aea1f464846e209f3cafd6be36bf855ba86c",
                 "shasum": ""
             },
             "require": {
@@ -383,17 +383,16 @@
                 "ext-pdo": "PdoStore: PostgreSQL, MySQL, MariaDB or SQLite 3.24 or later, for a key that commits with the effect it guards",
                 "ext-redis": "RedisStore: phpredis >= 6.0 and Redis >= 5.0, for a store that every node of the application shares"
             },
-            "default-branch": true,
             "type": "library",
             "extra": {
                 "kariricode": {
                     "arfa": {
-                        "version": "1.3",
-                        "level": 1
+                        "level": 1,
+                        "version": "1.3"
                     },
                     "asvs": {
-                        "version": "5.0",
-                        "level": 1
+                        "level": 1,
+                        "version": "5.0"
                     },
                     "spec": "4.8.1",
                     "error-code-range": "IDEM 5500–5599"
@@ -407,72 +406,7 @@
                     "KaririCode\\Idempotency\\": "src/"
                 }
             },
-            "autoload-dev": {
-                "psr-4": {
-                    "KaririCode\\Idempotency\\Tests\\": "tests/"
-                }
-            },
-            "scripts": {
-                "test": [
-                    "kcode test"
-                ],
-                "test-unit": [
-                    "kcode test --testsuite=unit"
-                ],
-                "test-integration": [
-                    "kcode test --testsuite=integration"
-                ],
-                "test-conformance": [
-                    "kcode test --testsuite=conformance"
-                ],
-                "phpstan": [
-                    "kcode run phpstan analyse --no-progress --memory-limit=1G"
-                ],
-                "psalm": [
-                    "kcode run psalm --no-cache --show-info=false"
-                ],
-                "complexity": [
-                    "kcode complexity src tools/complexity-baseline.json"
-                ],
-                "perf-audit": [
-                    "kcode perf:audit"
-                ],
-                "perf-cachegrind": [
-                    "kcode --no-docker perf:cachegrind"
-                ],
-                "mutation": [
-                    "Composer\\Config::disableProcessTimeout",
-                    "kcode run infection --threads=2 --only-covering-test-cases --no-progress --show-mutations=0"
-                ],
-                "security": [
-                    "@composer validate --strict",
-                    "@composer audit --locked",
-                    "@composer audit --locked --working-dir=.kcode",
-                    "kcode secret:scan",
-                    "kcode secret:scan --self-test"
-                ],
-                "sbom": [
-                    "kcode sbom sbom.cdx.json"
-                ],
-                "cs-check": [
-                    "kcode cs:fix --check"
-                ],
-                "cs-fix": [
-                    "kcode cs:fix"
-                ],
-                "check": [
-                    "@cs-check",
-                    "@phpstan",
-                    "@psalm",
-                    "@complexity",
-                    "@perf-audit",
-                    "@test",
-                    "@mutation"
-                ],
-                "assure": [
-                    "kcode assure"
-                ]
-            },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "MIT"
             ],
@@ -487,11 +421,11 @@
             "description": "Idempotency-Key for HTTP APIs on KaririCode: a retried POST or PATCH runs once and its response is replayed, a reused key is refused with 422 and a request still in flight with 409, as draft-ietf-httpapi-idempotency-key-header asks, over an atomic store in memory or in Redis.",
             "homepage": "https://github.com/KaririCode-PHP/idempotency",
             "keywords": [
+                "KaririCode",
                 "http-api",
                 "idempotency",
                 "idempotency-key",
                 "idempotent",
-                "kariricode",
                 "middleware",
                 "psr-15",
                 "redis",
@@ -500,10 +434,10 @@
             ],
             "support": {
                 "issues": "https://github.com/KaririCode-PHP/idempotency/issues",
-                "source": "https://github.com/KaririCode-PHP/idempotency",
-                "security": "https://github.com/KaririCode-PHP/idempotency/security/policy"
+                "security": "https://github.com/KaririCode-PHP/idempotency/security/policy",
+                "source": "https://github.com/KaririCode-PHP/idempotency"
             },
-            "time": "2026-12-22T20:32:10+00:00"
+            "time": "2026-12-22T21:28:50+00:00"
         },
         {
             "name": "kariricode/openapi",
@@ -925,18 +859,9 @@
             "time": "2023-04-11T06:14:47+00:00"
         }
     ],
-    "aliases": [
-        {
-            "package": "kariricode/idempotency",
-            "version": "dev-main",
-            "alias": "1.1.0",
-            "alias_normalized": "1.1.0.0"
-        }
-    ],
+    "aliases": [],
     "minimum-stability": "stable",
-    "stability-flags": {
-        "kariricode/idempotency": 20
-    },
+    "stability-flags": {},
     "prefer-stable": true,
     "prefer-lowest": false,
     "platform": {

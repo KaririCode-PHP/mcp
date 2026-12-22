@@ -56,7 +56,7 @@ It is not a client, and it has no resources, prompts or HTTP. The MCP server of
 - An identity that the host checked, a `ContextStorage` that holds it, and a `RateLimiter`, all three of
   [kariricode/contract](https://github.com/KaririCode-PHP/contract). A PSR-3 logger.
 - For the adapters: `kariricode/openapi` (schemas), `kariricode/authorization` (decisions) and `kariricode/idempotency`
-  1.1 (keys), which is not released yet.
+  1.1 or later (keys).
 
 ## Installation
 

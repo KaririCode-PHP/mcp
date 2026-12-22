@@ -58,7 +58,6 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 3. **An independent review.** The one who wrote the slice wrote its tests.
 4. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
 5. **Two callers in one process.** The rate is of the subject of the identity. Before HTTP it has to be of its tenant too.
-6. **`kariricode/idempotency` 1.1.0.** It is not released, and the lock file pins a commit of its `main`.
 
 ## How to repeat it
 
