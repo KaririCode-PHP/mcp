@@ -6,8 +6,8 @@
 ## Context
 
 KC-AI-007-R09 asks for a deadline and an execution budget. PHP cannot interrupt, from inside its own process, a tool
-that never asks for the time. The audit of slice M0 also left two points open: a client that stops reading can block
-the server while it writes, and a child process inherits the streams of the protocol.
+that never asks for the time. Slice M0 also left two points open: a client that stops reading can block the server while
+it writes, and a child process inherits the streams of the protocol.
 
 ## Decision
 
@@ -37,4 +37,5 @@ the server while it writes, and a child process inherits the streams of the prot
 
 ## References
 
-- [KC-AI-007](../spec/KC-AI-007.md), requirement R09, and findings A5 and A7 of the audit of slice M0.
+- [KC-AI-007](../spec/KC-AI-007.md), requirement R09, and
+  [what slice M0 left to slice M1](../quality/M0-CODEC-PROOF.md#what-is-left-to-slice-m1).
