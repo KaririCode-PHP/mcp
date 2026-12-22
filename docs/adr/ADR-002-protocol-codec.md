@@ -45,6 +45,8 @@ No runtime code is admitted before the proof passes (KC-AI-007-R01, R05).
 This record is reviewed if the proof fails, or when `mcp/schema` has its first
 tagged release.
 
+The proof passed on 2026-12-22 ([record](../quality/M0-CODEC-PROOF.md)).
+
 ## Consequences
 
 - The package keeps zero third-party runtime dependencies.

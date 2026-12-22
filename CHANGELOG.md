@@ -14,6 +14,9 @@ for released APIs and Conventional Commits.
   SDK is a peer in the compatibility proof.
 - Accept ADR-003: a tool with an effect requires an idempotency key, carried as the
   MCP extension `org.kariricode/idempotency`.
+- Pass slice M0, the compatibility proof of the codec that ADR-002 asks for: the official
+  schema, the official conformance framework and the client of the official SDK
+  accept it over stdio, on PHP 8.4 and 8.5. It lives in `proof/m0`, outside the package.
 
 ### Changed
 

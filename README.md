@@ -73,7 +73,7 @@ or production credentials.
 
 ## Limits
 
-No executable MCP server, selected SDK or transport certification exists. HTTP/OAuth, provider integrations and legacy support require separate evidence. Deprecated protocol features are not automatically treated as removed. This is not a certified implementation.
+The package has no executable MCP server yet, and no transport certification exists. The server in [`proof/m0`](proof/m0/README.md) only tests the codec; its [record](docs/quality/M0-CODEC-PROOF.md) says what it proves and what it does not. HTTP/OAuth, provider integrations and legacy support require separate evidence. Deprecated protocol features are not automatically treated as removed. This is not a certified implementation.
 
 ## Architecture
 
