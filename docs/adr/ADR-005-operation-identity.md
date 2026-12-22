@@ -32,6 +32,17 @@ A key identifies an intended effect. An intention does not become another one be
 4. **The rules stay in `kariricode/idempotency`.** That component gains the transactional store and the outcome of an
    expired result. This package gains only an adapter, in `Integration/`.
 
+## Settled in Slice M1
+
+- The port is `EffectHandler`: one effect under one key. Its answer is one of the four of the table, and the type of a
+  result can only be made by the check of the tool.
+- `OnceInTransaction` implements it with `kariricode/idempotency`, around a handler that knows nothing of keys. A use
+  case that already keeps its key in its transaction implements the port itself, as the books lab does.
+- The result is checked before the commit. One that does not fit undoes the effect, and the key stays free.
+- A rollback can fail too. The transaction is then open until its connection ends, and a later call of the same server
+  would read what was never committed. So the client reads an internal error, never a refusal, and the server ends.
+- A stored result that a later version of the tool cannot read is not sent. The answer is `already_ran`.
+
 ## Consequences
 
 - A server that dies after the commit and before the answer loses nothing: the repeated call finds the result.

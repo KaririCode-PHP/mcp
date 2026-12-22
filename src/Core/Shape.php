@@ -1,0 +1,297 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Core;
+
+use Closure;
+use KaririCode\Mcp\Exception\UnsupportedTypeException;
+use KaririCode\Serializer\ValueObject\JsonObject;
+
+/**
+ * What a JSON Schema asks of a value, in two forms made together: the schema,
+ * and the rule that runs. It has only what the types of a tool and the members
+ * of a request need, so it is not a validator of JSON Schema. A broken rule
+ * comes back as text with the path of the member, in names of the schema: a
+ * name that the client chose is written as "*".
+ *
+ * Preconditions: a value comes from StrictJsonReader, which keeps {} apart
+ * from [], or from ToolType::write().
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $shape = Shape::closed(['number' => Shape::integer(least: 1)], required: ['number']);
+ *     $shape->schema;                                             // {"type":"object","properties":{"number":…},"required":["number"],"additionalProperties":false}
+ *     $shape->broken(new JsonObject(['number' => 0]), 'input');   // input.number is less than 1
+ *
+ * References: JSON Schema 2020-12 validation §6; RFC 7493 §2.2; ADR-004.
+ *
+ * @internal
+ */
+final readonly class Shape
+{
+    /** The largest integer that every JSON reader keeps, because a double does. */
+    public const int MOST = 9_007_199_254_740_991;
+
+    /**
+     * The patterns that mean the same in PCRE and in ECMA-262, where JSON
+     * Schema takes them from: literals, classes that list their characters,
+     * plain groups, alternatives, anchors and quantifiers.
+     */
+    private const string PORTABLE = '~\A(?:[^\\\\^$.*+?()\[\]{}|]|\\\\[\\\\^$.*+?()\[\]{}|/]|[\^$|)]|\((?![?*])|\(\?:|\[\^?(?:[^\\\\\[\]]|\\\\[\\\\^$.*+?()\[\]{}|/-])+\]|(?:[*+?]|\{\d+(?:,\d*)?\})\??(?![*+?{]))*+\z~u';
+
+    /**
+     * @param Closure(mixed, string): ?string $rule
+     */
+    private function __construct(
+        public JsonObject $schema,
+        private Closure $rule,
+    ) {}
+
+    /**
+     * @throws UnsupportedTypeException for a pattern that another reader of the schema could understand in another way
+     */
+    public static function text(int $least = 0, ?int $most = null, ?string $pattern = null): self
+    {
+        $expression = $pattern === null ? null : self::expression($pattern);
+        $schema = ['type' => 'string', 'minLength' => $least, 'maxLength' => $most, 'pattern' => $pattern];
+
+        return new self(self::schema($schema, omit: ['minLength' => 0]), static fn(mixed $value, string $path): ?string => match (true) {
+            !is_string($value) => "{$path} is not a string",
+            $least > 0 && self::length($value) < $least => "{$path} has less than {$least} characters",
+            $most !== null && self::length($value) > $most => "{$path} has more than {$most} characters",
+            $expression !== null && preg_match($expression, $value) !== 1 => "{$path} does not match {$pattern}",
+            default => null,
+        });
+    }
+
+    /**
+     * An integer that every reader keeps. JSON Schema counts 1.0 as one, and
+     * so does this: canonical JSON writes both as 1.
+     */
+    public static function integer(int $least = -self::MOST, int $most = self::MOST): self
+    {
+        return new self(self::schema(['type' => 'integer', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
+            !is_int($value) && !(is_float($value) && floor($value) === $value) => "{$path} is not an integer",
+            default => self::outside(value: $value, least: $least, most: $most, path: $path),
+        });
+    }
+
+    public static function number(int|float|null $least = null, int|float|null $most = null): self
+    {
+        return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
+            !is_int($value) && !(is_float($value) && is_finite($value)) => "{$path} is not a number",
+            default => self::outside(value: $value, least: $least, most: $most, path: $path),
+        });
+    }
+
+    public static function flag(): self
+    {
+        return new self(self::schema(['type' => 'boolean']), static fn(mixed $value, string $path): ?string => is_bool($value) ? null : "{$path} is not true or false");
+    }
+
+    /**
+     * An id as MessageReader::id() takes it, which is narrower than the schema.
+     */
+    public static function id(): self
+    {
+        return new self(self::schema(['type' => ['string', 'integer']]), static fn(mixed $value, string $path): ?string => is_int($value) || is_string($value)
+            ? null
+            : "{$path} is not a string or a 64-bit integer in plain digits");
+    }
+
+    public static function oneOf(int|string ...$values): self
+    {
+        $values = array_values($values);
+
+        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(needle: self::plain($value), haystack: $values, strict: true)
+            ? null
+            : "{$path} is not one of: " . implode(', ', $values));
+    }
+
+    /**
+     * The value, with a number like 1.0 as the integer that it is. A float that
+     * is larger than every integer here stays what it is: PHP would cast it to
+     * any integer at all.
+     */
+    public static function plain(mixed $value): mixed
+    {
+        return is_float($value) && floor($value) === $value && abs($value) <= self::MOST ? (int) $value : $value;
+    }
+
+    public static function listOf(self $item): self
+    {
+        return new self(self::schema(['type' => 'array', 'items' => $item->schema]), static fn(mixed $value, string $path): ?string => is_array($value) && array_is_list($value)
+            ? self::brokenItem(items: $value, item: $item, path: $path)
+            : "{$path} is not an array");
+    }
+
+    /**
+     * An object that takes other names too, as the metadata of a request does.
+     *
+     * @param array<array-key, self> $members  what each member that the schema names has to be, when it is there
+     * @param list<string>           $required the members that have to be there
+     * @param self|null              $others   what any other member has to be, or null when it may be anything
+     */
+    public static function object(array $members = [], array $required = [], ?self $others = null): self
+    {
+        $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => $others?->schema]);
+
+        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
+            ?? self::brokenMember(value: $value, members: $members, others: $others, path: $path));
+    }
+
+    /**
+     * An object that takes the names it declares, and no other.
+     *
+     * @param array<array-key, self> $members
+     * @param list<string>           $required
+     */
+    public static function closed(array $members = [], array $required = []): self
+    {
+        $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => false]);
+        $names = $members === [] ? 'it takes none' : 'it takes: ' . implode(', ', array_keys($members));
+
+        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
+            ?? (self::undeclared($value, $members) ? "{$path} has a name that is not declared; {$names}" : self::brokenMember(value: $value, members: $members, others: null, path: $path)));
+    }
+
+    /** The same value, or null. */
+    public function orNull(): self
+    {
+        $null = new JsonObject(['type' => 'null']);
+
+        return new self(new JsonObject(['anyOf' => [$this->schema, $null]]), fn(mixed $value, string $path): ?string => $value === null ? null : $this->broken($value, $path));
+    }
+
+    /**
+     * The same rule, with what a person or a model reads about it.
+     *
+     * @param array<string, mixed> $annotations
+     */
+    public function described(array $annotations): self
+    {
+        return new self(new JsonObject([...$this->schema->members, ...$annotations]), $this->rule);
+    }
+
+    /**
+     * The first rule that the value breaks, or null when it has this shape.
+     */
+    public function broken(mixed $value, string $path): ?string
+    {
+        return ($this->rule)($value, $path);
+    }
+
+    private static function outside(int|float $value, int|float|null $least, int|float|null $most, string $path): ?string
+    {
+        return match (true) {
+            $least !== null && $value < $least => "{$path} is less than {$least}",
+            $most !== null && $value > $most => "{$path} is more than {$most}",
+            default => null,
+        };
+    }
+
+    /** The characters of the text, as JSON Schema counts them, and not its bytes. */
+    private static function length(string $value): int
+    {
+        return strlen($value) - (int) preg_match_all('/[\x80-\xBF]/', $value);
+    }
+
+    /**
+     * @return non-empty-string
+     */
+    private static function expression(string $pattern): string
+    {
+        $expression = '~' . str_replace(search: '~', replace: '\~', subject: $pattern) . '~Du';
+
+        return preg_match(self::PORTABLE, $pattern) === 1 && @preg_match($expression, '') !== false
+            ? $expression
+            : throw UnsupportedTypeException::because("The pattern {$pattern}", 'it has to mean the same in PCRE and in ECMA-262: list the characters of each class, and escape only what has a meaning');
+    }
+
+    /**
+     * @param array<string, mixed> $keywords
+     * @param array<string, mixed> $omit     the values that say nothing
+     */
+    private static function schema(array $keywords, array $omit = []): JsonObject
+    {
+        return new JsonObject(array_filter(array: $keywords, callback: static fn(mixed $value, string $name): bool => $value !== null && $value !== ($omit[$name] ?? null), mode: ARRAY_FILTER_USE_BOTH));
+    }
+
+    /**
+     * @param array<array-key, self> $members
+     * @param list<string>           $required
+     * @param array<string, mixed>   $others
+     */
+    private static function members(array $members, array $required, array $others): JsonObject
+    {
+        return self::schema([
+            'type' => 'object',
+            'properties' => $members === [] ? null : new JsonObject(array_map(static fn(self $member): JsonObject => $member->schema, $members)),
+            'required' => $required === [] ? null : $required,
+            ...$others,
+        ]);
+    }
+
+    /**
+     * @param list<string> $required
+     */
+    private static function missing(mixed $value, array $required, string $path): ?string
+    {
+        if (!$value instanceof JsonObject) {
+            return "{$path} is not an object";
+        }
+
+        /** @var string|null $missing Psalm 6.19 has no signature for array_find() */
+        $missing = array_find($required, static fn(string $name): bool => !array_key_exists($name, $value->members));
+
+        return $missing === null ? null : "{$path} has no {$missing}";
+    }
+
+    /**
+     * @param array<array-key, self> $members
+     */
+    private static function undeclared(mixed $value, array $members): bool
+    {
+        return $value instanceof JsonObject && array_diff_key($value->members, $members) !== [];
+    }
+
+    /**
+     * @param list<mixed> $items
+     */
+    private static function brokenItem(array $items, self $item, string $path): ?string
+    {
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
+        foreach ($items as $value) {
+            $broken = $item->broken($value, "{$path}[]");
+
+            if ($broken !== null) {
+                return $broken;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<array-key, self> $members
+     */
+    private static function brokenMember(mixed $value, array $members, ?self $others, string $path): ?string
+    {
+        /** @var mixed $member Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
+        foreach ($value instanceof JsonObject ? $value->members : [] as $name => $member) {
+            $known = $members[$name] ?? null;
+            $broken = $known === null ? $others?->broken($member, "{$path}.*") : $known->broken($member, "{$path}.{$name}");
+
+            if ($broken !== null) {
+                return $broken;
+            }
+        }
+
+        return null;
+    }
+}

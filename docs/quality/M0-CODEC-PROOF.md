@@ -6,9 +6,8 @@
 - Evidence: [`proof/m0`](../../proof/m0/README.md), repeated by the job "Codec proof" of CI on each change, which
   keeps what each check said, with SHA-256 sums, for 90 days
 
-This is the record of a proof, not of a runtime. The package has no code yet, the
-[traceability matrix](../../tests/traceability.csv) keeps every runtime test as `NOT_RUN`, and no ARFA or ASVS
-level is declared.
+This is the record of a proof, not of a runtime, and no ARFA or ASVS level is declared. Since slice M1 the codec is in
+`src/Core/Codec`, and the proof runs against it there. What it had left open is in the [record of slice M1](M1-RUNTIME.md).
 
 ## The profile
 

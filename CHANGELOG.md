@@ -7,6 +7,23 @@ for released APIs and Conventional Commits.
 
 ### Added
 
+- Serve the registered tools of an application over stdio, in the revision
+  `2026-07-28` of MCP: `McpServer`, `ToolRegistry`, `ReadingTool` and `ChangingTool`.
+- Generate the two schemas of a tool from its PHP types, closed at every depth, with
+  `Integration\OpenApi\TypedObject`. A differential test compares them with an
+  independent validator (`proof/m1`).
+- Decide each call and each repeated call through the port `Authority`, with an adapter
+  for `kariricode/authorization`. The list shows only what the caller may call.
+- Run an effect once for each key, in one transaction with its result, through the port
+  `EffectHandler` and the adapter `OnceInTransaction` for `kariricode/idempotency`.
+- End the server when the transaction of an effect could not be rolled back, after an
+  internal error: a later call would read what was never committed.
+- End a server that passes its limit of time, memory, writing or child processes, with
+  everything that it started: `Supervisor` and `bin/mcp-supervise`.
+- Bound the names of a message, and the time that an answer waits for a client that
+  does not read.
+- Record the evidence of slice M1 in `docs/quality/M1-RUNTIME.md`. The slice is in
+  review, and no level is declared.
 - Establish the English v0.3.0 draft specifications, acceptance oracles and
   component ownership before runtime implementation.
 - Document the applicable KaririCode Specification and evidence requirements.
@@ -19,19 +36,19 @@ for released APIs and Conventional Commits.
   outside the package. Slice M0 is admitted for the profile in the record of the
   proof, which also says what two independent reviews found, what was corrected and
   what is left. It is not a runtime, nor a claim of conformance with MCP.
-
 - Accept the entry gate of slice M1: the reuse review, the new types with their
   reasons, the acceptance criteria and the threat model in `SECURITY.md`.
-  Every control of that model is planned, and none has evidence yet.
 - Decide that tools publish closed schemas that agree with the validation (ADR-004),
   that time never makes a used key new (ADR-005) and that a supervisor is mandatory
   (ADR-006). KC-AI-007-R03, R08 and R09 say so.
 
 ### Changed
 
+- Move the codec from `proof/m0` to `src/Core/Codec`. The proof runs against it there.
+- Write the log to PSR-3 and require `psr/log`. No KaririCode component implements the
+  logger interface of Contract.
 - Make `composer.json` the manifest of the future library, with Contract, Exception and
   Serializer as its only packages, and add the configuration of the quality tools.
-  There is still no runtime code.
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
 - Give ADR-001 the five sections of a decision record. Its decision is the same.

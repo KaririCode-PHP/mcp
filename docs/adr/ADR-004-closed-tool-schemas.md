@@ -28,6 +28,16 @@ but it ignores a name that the object does not have. A client could then send a 
 6. Arguments that fail are a tool execution error, with `isError` and no value repeated. A result that fails is an
    internal error. The handler does not run in the first case, and the result does not leave in the second.
 
+## Settled in Slice M1
+
+- `kariricode/openapi` generates the schema of a class. An adapter follows that schema and the class side by side, puts
+  every object in its place and closes it. What one side has and the other cannot keep stops the registration.
+- The published schema and the rule that runs are made together, one from the other (`Shape`). The differential test in
+  [`proof/m1`](../../proof/m1/README.md) compares them with an independent validator.
+- A pattern is taken only when PCRE and ECMA-262 read it alike: literals, listed classes, plain groups, alternatives,
+  anchors and quantifiers. `\d`, `.` and look-around are refused.
+- The schemas stay in the core without `kariricode/openapi`. Another source of types implements the port `ToolType`.
+
 ## Consequences
 
 - The package does not become a validator of JSON Schema. It reads only the schemas that it generated.

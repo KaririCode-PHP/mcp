@@ -1,0 +1,106 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Tests\Support;
+
+use LogicException;
+
+/**
+ * A program that a test starts and talks to, line by line.
+ */
+final class Program
+{
+    /** @var resource */
+    private readonly mixed $process;
+
+    /** @var array<int, resource> */
+    private array $pipes = [];
+
+    private string $buffer = '';
+
+    private int $exitCode = -1;
+
+    /**
+     * @param list<string>          $command
+     * @param array<string, string> $environment
+     */
+    public function __construct(array $command, array $environment = [])
+    {
+        $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $this->pipes, env_vars: [...getenv(), ...$environment]);
+        $this->process = is_resource($process) ? $process : throw new LogicException('The program did not start.');
+    }
+
+    /**
+     * The server of tests/Support/server.php.
+     *
+     * @param array<string, string> $environment
+     */
+    public static function server(array $environment): self
+    {
+        return new self([PHP_BINARY, __DIR__ . '/server.php'], $environment);
+    }
+
+    public function write(string $line): void
+    {
+        fwrite($this->pipes[0], $line . "\n");
+    }
+
+    public function closeInput(): void
+    {
+        fclose($this->pipes[0]);
+        unset($this->pipes[0]);
+    }
+
+    /** The next line, or null when the program ended its output without one. */
+    public function line(float $seconds = 20.0): ?string
+    {
+        $end = microtime(true) + $seconds;
+
+        while (!str_contains($this->buffer, "\n")) {
+            $read = [$this->pipes[1]];
+            $none = null;
+
+            if (microtime(true) > $end) {
+                throw new LogicException('The program said nothing in time.');
+            }
+
+            if (stream_select($read, $none, $none, 0, 100_000) > 0) {
+                $bytes = (string) fread($this->pipes[1], 65_536);
+
+                if ($bytes === '' && feof($this->pipes[1])) {
+                    return null;
+                }
+
+                $this->buffer .= $bytes;
+            }
+        }
+
+        [$line, $this->buffer] = explode("\n", $this->buffer, 2);
+
+        return $line;
+    }
+
+    /** Waits for the end, and gives what is left on standard error. */
+    public function end(): string
+    {
+        if (isset($this->pipes[0])) {
+            $this->closeInput();
+        }
+
+        $errors = (string) stream_get_contents($this->pipes[2]);
+        $this->exitCode = proc_close($this->process);
+
+        return $errors;
+    }
+
+    public function exitCode(): int
+    {
+        return $this->exitCode;
+    }
+
+    public function signal(int $signal): void
+    {
+        proc_terminate($this->process, $signal);
+    }
+}

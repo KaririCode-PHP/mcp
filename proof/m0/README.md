@@ -32,8 +32,7 @@ With `--official` it also asks the framework and the SDK, in about ten minutes. 
 
 | File | Role |
 | --- | --- |
-| `codec/` | The codec: standard streams, framing, reader, writer, shapes, protocol and the stdio server. Its only dependency is `kariricode/serializer` |
-| `server.php`, `server/` | A server with the tools that the framework calls and those that put the codec under stress |
+| `server.php`, `server/` | A server over the codec of `src/`, with the tools that the framework calls and those that put the codec under stress |
 | `cases.json` | Messages and the exact frames that answer them, for any test runner |
 | `wire-vectors.json` | Lines that any server of this revision with tools answers alike. Devkit has the same file |
 | `check.py` | First condition: the frames, the framing, cancellation, limits and the official schema. It shares no code with the codec |

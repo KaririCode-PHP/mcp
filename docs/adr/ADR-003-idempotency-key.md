@@ -75,6 +75,17 @@ attempt. A model neither sees nor writes it.
 - The format of the key is settled with the code of slice M1. Its retention is in
   [ADR-005](ADR-005-operation-identity.md).
 
+## Settled in Slice M1
+
+- **The form of the key** is the one of `kariricode/idempotency`: 16 to 255 letters, digits, `-`, `.`, `_` or `~`. A UUID
+  has it. Any other value is `-32602`.
+- **The key belongs to one caller of one tenant.** Both come from the identity of the host. The digest covers the name of
+  the tool and the arguments in canonical JSON, so a key that is used with another tool is a conflict too.
+- **The answers `conflict`, `unknown` and `already_ran`** are results with `isError`. Their `_meta` has
+  `"org.kariricode/idempotency": {"state": "unknown"}`, so a client does not have to read the text.
+- **A tool cannot be registered without saying whether it has an effect.** There are two classes, `ReadingTool` and
+  `ChangingTool`, and no third one.
+
 ## Alternatives Considered
 
 - **An argument of the tool.** Any client could send it. Rejected: the model writes the

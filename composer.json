@@ -1,6 +1,6 @@
 {
     "name": "kariricode/mcp",
-    "description": "Application-facing Model Context Protocol server over stdio, with registered tools and authorization before each call. Specification draft: it has no runtime yet.",
+    "description": "Application-facing Model Context Protocol server over stdio: closed schemas from PHP types, authorization on every call and one effect for each key.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -29,8 +29,23 @@
         "php": "^8.4",
         "kariricode/contract": "^2.17",
         "kariricode/exception": "^2.2",
-        "kariricode/serializer": "^3.3"
+        "kariricode/serializer": "^3.3",
+        "psr/log": "^3.0"
     },
+    "require-dev": {
+        "kariricode/authorization": "^5.2.1",
+        "kariricode/idempotency": "dev-main as 1.1.0",
+        "kariricode/openapi": "^3.1.5"
+    },
+    "suggest": {
+        "ext-posix": "Ends a supervised server with all that it started (bin/mcp-supervise)",
+        "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority",
+        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1)",
+        "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject"
+    },
+    "bin": [
+        "bin/mcp-supervise"
+    ],
     "autoload": {
         "psr-4": {
             "KaririCode\\Mcp\\": "src/"
@@ -38,11 +53,19 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "KaririCode\\Mcp\\Proof\\Server\\": "proof/m0/server/",
             "KaririCode\\Mcp\\Tests\\": "tests/"
         }
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/KaririCode-PHP/idempotency",
+            "no-api": true
+        }
+    ],
     "scripts": {
-        "spec-check": "kcode --no-docker spec:check",
+        "spec-check": "tests/spec_check.sh",
         "cs-check": "kcode cs:fix --check",
         "cs-fix": "kcode cs:fix",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
@@ -73,7 +96,6 @@
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "check": [
-            "@spec-check",
             "@cs-check",
             "@phpstan",
             "@psalm",

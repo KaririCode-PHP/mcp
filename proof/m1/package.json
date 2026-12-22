@@ -1,0 +1,10 @@
+{
+  "name": "kariricode-mcp-m1-proof",
+  "description": "Pins the independent validator of the differential test of slice M1. Never published.",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "ajv": "8.20.0"
+  }
+}

@@ -1,0 +1,87 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\ValueObject;
+
+use KaririCode\Mcp\Contract\ToolType;
+use KaririCode\Mcp\Exception\InvalidResultException;
+use KaririCode\Mcp\Exception\RefusedValueException;
+use KaririCode\Serializer\Core\StrictJsonReader;
+use KaririCode\Serializer\Exception\MalformedPayloadException;
+use KaririCode\Serializer\ValueObject\JsonObject;
+
+/**
+ * The effect that a call intends: the key that the client chose for it, and the
+ * digest of what it asks. The same key with another digest is another request.
+ *
+ * Preconditions: the key has the form that ADR-003 gives it.
+ *
+ * Thread-safety: belongs to one call.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $claim = $this->idempotency->begin(new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
+ *
+ * References: KC-AI-007-R08; ADR-003, ADR-005; RFC 8785.
+ *
+ * @api
+ */
+final readonly class Operation
+{
+    /** The MCP extension that carries the key (ADR-003). */
+    public const string EXTENSION = 'org.kariricode/idempotency';
+
+    /** Where the key is in params._meta. */
+    public const string KEY_NAME = 'org.kariricode/idempotencyKey';
+
+    /** The unreserved characters of RFC 3986, 16 to 255 of them: a UUID has this form. */
+    private const string KEY_FORM = '/\A[A-Za-z0-9\-._~]{16,255}\z/';
+
+    /**
+     * @param string           $digest SHA-256 of the tool and its arguments in canonical JSON
+     * @param ToolType<object> $output
+     */
+    public function __construct(
+        public string $tool,
+        public string $key,
+        public string $digest,
+        public Invocation $invocation,
+        private ToolType $output,
+    ) {}
+
+    /** The value as a key, or null when it has not the form of one. */
+    public static function key(mixed $value): ?string
+    {
+        return is_string($value) && preg_match(self::KEY_FORM, $value) === 1 ? $value : null;
+    }
+
+    /**
+     * Checks what the effect returned. Call it before the transaction commits:
+     * a result that nobody could read again undoes the effect.
+     *
+     * @throws InvalidResultException
+     */
+    public function check(object $output): CheckedResult
+    {
+        return CheckedResult::of(output: $output, type: $this->output, bytes: $this->invocation->budget->resultBytes);
+    }
+
+    /**
+     * The result that was stored by check(), or null when it does not fit the
+     * tool any more: the operation ran, and a later version of the tool cannot
+     * say what it returned.
+     */
+    public function stored(string $json): ?CheckedResult
+    {
+        try {
+            $value = StrictJsonReader::read(json: $json, format: 'stored result');
+
+            return $value instanceof JsonObject ? $this->check($this->output->read($value)) : null;
+        } catch (MalformedPayloadException|RefusedValueException|InvalidResultException) {
+            return null;
+        }
+    }
+}
