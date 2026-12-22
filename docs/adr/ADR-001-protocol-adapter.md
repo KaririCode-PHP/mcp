@@ -1,6 +1,7 @@
 # ADR 0001 — Protocol adapter and supported revision
 
-Status: proposed; no implementation or SDK selection admitted.
+Status: proposed; no implementation or SDK selection admitted. The choice between
+the SDK and a codec of our own is settled by [ADR-002](ADR-002-protocol-codec.md).
 
 ## Context
 

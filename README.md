@@ -135,6 +135,7 @@ The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
 - [KC-AI-007 — Application MCP](docs/specifications/KC-AI-007.md)
 - [Trust boundaries](docs/architecture/TRUST_BOUNDARIES.md)
 - [ADR-001 — Protocol adapter](docs/adr/ADR-001-protocol-adapter.md)
+- [ADR-002 — Protocol codec](docs/adr/ADR-002-protocol-codec.md)
 - [Traceability](tests/traceability.csv)
 - [Modern request fixtures](tests/fixtures/modern-requests.json)
 - [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
