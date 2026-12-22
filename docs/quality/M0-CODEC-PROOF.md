@@ -44,7 +44,9 @@ four P0 defects.
 
 ## Result
 
-Measured on PHP 8.4.28 and 8.5.13, with the same result on both.
+Measured on PHP 8.4.28 and 8.5.13, and repeated on another machine by
+[CI run 51099264977](https://github.com/KaririCode-PHP/mcp/actions/runs/51099264977) on PHP 8.4.29 and 8.5.14. All four give the
+same result.
 
 | Condition of ADR-002 | Check | Result |
 | --- | --- | --- |
@@ -63,8 +65,9 @@ condition is more than its name says:
   serves none of those, and refuses the shape of none of the others.
 - **The connection.** Framing, limits, memory, order of the answers, and cancellation behind up to 1,500 requests.
 - **Published examples.** The 129 of the specification keep their values, and its requests are served.
-- **Shared vectors.** The 35 lines of [`wire-vectors.json`](../../proof/m0/wire-vectors.json), which Devkit answers to
-  as well (SHA-256 `21c05b4862091ec033c3d454513f33e719fb01e5f44d1ada0d98b5a48f7ea7fc`).
+- **Shared vectors.** The 35 lines of [`wire-vectors.json`](../../proof/m0/wire-vectors.json) (SHA-256
+  `21c05b4862091ec033c3d454513f33e719fb01e5f44d1ada0d98b5a48f7ea7fc`). Devkit 1.12.0 answers 19 of them in another way,
+  and [devkit#100](https://github.com/KaririCode-PHP/devkit/pull/100) corrects it.
 
 **A proof has to be able to fail.** Thirty defects are put into the codec, one at a time, those of the review among
 them. Each one has to break the check that is there for it, by name: a crash, a timeout or another failure does
