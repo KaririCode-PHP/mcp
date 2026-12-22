@@ -1,31 +1,86 @@
 # Record of slice M0: the compatibility proof of the codec
 
 - Date: 2026-12-22
-- Status: `PASS` for the three conditions of [ADR-002](../adr/ADR-002-protocol-codec.md), in the scope below
+- Status: `PARTIAL`. The checks pass, and the slice stays open until the independent review is repeated on the
+  corrected codec and the maintainer accepts this record
 - Requirements: KC-AI-007-R01 and R05
-- Evidence: [`proof/m0`](../../proof/m0/README.md), repeated by the job "Codec proof" of CI on each change
+- Evidence: [`proof/m0`](../../proof/m0/README.md), repeated by the job "Codec proof" of CI on each change, which
+  keeps what each check said, with SHA-256 sums, for 90 days
 
 This is the record of a proof, not of a runtime. The package has no code yet, the
 [traceability matrix](../../tests/traceability.csv) keeps every runtime test as `NOT_RUN`, and no ARFA or ASVS
 level is declared.
 
+## What the independent review found
+
+The first version of this proof passed, and this record called the slice done. An independent review of the
+same day repeated the checks with the same result, asked other questions, and found defects that no check
+looked for:
+
+| Finding | What the codec did | What it does now |
+| --- | --- | --- |
+| M0-A1, P0 | It answered the id `9007199254740993e0` as `9007199254740992` | A number with a fraction or an exponent is no id: `-32600`, without an id |
+| M0-A2, P0 | It took the id `1.00000000000000001` as `1` | The same |
+| M0-A3, P0 | A message with two `id` members was refused under the last one, which a second, lax parser had read | There is one parser. What it refuses is answered without an id |
+| M0-A4, P0 | `"sampling": false` declared sampling | A capability is an object, and any other value is `-32602` |
+| M0-A5, P1 | It accepted `"logLevel": false` | Every member that the schema names for a request is checked, at every level |
+| M0-A6, P1 | With 64 requests waiting, a cancellation was seen after 10 s | Up to 1,024 lines or 8 MiB are read ahead. Behind more than that it is still late, and the server says so |
+| M0-A7, M1 | A client that stops reading its answers keeps the server alive after it closes the input | The same: [left to M1](#what-is-left-to-slice-m1) |
+| M1-A1, M1 | It serves arguments that the schema of the tool refuses | The same: [left to M1](#what-is-left-to-slice-m1) |
+
+Three more came up while the review was answered, and are corrected too:
+
+- A progress token past 2^53 got no progress at all: the writer refused the integer, and the server dropped
+  the notification.
+- A child process of a tool could read the next message of the client from standard input, and that message
+  was never answered.
+- What waited was kept decoded, and the values of a message can take 30 times the memory of its text: 64
+  messages of 1 MiB took 297 MiB. They now wait as text, and the same messages take 126 MiB.
+
+**Why the first proof missed them.** Its requests changed at random never wrote an id in another spelling and
+never changed the inside of a capability. Its count of noticed defects took any failure for a detection, a
+crash or a timeout included. And the two official tools do not look there: neither of them notices any of the
+four P0 defects.
+
 ## Result
 
-Measured on PHP 8.4.28 and 8.5.13, and repeated on another machine by
-[CI run 51083607417](https://github.com/KaririCode-PHP/mcp/actions/runs/51083607417) on PHP 8.4.29 and 8.5.14. All four give the
-same result.
+Measured on PHP 8.4.28 and 8.5.13, with the same result on both.
 
 | Condition of ADR-002 | Check | Result |
 | --- | --- | --- |
-| The messages validate against the official schema | 412 checks: exact frames, framing, limits, cancellation, the 129 published examples, and 20,000 requests changed at random, of which the schema refuses 12,905 | `PASS`: the codec serves none that the schema refuses, and refuses the shape of none that it takes |
-| The conformance framework accepts the server | The 9 required scenarios of what the server offers, and 1 that the framework does not score yet, with one process for all requests and with one per request | `PASS`: 51 checks, no failure, no warning, 5 skipped |
-| The client of the official SDK exchanges messages with it | 22 checks: discovery, listing, each kind of content, progress, errors, cancellation and 500 calls on one connection | `PASS` |
+| The messages validate against the official schema | 363 checks, listed below | All pass |
+| The conformance framework accepts the server | The 9 required scenarios of what the server offers, and 1 that the framework does not score yet, with one process for all requests and with one per request | 51 checks, no failure, no warning, 5 skipped |
+| The client of the official SDK exchanges messages with it | 22 checks: discovery, listing, each kind of content, progress, errors, cancellation and 500 calls on one connection | All pass |
 
-The five skipped checks are about change notifications, which this server does not advertise.
+The five skipped checks are about change notifications, which this server does not advertise. The first
+condition is more than its name says:
 
-A proof has to be able to fail. Eighteen defects were put into the codec, one at a time, and the checks
-noticed all of them. The frames noticed 18, the framework 6 and the SDK 4, so neither official tool replaces
-the first check.
+- **Ids.** 3,034 ids in every spelling that JSON has, compared digit by digit: each one comes back exactly, or is
+  refused without an id. Progress tokens and the ids of cancellations follow the same rule.
+- **Shapes.** Every member that the schema names for the three requests, at every level, is left out and given every
+  other type of value: 1,480 requests. The server and the schema agree on each one.
+- **Chance.** 20,000 requests with one to three changes anywhere, of which the schema refuses 13,097. The server
+  serves none of those, and refuses the shape of none of the others.
+- **The connection.** Framing, limits, memory, order of the answers, and cancellation behind up to 1,500 requests.
+- **Published examples.** The 129 of the specification keep their values, and its requests are served.
+- **Shared vectors.** The 35 lines of [`wire-vectors.json`](../../proof/m0/wire-vectors.json), which Devkit answers to
+  as well (SHA-256 `21c05b4862091ec033c3d454513f33e719fb01e5f44d1ada0d98b5a48f7ea7fc`).
+
+**A proof has to be able to fail.** Thirty defects are put into the codec, one at a time, those of the review among
+them. Each one has to break the check that is there for it, by name: a crash, a timeout or another failure does
+not count. CI repeats it. The framework notices 6 of the 30, and the SDK 4.
+
+## Where the codec is stricter than the schema
+
+The schema calls an id a string or an integer, and to JSON Schema `1.0` is an integer. The codec takes an integer of
+64 bits in plain digits only, and so does the official PHP SDK. Once a number with a fraction or an exponent is
+read, it is the nearest double, which can be the id of another request.
+
+This is a rule of ids, not of numbers: `19.90` and `1e-3` are values like any other in the arguments of a tool, and
+the reader of `kariricode/serializer` did not change.
+
+A message that cannot be read for certain is answered without an id even when it is a notification, because
+finding out would take the second parser. JSON-RPC 2.0 does the same with a parse error.
 
 ## Versions
 
@@ -37,8 +92,7 @@ the first check.
 | JSON of the codec | `kariricode/serializer` 3.3.0, the only package it requires |
 | Schema validator | `jsonschema` 4.26.0 |
 
-The schema on the `main` branch of the specification (`fb2bcf7`) differs from the tag only in descriptions,
-and the proof passes against it too.
+Composer, npm and pip install from locks, pip by the hash of each file. CI audits the four locks.
 
 ## Scope
 
@@ -64,20 +118,38 @@ the codec's. The bodies are the server's, byte for byte.
 - the validation of arguments and results against the schemas of a tool (R03, R10);
 - Streamable HTTP and its authorization (R11), and any revision before 2026-07-28;
 - Windows, which was not tried;
-- two tools at the same time: the server runs one request after another.
+- two tools at the same time: the server runs one request after another;
+- the inside of `inputResponses`, which answers a question that this server never asks, and the `format` of a URL,
+  which the schema only annotates.
 
-The codec does not check the inner shape of optional members that it does not use: the capabilities one by
-one, `clientInfo.icons`, `logLevel`, `inputResponses` and `requestState`.
+**When a cancellation does not stop a request.** It comes too late for a tool that does not ask whether it was
+cancelled, for an answer that is already being written, and behind more than 1,024 lines or 8 MiB.
+
+## What is left to slice M1
+
+The first two are checked as they are today, so that no change of them goes unseen.
+
+1. **A bound on writing.** When the client stops reading, the server waits for room for ever, and does not notice
+   that the input ended (M0-A7).
+2. **The schemas of the tools.** Arguments are checked before the tool runs, and results before they are sent (M1-A1).
+3. **A bound on the names of one message.** The limit of 1 MiB bounds memory, not time. 40,000 names chosen to
+   collide in a PHP array, in 590 KB, take 3 s to read, and 1.5 s with `json_decode()`. Over stdio a client does
+   that to its own process only. It has to be settled before any HTTP.
+4. **Processes that outlive a tool.** A child process inherits the copies of the client's streams. One that a tool
+   leaves behind keeps them open, so the client does not see the end of the output when the server ends.
+5. **Standard error is not redacted.** What a tool prints ends there. A server for real data needs a bounded and
+   redacted log.
+6. **A deadline, and what happened to the effect.** A cancellation or a timeout does not undo an effect that began.
 
 ## What slice M1 takes from it
 
-1. **PHP writes among the messages unless it is stopped.** An `echo`, a warning or a child process of any
-   tool lands on standard output. `WireOutput` gives the protocol a copy of the descriptor and reopens
-   descriptor 1 on standard error, before the autoloader runs.
+1. **PHP writes among the messages unless it is stopped,** and reads them too. `Wire` gives the protocol copies of
+   descriptors 0 and 1, and reopens the numbers on nothing and on standard error, before the autoloader runs.
+   It changes the whole process, so only a program that is nothing but a server may do it, never a library.
 2. **An unreadable id is left out, not `null`.** JSON-RPC 2.0 uses `null`, and the schema of this revision
    refuses it.
-3. **An integer id is written digit by digit.** `CanonicalJson` refuses an integer that a double does not
-   keep, and an id has to come back as it was sent.
+3. **An id is never a float,** neither read nor written. The same holds for a progress token and for the id in a
+   cancellation. An identifier inside the arguments of a tool should be text for the same reason.
 4. **Answers leave in the order of the messages.** An error without an id says only by its place which
    message it is about.
 5. **Invalid arguments of a tool are a result with `isError`,** not the error `-32602`. The description of that
@@ -85,9 +157,28 @@ one, `clientInfo.icons`, `logLevel`, `inputResponses` and `requestState`.
 6. **A fatal error or an `exit()` in a tool ends the server.** The client restarts it, which is why a tool with
    an effect needs the key of [ADR-003](../adr/ADR-003-idempotency-key.md).
 
-## Decision
+## Before slice M1
 
-[ADR-002](../adr/ADR-002-protocol-codec.md) stands: the proof gives no reason to reopen it. This record admits
-no runtime code. The first pull request of slice M1 still needs the entry gate of the
-[blueprint](https://github.com/KaririCode-PHP/ai-platform/blob/33be3f74826ca816ccfee004d788216a37194ad2/docs/how-to/conformance-blueprint.md#121-entry-gate-of-a-package),
-with a named consumer and [ADR-001](../adr/ADR-001-protocol-adapter.md) accepted by the maintainer.
+[ADR-002](../adr/ADR-002-protocol-codec.md) stands: these defects were ours to correct, and none of them is a reason to
+bring in the SDK or a second parser. This record admits no runtime code. The
+[entry gate](https://github.com/KaririCode-PHP/ai-platform/blob/d77a0ffcda4b93a1b4097b8d7a71fc29021d908c/docs/how-to/conformance-blueprint.md#121-entry-gate-of-a-package)
+of the blueprint stands today as follows:
+
+| Item | State |
+| --- | --- |
+| 1. A consumer | Named by the maintainer on 2026-12-22: [`04-auth`](https://github.com/KaririCode-PHP/examples/tree/ff9476cea0e69dc0b05f413614fde7119f27d0e8/04-auth) of the examples, with the lookup and the protected creation of books |
+| 2. A reuse review | Open |
+| 3. An accepted decision record | ADR-002 and ADR-003 are accepted. [ADR-001](../adr/ADR-001-protocol-adapter.md) waits for the maintainer; the review advises to accept it for this revision over stdio only |
+| 4. The decisions that the slice needs | D-01 depends on this record. D-02 is met by serializer 3.3.0. D-03, D-04, D-06, D-07 and D-10 have their records |
+| 5. A block of error codes | Registered |
+| 6. The package files | Open |
+| 7. A threat model of the slice | Open |
+
+The consumer brings a real policy, `BookPolicy`, and a real validation, `BookFlow`. Read at `ff9476c`, it lacks three
+things that the slice has to prove:
+
+- **A tenant.** Nothing in it has one.
+- **A store that keeps a key and its effect together.** Its books are in a JSON file, and its own comment warns that two
+  processes that write at once can lose a change. The example `05-data` has the same five methods over a database.
+- **A creation that runs outside HTTP.** It is inside `BookResource::add()`, which takes a request and returns a
+  response. HTTP has to answer afterwards as it does today.
