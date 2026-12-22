@@ -17,13 +17,12 @@ boundary. Verified source baseline:
 [DevKit](https://github.com/KaririCode-PHP/devkit/tree/2b828d31156fefd12c078f61a3f5ed65e0663ec9).
 
 The following existing Contract interfaces are the candidates for integration.
-Slice M1 uses `Identity`, `ContextStorage` and `RateLimiter`; the others have no
-use yet.
+Slice M1 uses `Identity` and `RateLimiter`; the others have no use yet.
 
 | Official Contract interface | Intended integration |
 | --- | --- |
 | `KaririCode\Contract\Security\Identity` | Verified principal, roles, scopes and claims; anonymous identity is not a grant. |
-| `KaririCode\Contract\Context\ContextStorage` | Read current identity and clear request scope on termination; never leak a tenant across worker reuse. |
+| `KaririCode\Contract\Context\ContextStorage` | Read current identity and clear request scope on termination; never leak a tenant across worker reuse. Over stdio nobody clears it between two messages, so there the host finds the identity at each one. |
 | `KaririCode\Contract\Configuration\ConfigProvider` | Component defaults, namespace and type schema without overriding explicit application settings. |
 | `KaririCode\Contract\DI\ServiceProvider` | Bind explicitly registered services before boot; defer resolution to the boot phase. |
 | `KaririCode\Contract\Resilience\RateLimiter` | Bound accepted invocations when backed by an admitted implementation. |

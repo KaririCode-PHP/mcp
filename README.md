@@ -52,11 +52,12 @@ It is not a client, and it has no resources, prompts or HTTP. The MCP server of
 
 ## Requirements
 
-- PHP 8.4 or later. The supervisor needs Linux and the extension `posix`.
-- An identity that the host checked, a `ContextStorage` that holds it, and a `RateLimiter`, all three of
+- PHP 8.4 or later. The supervisor needs Linux and the extensions `posix` and `pcntl`. The official PHP images for
+  Docker come without `pcntl`.
+- An `Identity` that the host finds and checks at each message, and a `RateLimiter`, both of
   [kariricode/contract](https://github.com/KaririCode-PHP/contract). A PSR-3 logger.
 - For the adapters: `kariricode/openapi` (schemas), `kariricode/authorization` (decisions) and `kariricode/idempotency`
-  1.1 or later (keys).
+  1.1.1 or later (keys).
 
 ## Installation
 
@@ -124,8 +125,13 @@ new FindInvoice($invoices)->handle(new InvoiceNumber(42), new Invocation($caller
 ```
 
 The program of the server sets the standard streams apart before it loads anything else, so that not even a failure of
-the autoloader can write among the messages. The host gives the identity: over stdio it comes from the environment, and
-never from a message.
+the autoloader can write among the messages. The host gives the identity: over stdio its credential comes from the
+environment, and never from a message. The process lives as long as its client, so the server asks for the identity at
+each message. One that the host kept would still have the rights that were taken away since.
+
+After each request the server asks whether the process can serve another one. When it cannot, the client reads
+`Internal error.` and the server ends, because a transaction that stayed open and a database that is gone both end with
+their connection. The client starts the next one.
 
 ```php
 // illustrative: the parts of the host come from its container
@@ -135,7 +141,7 @@ $wire = Wire::claim();
 
 require __DIR__ . '/../vendor/autoload.php';
 
-$context->store(Identity::class, $identity);
+$credential = (string) getenv('INVOICES_KEY');
 
 $server = new McpServer(
     info: new ServerInfo(name: 'invoices', version: '1.0.0'),
@@ -147,10 +153,11 @@ $server = new McpServer(
             new FindInvoice($invoices),
         ),
     ),
-    access: new Access($context, new AuthorizerAuthority($authorizer, [
+    access: new Access(static fn(): ?Identity => $clients->identityOf($credential), new AuthorizerAuthority($authorizer, [
         'find_invoice' => new Permission(action: 'invoice.read', resource: 'invoice'),
     ]), $rateLimiter),
     log: $logger,
+    healthy: static fn(): bool => !$pdo->inTransaction() && $pdo->query('SELECT 1') !== false,
 );
 
 $server->serve($wire);
@@ -173,7 +180,7 @@ new ChangingTool(
     new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
     TypedObject::of(NewInvoice::class),
     TypedObject::of(Invoice::class),
-    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...), $pdo->inTransaction(...)),
+    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...)),
 );
 ```
 
@@ -191,9 +198,12 @@ first in every case. Then what is under the key decides:
 Only the first one runs anything, however much time passed. The last three are results with `isError`, and the word is
 in `_meta`, under the name of the extension.
 
+A database can end the transaction under the handler, as MySQL does on a deadlock, and the handler can go on. What it
+writes after that must not stay without its key. The `transactional()` of `PdoStore` sees to it since version 1.1.1, and
+a transaction of another origin has to do the same.
+
 A rollback can fail too. Its transaction then stays open until the connection ends, and a later call would read there
-what was never committed. So the server answers `Internal error.` and ends, and the next one takes the call with its key.
-A handler of your own throws `TransactionLeftOpenException` for that.
+what was never committed. This is why the check of the host asks for an open transaction.
 
 A client that does not know the extension can call the tools that read, and no other.
 
@@ -203,8 +213,12 @@ PHP cannot stop, from inside its process, a tool that never ends. A server belon
 starts in the place of the server. The limits are of the deployment, so all four have to be given:
 
 ```bash
-vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- php bin/server.php
+vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- \
+    setpriv --pdeathsig KILL php bin/server.php
 ```
+
+A host that stops the supervisor with a signal stops the server too. When the supervisor is killed it can do nothing,
+and there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor.
 
 | Limit | What is counted |
 | --- | --- |
@@ -228,12 +242,14 @@ repeated. A server that runs without a supervisor says so in its log, and is out
   message, 1 MiB for a result, and 10 s for an answer that nobody reads.
 - A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It
   is refused when it is registered.
+- A pattern with a group that repeats gives up on a very long text, from some 50,000 repetitions. The text is then
+  refused as one that cannot be checked, which the schema does not say. Give such a text a `maxLength`.
 - A number with a fraction is the nearest double, and an integer goes up to 2^53 − 1. An exact identifier is text.
 - An effect outside the database of the application cannot be in its transaction. No tool of this slice has one.
 - The supervisor looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a
   container with limits of the kernel is the control.
-- When the supervisor itself is killed, the server ends after the call that it serves, and a call that never ends stays.
-  The host that needs more runs both in one container or service, and ends them together.
+- Without `setpriv`, a server whose supervisor is killed ends after the call that it serves, and a call that never ends
+  stays, with its transaction open.
 - What a tool prints goes to standard error as it is. The log of the package has no arguments and no results.
 - Results are data. Whether a model takes a text in them for an instruction is for the client to control.
 
@@ -271,15 +287,14 @@ Codes come from the block 5600–5699 of `kariricode/exception`, prefix `MCP`. E
 
 | Code | Class | Family | When |
 | --- | --- | --- | --- |
-| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, or no description |
+| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no canonical JSON |
 | MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express |
 | MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range |
 | MCP_5620 | `RefusedValueException` | Validation | A value that breaks its schema |
 | MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave |
 | MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart |
 | MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect |
-| MCP_5661 | `TransactionLeftOpenException` | Runtime | An effect that could not be rolled back. The server ends |
-| MCP_5680 | `SupervisionException` | Runtime | A system without `/proc` or `posix`, or a command that does not start |
+| MCP_5680 | `SupervisionException` | Runtime | A system without `/proc`, `posix` or `pcntl`, or a command that does not start |
 
 A client never reads their messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure that
 is `ClientSafe`, or `Internal error.`

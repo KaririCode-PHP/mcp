@@ -13,17 +13,20 @@ for released APIs and Conventional Commits.
   `Integration\OpenApi\TypedObject`. A differential test compares them with an
   independent validator (`proof/m1`).
 - Decide each call and each repeated call through the port `Authority`, with an adapter
-  for `kariricode/authorization`. The list shows only what the caller may call.
+  for `kariricode/authorization`. The list shows only what the caller may call. The
+  host finds the caller at each message, so a right that was taken away ends at once.
 - Run an effect once for each key, in one transaction with its result, through the port
   `EffectHandler` and the adapter `OnceInTransaction` for `kariricode/idempotency`.
-- End the server when the transaction of an effect could not be rolled back, after an
-  internal error: a later call would read what was never committed.
+- End the server, after an internal error, when the host says that the process cannot
+  serve another message: a transaction that stayed open, or a database that is gone.
 - End a server that passes its limit of time, memory, writing or child processes, with
-  everything that it started: `Supervisor` and `bin/mcp-supervise`.
+  everything that it started: `Supervisor` and `bin/mcp-supervise`, which needs the
+  extensions `posix` and `pcntl`.
 - Bound the names of a message, and the time that an answer waits for a client that
   does not read.
-- Record the evidence of slice M1 in `docs/quality/M1-RUNTIME.md`. The slice is in
-  review, and no level is declared.
+- Record the evidence of slice M1 in `docs/quality/M1-RUNTIME.md`, with what an
+  independent review found and what was corrected. The slice is in review, and no level
+  is declared.
 - Establish the English v0.3.0 draft specifications, acceptance oracles and
   component ownership before runtime implementation.
 - Document the applicable KaririCode Specification and evidence requirements.

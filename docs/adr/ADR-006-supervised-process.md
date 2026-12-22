@@ -28,12 +28,17 @@ it writes, and a child process inherits the streams of the protocol.
 - It passes the bytes on and reads none of them. The server says on a pipe of its own when it serves a message, so a
   call that the client cancelled is watched too.
 - The writing is what the server and its children write to the two streams while one message is served.
-- A process belongs to the server when its parent does, or when it has the mark that the server got in its environment. A
-  daemon loses its parent and keeps the mark.
-- It needs Linux, with `/proc`, and the extension `posix`. It looks at the memory and the processes every 50 ms, so it
-  stops accidents. Against an attack, a container with limits of the kernel is the control.
-- Nobody watches the supervisor. When it is killed, the server reads the end of its input and ends after the call that it
-  serves, and a call that never ends stays. PHP cannot ask the kernel to end a child with its parent.
+- A process belongs to the server when its parent does, when it has the mark that the server got in its environment, or
+  when it still holds the pipe on which the server says that it is busy. A daemon loses its parent, and one that was
+  started with an empty environment loses the mark too. One that also closes what it got is not found.
+- It needs Linux, with `/proc`, and the extensions `posix` and `pcntl`. Without `pcntl`, a client that stops the
+  supervisor would leave a server that hangs, with its transaction open and its key held. So `mcp-supervise` does not
+  start without it.
+- It looks at the memory and the processes every 50 ms, so it stops accidents. Against an attack, a container with limits
+  of the kernel is the control.
+- Nobody watches the supervisor. PHP cannot ask the kernel to end a child with its parent, but `setpriv --pdeathsig KILL`
+  of util-linux can, in front of the command of the server, and the documentation shows it there. Without it, a server
+  whose supervisor is killed ends after the call that it serves, and a call that never ends stays.
 
 ## Consequences
 
@@ -44,8 +49,7 @@ it writes, and a child process inherits the streams of the protocol.
 ## Alternatives Considered
 
 - **Only the cooperative deadline.** Rejected: one tool that never asks would stop the server for good.
-- **An alarm signal inside the process.** Not enough: it needs the `pcntl` extension, and it covers neither memory nor
-  writing nor child processes. A host can use it in addition.
+- **An alarm signal inside the process.** Not enough: it covers neither memory nor writing nor child processes. A host can use it in addition.
 - **One process for each call.** Rejected for this slice: the deployment would pay a start for every call. The server
   keeps no state between calls, so nothing here prevents it later.
 
