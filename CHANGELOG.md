@@ -14,9 +14,11 @@ for released APIs and Conventional Commits.
   SDK is a peer in the compatibility proof.
 - Accept ADR-003: a tool with an effect requires an idempotency key, carried as the
   MCP extension `org.kariricode/idempotency`.
+- Accept ADR-001 for the revision `2026-07-28` over stdio, and for nothing else.
 - Add the compatibility proof of the codec that ADR-002 asks for, in `proof/m0`,
-  outside the package. Slice M0 stays open: the record of the proof says what an
-  independent review found, what was corrected and what is left.
+  outside the package. Slice M0 is admitted for the profile in the record of the
+  proof, which also says what two independent reviews found, what was corrected and
+  what is left. It is not a runtime, nor a claim of conformance with MCP.
 
 ### Changed
 

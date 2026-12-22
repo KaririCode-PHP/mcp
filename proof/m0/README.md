@@ -2,7 +2,7 @@
 
 [ADR-002](../../docs/adr/ADR-002-protocol-codec.md) decides that `kariricode/mcp` speaks the protocol with a
 codec of its own, and that nothing of the runtime is written before a proof passes. This is that proof. Its
-results are in the [record](../../docs/quality/M0-CODEC-PROOF.md), which also says why the slice is still open.
+results are in the [record](../../docs/quality/M0-CODEC-PROOF.md), which also says for which profile it was admitted.
 
 It is not the package. It has a manifest of its own, it is never published, and its server only has tools
 that test the codec.
@@ -18,7 +18,7 @@ It needs Linux, PHP 8.4 or later, Composer, Node 22, Python 3.10 or later and gi
 pinned: the specification by commit and SHA-256, the packages by their lock files, those of Python by the hash of
 each file. What each check said stays in `results/`, with the SHA-256 of every file.
 
-`sabotage.py` puts 30 defects into a copy of the codec, one at a time, and asks for the check that is there to
+`sabotage.py` puts 31 defects into a copy of the codec, one at a time, and asks for the check that is there to
 notice each one. Another failure does not count. It takes about a minute and a half, after `run.sh`:
 
 ```bash

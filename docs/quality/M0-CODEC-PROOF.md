@@ -1,8 +1,7 @@
 # Record of slice M0: the compatibility proof of the codec
 
 - Date: 2026-12-22
-- Status: `PARTIAL`. The checks pass, and the slice stays open until the independent review is repeated on the
-  corrected codec and the maintainer accepts this record
+- Status: `ADMITTED` by the maintainer, for [the profile below](#the-profile) and for nothing else
 - Requirements: KC-AI-007-R01 and R05
 - Evidence: [`proof/m0`](../../proof/m0/README.md), repeated by the job "Codec proof" of CI on each change, which
   keeps what each check said, with SHA-256 sums, for 90 days
@@ -11,7 +10,18 @@ This is the record of a proof, not of a runtime. The package has no code yet, th
 [traceability matrix](../../tests/traceability.csv) keeps every runtime test as `NOT_RUN`, and no ARFA or ASVS
 level is declared.
 
-## What the independent review found
+## The profile
+
+- The revision `2026-07-28` over stdio, for one client and one request at a time.
+- `server/discover`, `tools/list` and `tools/call`, with progress and cancellation.
+- Ids and progress tokens that are text, or integers of 64 bits in plain digits. This is
+  [narrower than the official schema](#where-the-codec-is-narrower-than-the-schema).
+- PHP 8.4 and 8.5 on Linux.
+
+The admission says that the codec does this. It does not say that the codec conforms to MCP as a whole, or that it
+is equivalent to the schema of the revision.
+
+## What two independent reviews found
 
 The first version of this proof passed, and this record called the slice done. An independent review of the
 same day repeated the checks with the same result, asked other questions, and found defects that no check
@@ -37,20 +47,25 @@ Three more came up while the review was answered, and are corrected too:
 - What waited was kept decoded, and the values of a message can take 30 times the memory of its text: 64
   messages of 1 MiB took 297 MiB. They now wait as text, and the same messages take 126 MiB.
 
+The review was repeated on the corrected codec, at `4d5f4cc`. It confirmed the corrections and found one more: a
+cancellation with a malformed `reason`, such as `false` or `[]`, still cancelled (P1). The protocol
+[recommends to ignore](https://modelcontextprotocol.io/specification/2026-07-28/basic/patterns/cancellation#error-handling)
+malformed notifications, and the codec now ignores a cancellation when any of its members is malformed. This last
+correction came after the second review, so no independent review has seen it.
+
 **Why the first proof missed them.** Its requests changed at random never wrote an id in another spelling and
 never changed the inside of a capability. Its count of noticed defects took any failure for a detection, a
 crash or a timeout included. And the two official tools do not look there: neither of them notices any of the
-four P0 defects.
+four P0 defects, or the malformed cancellation.
 
 ## Result
 
-Measured on PHP 8.4.28 and 8.5.13, and repeated on another machine by
-[CI run 51099264977](https://github.com/KaririCode-PHP/mcp/actions/runs/51099264977) on PHP 8.4.29 and 8.5.14. All four give the
-same result.
+Measured on PHP 8.4.28 and 8.5.13, with the same result on both. CI repeats it on another machine, in the checks of
+[pull request #4](https://github.com/KaririCode-PHP/mcp/pull/4/checks).
 
 | Condition of ADR-002 | Check | Result |
 | --- | --- | --- |
-| The messages validate against the official schema | 363 checks, listed below | All pass |
+| The messages validate against the official schema | 371 checks, listed below | All pass |
 | The conformance framework accepts the server | The 9 required scenarios of what the server offers, and 1 that the framework does not score yet, with one process for all requests and with one per request | 51 checks, no failure, no warning, 5 skipped |
 | The client of the official SDK exchanges messages with it | 22 checks: discovery, listing, each kind of content, progress, errors, cancellation and 500 calls on one connection | All pass |
 
@@ -60,24 +75,28 @@ condition is more than its name says:
 - **Ids.** 3,034 ids in every spelling that JSON has, compared digit by digit: each one comes back exactly, or is
   refused without an id. Progress tokens and the ids of cancellations follow the same rule.
 - **Shapes.** Every member that the schema names for the three requests, at every level, is left out and given every
-  other type of value: 1,480 requests. The server and the schema agree on each one.
-- **Chance.** 20,000 requests with one to three changes anywhere, of which the schema refuses 13,097. The server
-  serves none of those, and refuses the shape of none of the others.
+  other type of value: 1,480 requests. The server refuses all that the schema refuses, and 6 more for their ids.
+- **Cancellations.** The same is done to the notification: of 86, 11 are well formed, and only those count, for a
+  request that runs and for one that waits.
+- **Chance.** 20,000 requests with one to three changes anywhere. The server refuses the 13,072 that the schema
+  refuses, and 25 more for their ids.
 - **The connection.** Framing, limits, memory, order of the answers, and cancellation behind up to 1,500 requests.
 - **Published examples.** The 129 of the specification keep their values, and its requests are served.
 - **Shared vectors.** The 35 lines of [`wire-vectors.json`](../../proof/m0/wire-vectors.json) (SHA-256
   `21c05b4862091ec033c3d454513f33e719fb01e5f44d1ada0d98b5a48f7ea7fc`). Devkit 1.12.0 answers 19 of them in another way,
   and [devkit#100](https://github.com/KaririCode-PHP/devkit/pull/100) corrects it.
 
-**A proof has to be able to fail.** Thirty defects are put into the codec, one at a time, those of the review among
-them. Each one has to break the check that is there for it, by name: a crash, a timeout or another failure does
-not count. CI repeats it. The framework notices 6 of the 30, and the SDK 4.
+**A proof has to be able to fail.** Thirty-one defects are put into the codec, one at a time, those of the reviews
+among them. Each one has to break the check that is there for it, by name: a crash, a timeout or another failure
+does not count. CI repeats it. The framework notices 6 of the 31, and the SDK 4.
 
-## Where the codec is stricter than the schema
+## Where the codec is narrower than the schema
 
-The schema calls an id a string or an integer, and to JSON Schema `1.0` is an integer. The codec takes an integer of
-64 bits in plain digits only, and so does the official PHP SDK. Once a number with a fraction or an exponent is
-read, it is the nearest double, which can be the id of another request.
+The schema calls an id a string or an integer, and to JSON Schema `1.0` and `1e3` are integers. The codec refuses
+them on purpose: it takes an integer of 64 bits in plain digits only. Once a number with a fraction or an exponent
+is read, it is the nearest double, which can be the id of another request. A client that writes its ids that way
+cannot use this codec. Taking them would need a reader that keeps the digits of a number, which is a decision for
+`kariricode/serializer`, not a conversion here.
 
 This is a rule of ids, not of numbers: `19.90` and `1e-3` are values like any other in the arguments of a tool, and
 the reader of `kariricode/serializer` did not change.
@@ -169,19 +188,29 @@ of the blueprint stands today as follows:
 
 | Item | State |
 | --- | --- |
-| 1. A consumer | Named by the maintainer on 2026-12-22: [`04-auth`](https://github.com/KaririCode-PHP/examples/tree/ff9476cea0e69dc0b05f413614fde7119f27d0e8/04-auth) of the examples, with the lookup and the protected creation of books |
+| 1. A consumer | Named by the maintainer: [a new lab](#the-first-consumer) in the examples |
 | 2. A reuse review | Open |
-| 3. An accepted decision record | ADR-002 and ADR-003 are accepted. [ADR-001](../adr/ADR-001-protocol-adapter.md) waits for the maintainer; the review advises to accept it for this revision over stdio only |
-| 4. The decisions that the slice needs | D-01 depends on this record. D-02 is met by serializer 3.3.0. D-03, D-04, D-06, D-07 and D-10 have their records |
+| 3. An accepted decision record | [ADR-001](../adr/ADR-001-protocol-adapter.md), for this revision over stdio only, ADR-002 and ADR-003 |
+| 4. The decisions that the slice needs | D-01 is met by this record and D-02 by serializer 3.3.0. D-03, D-04, D-06, D-07 and D-10 have their records |
 | 5. A block of error codes | Registered |
 | 6. The package files | Open |
 | 7. A threat model of the slice | Open |
 
-The consumer brings a real policy, `BookPolicy`, and a real validation, `BookFlow`. Read at `ff9476c`, it lacks three
-things that the slice has to prove:
+### The first consumer
 
-- **A tenant.** Nothing in it has one.
-- **A store that keeps a key and its effect together.** Its books are in a JSON file, and its own comment warns that two
-  processes that write at once can lose a change. The example `05-data` has the same five methods over a database.
-- **A creation that runs outside HTTP.** It is inside `BookResource::add()`, which takes a request and returns a
-  response. HTTP has to answer afterwards as it does today.
+The maintainer decided it on 2026-12-22: one lab that joins two
+[examples](https://github.com/KaririCode-PHP/examples/tree/ff9476cea0e69dc0b05f413614fde7119f27d0e8), which stay as they are.
+`04-auth` gives the policy, `BookPolicy`, and the HTTP answers that must not change. `05-data` gives the books over
+the ORM. Read at `ff9476c`, neither of them has what the slice has to prove, so the lab adds:
+
+1. **One use case to create a book,** which HTTP and MCP share. In both examples it is inside `BookResource::add()`,
+   which takes a request and returns a response.
+2. **An authenticated tenant,** from the context of the host and never from an argument. The table of books has an
+   id, a title and a price.
+3. **One transaction for the key and its effect:** the idempotency key, the canonical digest of the request, the book
+   and the stored result, with a unique constraint over tenant, principal and action. A database in the place of the
+   JSON file is not enough by itself.
+
+It has to show the same key and payload sent at the same time, the same key with another payload, a rollback, a
+denial that writes nothing, two tenants that do not see each other, and a process that dies after the commit and
+before the answer. One thing to settle first: the input takes a title of 255 characters, and the table one of 200.

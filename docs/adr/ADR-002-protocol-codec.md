@@ -45,7 +45,8 @@ No runtime code is admitted before the proof passes (KC-AI-007-R01, R05).
 This record is reviewed if the proof fails, or when `mcp/schema` has its first
 tagged release.
 
-The proof is partial until its [record](../quality/M0-CODEC-PROOF.md) says otherwise.
+The proof was admitted on 2026-12-22, for the profile that its
+[record](../quality/M0-CODEC-PROOF.md) describes.
 
 ## Consequences
 
