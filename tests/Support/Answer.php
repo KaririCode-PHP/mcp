@@ -35,6 +35,12 @@ final readonly class Answer
         return $value;
     }
 
+    /** A result of the tool, and neither a refusal nor an error of the protocol. */
+    public function isAnswer(): bool
+    {
+        return $this->at('result', 'isError') === false;
+    }
+
     public function isRefusal(): bool
     {
         return $this->at('result', 'isError') === true;

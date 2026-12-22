@@ -228,6 +228,8 @@ repeated. A server that runs without a supervisor says so in its log, and is out
 - An effect outside the database of the application cannot be in its transaction. No tool of this slice has one.
 - The supervisor looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a
   container with limits of the kernel is the control.
+- When the supervisor itself is killed, the server ends after the call that it serves, and a call that never ends stays.
+  The host that needs more runs both in one container or service, and ends them together.
 - What a tool prints goes to standard error as it is. The log of the package has no arguments and no results.
 - Results are data. Whether a model takes a text in them for an instruction is for the client to control.
 

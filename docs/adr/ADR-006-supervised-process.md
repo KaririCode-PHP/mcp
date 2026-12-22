@@ -32,6 +32,8 @@ it writes, and a child process inherits the streams of the protocol.
   daemon loses its parent and keeps the mark.
 - It needs Linux, with `/proc`, and the extension `posix`. It looks at the memory and the processes every 50 ms, so it
   stops accidents. Against an attack, a container with limits of the kernel is the control.
+- Nobody watches the supervisor. When it is killed, the server reads the end of its input and ends after the call that it
+  serves, and a call that never ends stays. PHP cannot ask the kernel to end a child with its parent.
 
 ## Consequences
 

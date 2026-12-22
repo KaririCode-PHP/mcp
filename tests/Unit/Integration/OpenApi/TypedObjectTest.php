@@ -9,6 +9,7 @@ use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\Exception\RefusedValueException;
 use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+use KaririCode\Mcp\Tests\Support\Invoice;
 use KaririCode\OpenApi\Attribute\Property;
 use KaririCode\OpenApi\Attribute\Undocumented;
 use KaririCode\OpenApi\Enum\ScalarType;
@@ -17,6 +18,7 @@ use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
 
@@ -221,6 +223,18 @@ final class TypedObjectTest extends TestCase
             TypedObject::of(Everything::class)->read(self::object('{"the-name":"a","count":1.0,"main":null}')),
         );
         self::assertEquals(new Nothing(), TypedObject::of(Nothing::class)->read(new JsonObject()));
+    }
+
+    #[Test]
+    #[TestWith(['9007199254740991'])]
+    #[TestWith(['9007199254740991.0'])]
+    #[TestWith(['-9007199254740991.0'])]
+    #[TestWith(['9.007199254740991e15'])]
+    public function aWholeNumberIsAnIntegerHoweverItIsWritten(string $number): void
+    {
+        $invoice = TypedObject::of(Invoice::class)->read(self::object('{"id":' . $number . ',"customer":"Bia","total":1}'));
+
+        self::assertSame($number[0] === '-' ? -9_007_199_254_740_991 : 9_007_199_254_740_991, $invoice->id);
     }
 
     #[Test]

@@ -42,7 +42,7 @@ final class FailClosedTest extends TestCase
 
         self::assertTrue($desk->call('tenant_report', '{"tenant":"exu"}')->isRefusal());
         self::assertSame(0, $desk->writeReport->runs);
-        self::assertFalse($desk->call('tenant_report', '{"tenant":"crato"}')->isRefusal());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"crato"}')->isAnswer());
         self::assertSame(1, $desk->writeReport->runs);
         self::assertSame(['not_allowed', 'answered'], $desk->log->outcomes());
     }
@@ -53,7 +53,7 @@ final class FailClosedTest extends TestCase
     {
         $desk = new Desk();
 
-        self::assertFalse($desk->call('open_invoice', '{"customer":"Bia","total":2500}', Desk::KEY)->isRefusal());
+        self::assertTrue($desk->call('open_invoice', '{"customer":"Bia","total":2500}', Desk::KEY)->isAnswer());
 
         $answer = $desk->call('open_invoice', '{"customer":"Bia","total":2600}', Desk::KEY);
 
@@ -108,7 +108,7 @@ final class FailClosedTest extends TestCase
         }
 
         self::assertUntouched($desk);
-        self::assertFalse($desk->hear($line)[0]->isRefusal(), 'the whole message runs');
+        self::assertTrue($desk->hear($line)[0]->isAnswer(), 'the whole message runs');
     }
 
     private static function assertUntouched(Desk $desk): void

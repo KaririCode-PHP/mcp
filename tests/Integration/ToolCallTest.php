@@ -43,8 +43,8 @@ final class ToolCallTest extends TestCase
         $opened = $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
 
         self::assertSame(['customer' => 'Bia', 'id' => 1, 'total' => 2500], $opened->at('result', 'structuredContent'));
-        self::assertSame('{"customer":"Bia","id":1,"total":2500}', $opened->text());
-        self::assertFalse($opened->at('result', 'isError'));
+        self::assertSame([['text' => '{"customer":"Bia","id":1,"total":2500}', 'type' => 'text']], $opened->at('result', 'content'));
+        self::assertTrue($opened->isAnswer());
         self::assertNull($opened->state());
         self::assertSame(['name' => 'invoices', 'version' => '1.0.0'], $opened->at('result', '_meta', 'io.modelcontextprotocol/serverInfo'));
         self::assertSame($opened->at('result', 'structuredContent'), $desk->call('find_invoice', '{"id":1}')->at('result', 'structuredContent'));
@@ -71,6 +71,7 @@ final class ToolCallTest extends TestCase
         $desk->rights->revoke('open_invoice');
 
         self::assertSame(['find_invoice', 'tenant_report'], self::names($desk));
+        self::assertIsList($desk->say(Desk::request('tools/list'))->at('result', 'tools'), 'without a hole where the hidden one was');
         self::assertSame('private', $desk->say(Desk::request('tools/list'))->at('result', 'cacheScope'));
         self::assertSame(0, $desk->say(Desk::request('tools/list'))->at('result', 'ttlMs'));
         self::assertSame([], $desk->rights->inputs(), 'the list asks about the tools alone');
@@ -83,6 +84,10 @@ final class ToolCallTest extends TestCase
         $open = is_array($tools) ? $tools[1] : null;
 
         self::assertSame('Opens an invoice.', is_array($open) ? $open['description'] : null);
+        self::assertSame(
+            '{"additionalProperties":false,"properties":{"customer":{"description":"Who pays.","maxLength":80,"minLength":1,"type":"string"},"lines":{"items":{"additionalProperties":false,"properties":{"quantity":{"maximum":9007199254740991,"minimum":1,"type":"integer"},"text":{"maxLength":80,"minLength":1,"type":"string"}},"required":["text"],"type":"object"},"type":"array"},"total":{"description":"In cents.","maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["customer","total"],"type":"object"}',
+            is_array($open) ? self::canonical($open['inputSchema']) : null,
+        );
         self::assertSame(
             '{"additionalProperties":false,"properties":{"customer":{"type":"string"},"id":{"maximum":9007199254740991,"minimum":-9007199254740991,"type":"integer"},"total":{"maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["id","customer","total"],"type":"object"}',
             is_array($open) ? self::canonical($open['outputSchema']) : null,
@@ -119,7 +124,7 @@ final class ToolCallTest extends TestCase
         $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
         self::assertCount(1, $desk->rights->inputs());
 
-        self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isRefusal());
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
         self::assertCount(2, $desk->rights->inputs(), 'the repeated call was decided too');
 
         $desk->rights->revoke('open_invoice');
@@ -198,13 +203,16 @@ final class ToolCallTest extends TestCase
         self::assertSame(['extensions' => ['org.kariricode/idempotency' => []]], $silent->at('error', 'data', 'requiredCapabilities'));
 
         foreach (['', 'short', str_repeat('k', 15), str_repeat('k', 256), 'with a space inside it', "7c1f1b1e-6a0e-4f0b-9b57\n"] as $key) {
-            self::assertSame(-32_602, $desk->call('open_invoice', self::ARGUMENTS, $key)->error(), json_encode($key, JSON_THROW_ON_ERROR));
+            $answer = $desk->call('open_invoice', self::ARGUMENTS, $key);
+
+            self::assertSame(-32_602, $answer->error(), json_encode($key, JSON_THROW_ON_ERROR));
+            self::assertSame('Invalid params: _meta.org.kariricode/idempotencyKey is not a text of 16 to 255 letters, digits, "-", ".", "_" or "~".', $answer->at('error', 'message'));
         }
 
         self::assertSame(0, $desk->openInvoice->runs);
-        self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, str_repeat('k', 16))->isRefusal());
-        self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, str_repeat('k', 255))->isRefusal());
-        self::assertFalse($desk->call('find_invoice', '{"id":1}')->isRefusal(), 'a tool that reads needs neither');
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, str_repeat('k', 16))->isAnswer());
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, str_repeat('k', 255))->isAnswer());
+        self::assertTrue($desk->call('find_invoice', '{"id":1}')->isAnswer(), 'a tool that reads needs neither');
     }
 
     /** C3: the result expires and the operation does not. */
@@ -224,6 +232,7 @@ final class ToolCallTest extends TestCase
         self::assertTrue($answer->isRefusal());
         self::assertSame('already_ran', $answer->state());
         self::assertStringContainsString('already ran', $answer->text());
+        self::assertSame(['name' => 'invoices', 'version' => '1.0.0'], $answer->at('result', '_meta', 'io.modelcontextprotocol/serverInfo'), 'beside the state');
         self::assertSame(1, $desk->openInvoice->runs);
         self::assertSame('conflict', $desk->call('open_invoice', '{"customer":"Bia","total":1}', Desk::KEY)->state(), 'and the key is still the one of that request');
     }
@@ -264,7 +273,7 @@ final class ToolCallTest extends TestCase
         foreach ([Caller::of('ana', 'exu'), Caller::of('bento', 'crato')] as $runs => $caller) {
             $desk->context->store(Identity::class, $caller);
 
-            self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isRefusal());
+            self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
             self::assertSame($runs + 2, $desk->openInvoice->runs, 'the key of another caller is not found');
         }
 
@@ -298,7 +307,7 @@ final class ToolCallTest extends TestCase
         self::assertSame([1, 0, 0], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
 
         $desk->openInvoice->after = null;
-        self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isRefusal(), 'so the same key can run it');
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer(), 'so the same key can run it');
         self::assertSame(['failed', 'answered'], $desk->log->outcomes());
     }
 
@@ -312,7 +321,7 @@ final class ToolCallTest extends TestCase
         self::assertSame(0, $desk->rows('invoices'));
 
         $desk->limits = new Limits(resultBytes: 38);
-        self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isRefusal());
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
     }
 
     #[Test]
@@ -341,7 +350,7 @@ final class ToolCallTest extends TestCase
         self::assertSame('There were too many calls. Try again in 7 seconds.', $desk->call('tenant_report', '{"wrong":1}')->text(), 'counted before anything is read');
 
         $desk->context->store(Identity::class, Caller::of('bento'));
-        self::assertFalse($desk->call('tenant_report', '{"tenant":"crato"}')->isRefusal());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"crato"}')->isAnswer());
         self::assertSame(['mcp:ana' => 5, 'mcp:bento' => 1], $desk->rate->used);
     }
 

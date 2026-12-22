@@ -44,7 +44,7 @@ final class RestartTest extends TestCase
         $repeated = $this->call(self::ARGUMENTS);
 
         self::assertNotNull($repeated);
-        self::assertFalse($repeated->isRefusal());
+        self::assertTrue($repeated->isAnswer());
         self::assertSame(['customer' => 'Bia', 'id' => 1, 'total' => 2500], $repeated->at('result', 'structuredContent'));
         self::assertSame(1, $this->desk()->rows('invoices'), 'nothing ran again');
     }
@@ -58,7 +58,7 @@ final class RestartTest extends TestCase
         $repeated = $this->call(self::ARGUMENTS);
 
         self::assertNotNull($repeated);
-        self::assertFalse($repeated->isRefusal());
+        self::assertTrue($repeated->isAnswer());
         self::assertSame(1, $this->desk()->rows('invoices'), 'the repeated call is the first one that runs');
     }
 
