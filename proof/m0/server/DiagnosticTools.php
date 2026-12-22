@@ -30,9 +30,10 @@ final class DiagnosticTools implements ToolSet
         'json_schema_2020_12_tool' => 'Tool with JSON Schema 2020-12 features',
         'proof_echo' => 'Returns its arguments as structured content.',
         'proof_prints' => 'Prints in every way PHP has, then answers.',
+        'proof_reads_input' => 'Reads standard input in every way PHP has, then answers.',
         'proof_throws' => 'Throws an exception with a secret in its message.',
         'proof_unencodable' => 'Returns text that is not UTF-8.',
-        'proof_waits' => 'Runs for up to 10 seconds, or until it is cancelled.',
+        'proof_waits' => 'Runs for the seconds it is told, 10 at most, or until it is cancelled.',
     ];
 
     private const string PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
@@ -75,6 +76,7 @@ final class DiagnosticTools implements ToolSet
             'test_streaming_elicitation', 'test_logging_tool', 'json_schema_2020_12_tool' => self::content(self::text(self::DESCRIPTIONS[$name])),
             'proof_echo' => new JsonObject([...self::content(self::text('echo'))->members, 'structuredContent' => $call->arguments]),
             'proof_prints' => self::prints(),
+            'proof_reads_input' => self::readsInput(),
             'proof_unencodable' => self::content(self::text("Jos\xE9")),
             'proof_waits' => self::waits($call),
             default => throw new RuntimeException('password=hunter2'),
@@ -173,9 +175,21 @@ final class DiagnosticTools implements ToolSet
         return self::content(self::text('Printed.'));
     }
 
+    /**
+     * A child process inherits standard input, and would read from it the
+     * messages that arrive in the meantime.
+     */
+    private static function readsInput(): JsonObject
+    {
+        $read = shell_exec('sleep 1; cat 2>/dev/null') . file_get_contents('php://stdin');
+
+        return self::content(self::text($read === '' ? 'Read nothing.' : 'Read what was not for it.'));
+    }
+
     private static function waits(Call $call): JsonObject
     {
-        $until = hrtime(true) + 10_000_000_000;
+        $seconds = $call->arguments->members['seconds'] ?? 10;
+        $until = hrtime(true) + (is_int($seconds) ? min($seconds, 10) : 10) * 1_000_000_000;
         $call->progress(0, 1);
 
         while (hrtime(true) < $until && !$call->isCancelled()) {

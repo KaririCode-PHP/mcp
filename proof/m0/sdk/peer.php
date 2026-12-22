@@ -84,7 +84,7 @@ $check('it offers tools and nothing else', $client->getServerCapabilities()?->to
 
 $listed = $client->listTools();
 $names = array_map(static fn(object $tool): string => $tool->name, $listed->tools);
-$check('every tool is listed on one page', count($names) === 16 && $listed->nextCursor === null, $names);
+$check('every tool is listed on one page', count($names) === 17 && $listed->nextCursor === null, $names);
 
 $answer = $client->callTool('test_simple_text');
 $check('a text', !$answer->isError && $text($answer) === $simple, $answer);

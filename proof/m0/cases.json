@@ -27,6 +27,11 @@
       "expect": [{"jsonrpc": "2.0", "id": 4, "result": {"resultType": "complete", "content": [{"type": "text", "text": "echo"}], "structuredContent": {"object": {}, "array": [], "nested": [{}, [], {"0": "a"}, ["a"]], "integer": 1, "text": "1", "float": 0.5, "null": null, "big": "9007199254740993", "emoji": "😀", "line": "a\nb\u2028c"}, "isError": false, "_meta": "$from"}}]
     },
     {
+      "name": "a number with a fraction or an exponent is no id, but it is a value",
+      "raw": ["{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"proof_echo\",\"arguments\":{\"price\":19.90,\"rate\":1e-3,\"thousand\":1E3,\"whole\":1.0},\"_meta\":{\"io.modelcontextprotocol/protocolVersion\":\"2026-07-28\",\"io.modelcontextprotocol/clientCapabilities\":{}}}}"],
+      "expect": [{"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "content": [{"type": "text", "text": "echo"}], "structuredContent": {"price": 19.9, "rate": 0.001, "thousand": 1000, "whole": 1}, "isError": false, "_meta": "$from"}}]
+    },
+    {
       "name": "progress is sent before the result, under the token of the request",
       "send": [{"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "test_tool_with_progress", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "progressToken": 7}}}],
       "expect": [
@@ -80,7 +85,7 @@
     {
       "name": "a legacy handshake is refused with the version this server speaks",
       "send": [{"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {"protocolVersion": "2025-11-25", "capabilities": {}, "clientInfo": {"name": "legacy", "version": "1"}}}],
-      "expect": [{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: _meta is missing; this server speaks 2026-07-28."}}]
+      "expect": [{"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: params has no _meta object; this server speaks 2026-07-28."}}]
     },
     {
       "name": "a request without its metadata is refused",
@@ -94,13 +99,13 @@
         {"jsonrpc": "2.0", "id": 7, "method": "tools/list", "params": {"_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": []}}}
       ],
       "expect": [
-        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: _meta is missing; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: _meta is missing; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: _meta is missing; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "Invalid params: protocolVersion is not a string; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 5, "error": {"code": -32602, "message": "Invalid params: protocolVersion is not a string; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 6, "error": {"code": -32602, "message": "Invalid params: clientCapabilities is not an object; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 7, "error": {"code": -32602, "message": "Invalid params: clientCapabilities is not an object; this server speaks 2026-07-28."}}
+        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: params has no _meta object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: params has no _meta object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: params has no _meta object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/protocolVersion is not a string; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 5, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/protocolVersion is not a string; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 6, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 7, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities is not an object; this server speaks 2026-07-28."}}
       ]
     },
     {
@@ -113,9 +118,9 @@
       ],
       "expect": [
         {"jsonrpc": "2.0", "id": 1, "error": {"code": -32601, "message": "Method not found."}},
-        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: clientInfo needs a name and a version; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: clientInfo needs a name and a version; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "Invalid params: progressToken is not a string or an integer; this server speaks 2026-07-28."}}
+        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientInfo has no version; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientInfo is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "Invalid params: _meta.progressToken is not a string or a 64-bit integer in plain digits; this server speaks 2026-07-28."}}
       ]
     },
     {
@@ -200,11 +205,11 @@
         {"jsonrpc": "2.0", "id": 2, "error": {"code": -32600, "message": "Invalid Request: jsonrpc is not \"2.0\"."}},
         {"jsonrpc": "2.0", "id": 3, "error": {"code": -32600, "message": "Invalid Request: method is not a string."}},
         {"jsonrpc": "2.0", "id": 4, "error": {"code": -32600, "message": "Invalid Request: method is not a string."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
         {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a message is one JSON object."}},
         {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a message is one JSON object."}},
         {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a message is one JSON object."}},
@@ -236,16 +241,31 @@
       ]
     },
     {
-      "name": "the integer 1 may be written 1.0",
-      "raw": ["{\"jsonrpc\":\"2.0\",\"id\":1.0,\"method\":\"server/discover\",\"params\":{}}", "{\"jsonrpc\":\"2.0\",\"id\":1e20,\"method\":\"server/discover\",\"params\":{}}"],
+      "name": "an id is a string or an integer in plain digits, because a double can turn any other number into the id of another request",
+      "raw": [
+        "{\"jsonrpc\":\"2.0\",\"id\":1.0,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":1e0,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":1E3,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":9007199254740993e0,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":1.00000000000000001,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":1e20,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":100000000000000000000,\"method\":\"server/discover\",\"params\":{}}"
+      ],
       "expect": [
-        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: _meta is missing; this server speaks 2026-07-28."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or an integer."}}
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: id is not a string or a 64-bit integer in plain digits."}}
       ]
     },
     {
-      "name": "ambiguous JSON is refused with the id of the request",
+      "name": "a line that is ambiguous is refused without an id, whatever its ids say",
       "raw": [
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"id\":2,\"method\":\"server/discover\",\"params\":{}}",
+        "{\"jsonrpc\":\"2.0\",\"id\":1,\"\\u0069d\":2,\"method\":\"server/discover\",\"params\":{}}",
         "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/list\",\"method\":\"tools/call\",\"params\":{}}",
         "{\"jsonrpc\":\"2.0\",\"id\":\"b\",\"method\":\"tools/call\",\"params\":{\"name\":\"proof_echo\",\"arguments\":{\"amount\":250,\"amount\":999999}}}",
         "{\"jsonrpc\":\"2.0\",\"id\":3,\"method\":\"tools/call\",\"params\":{\"name\":\"proof_echo\",\"arguments\":{\"amount\":1,\"\\u0061mount\":2}}}",
@@ -254,11 +274,50 @@
         "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/cancelled\",\"params\":{\"requestId\":1,\"requestId\":2}}"
       ],
       "expect": [
-        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 46."}},
-        {"jsonrpc": "2.0", "id": "b", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 104."}},
-        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 100."}},
-        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 94."}},
-        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 22."}}
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 24."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 24."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 46."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 104."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 100."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 94."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 22."}},
+        {"jsonrpc": "2.0", "error": {"code": -32600, "message": "Invalid Request: a repeated name or a number that would change, at byte 76."}}
+      ]
+    },
+    {
+      "name": "a capability is declared by an object, not by its name",
+      "send": [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "test_missing_capability", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"sampling": false}}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "test_missing_capability", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"sampling": null}}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "test_missing_capability", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"sampling": []}}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"sampling": {"tools": true}}}}},
+        {"jsonrpc": "2.0", "id": 5, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"elicitation": {"url": "https://example.com"}}}}},
+        {"jsonrpc": "2.0", "id": 6, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"extensions": {"com.example/any": true}}}}},
+        {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": "test_missing_capability", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {"sampling": {"tools": {}}, "extensions": {"com.example/any": {}}, "com.example/unknown": false}}}}
+      ],
+      "expect": [
+        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.sampling is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.sampling is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.sampling is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 4, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.sampling.tools is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 5, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.elicitation.url is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 6, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/clientCapabilities.extensions.* is not an object; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 7, "result": {"resultType": "complete", "content": [{"type": "text", "text": "The client declares sampling."}], "isError": false, "_meta": "$from"}}
+      ]
+    },
+    {
+      "name": "a log level is one of the schema",
+      "send": [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/logLevel": false}}},
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/logLevel": "verbose"}}},
+        {"jsonrpc": "2.0", "id": 3, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/logLevel": "INFO"}}},
+        {"jsonrpc": "2.0", "id": 4, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": {"io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {}, "io.modelcontextprotocol/logLevel": "info"}}}
+      ],
+      "expect": [
+        {"jsonrpc": "2.0", "id": 1, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/logLevel is not one of: debug, info, notice, warning, error, critical, alert, emergency; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 2, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/logLevel is not one of: debug, info, notice, warning, error, critical, alert, emergency; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 3, "error": {"code": -32602, "message": "Invalid params: _meta.io.modelcontextprotocol/logLevel is not one of: debug, info, notice, warning, error, critical, alert, emergency; this server speaks 2026-07-28."}},
+        {"jsonrpc": "2.0", "id": 4, "result": {"resultType": "complete", "content": [{"type": "text", "text": "This is a simple text response for testing."}], "isError": false, "_meta": "$from"}}
       ]
     },
     {
