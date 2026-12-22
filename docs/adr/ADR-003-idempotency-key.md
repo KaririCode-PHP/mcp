@@ -87,7 +87,7 @@ attempt. A model neither sees nor writes it.
 
 ## References
 
-- [KC-AI-007](../specifications/KC-AI-007.md), requirements R04, R07 and R08.
+- [KC-AI-007](../spec/KC-AI-007.md), requirements R04, R07 and R08.
 - [Conformance blueprint](https://github.com/KaririCode-PHP/ai-platform/blob/5703b1782d12db830e6006c244a1b0e44474029f/docs/how-to/conformance-blueprint.md),
   decision D-04 and test REUSE-NEG-05.
 - MCP 2026-07-28:
