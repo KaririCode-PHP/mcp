@@ -1,18 +1,100 @@
 {
     "name": "kariricode/mcp",
-    "description": "Draft specifications for KaririCode\\Mcp (no runtime implementation).",
-    "type": "project",
+    "description": "Application-facing Model Context Protocol server over stdio, with registered tools and authorization before each call. Specification draft: it has no runtime yet.",
+    "type": "library",
     "license": "MIT",
+    "keywords": [
+        "kariricode",
+        "mcp",
+        "model-context-protocol",
+        "json-rpc",
+        "stdio",
+        "tools"
+    ],
     "homepage": "https://kariricode.org/",
+    "authors": [
+        {
+            "name": "Walmir Silva",
+            "email": "walmir.silva@kariricode.org",
+            "homepage": "https://kariricode.org",
+            "role": "Lead Architect"
+        }
+    ],
     "support": {
         "issues": "https://github.com/KaririCode-PHP/mcp/issues",
-        "source": "https://github.com/KaririCode-PHP/mcp"
+        "source": "https://github.com/KaririCode-PHP/mcp",
+        "security": "https://github.com/KaririCode-PHP/mcp/security/policy"
     },
     "require": {
-        "php": "^8.4"
+        "php": "^8.4",
+        "kariricode/contract": "^2.17",
+        "kariricode/exception": "^2.2",
+        "kariricode/serializer": "^3.3"
+    },
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\Mcp\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\Mcp\\Tests\\": "tests/"
+        }
     },
     "scripts": {
-        "docs:lint": "kcode docs:lint",
-        "security:secrets": "kcode secret:scan"
+        "spec-check": "kcode --no-docker spec:check",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "kcode complexity src",
+        "perf-audit": "kcode perf:audit",
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit",
+        "test-integration": "kcode test --testsuite=integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "test-fail-closed": "kcode test --group=fail-closed",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
+        "docs-check": [
+            "kcode --no-docker docs:verify",
+            "kcode --no-docker docs:lint",
+            "kcode --no-docker docs:references",
+            "kcode --no-docker docs:examples:run"
+        ],
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "kcode secret:scan --self-test",
+            "kcode secret:scan"
+        ],
+        "sbom": "kcode sbom sbom.cdx.json",
+        "check": [
+            "@spec-check",
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@perf-audit",
+            "@test",
+            "@mutation",
+            "@docs-check"
+        ]
+    },
+    "config": {
+        "allow-plugins": false,
+        "optimize-autoloader": true,
+        "sort-packages": true
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "extra": {
+        "kariricode": {
+            "spec": "4.9.0",
+            "error-code-range": "MCP 5600–5699"
+        }
     }
 }

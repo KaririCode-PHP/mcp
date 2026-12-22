@@ -1,5 +1,9 @@
 .kcode/
 vendor/
+/build/
+/.phpunit.cache/
+/.php-cs-fixer.cache
+/sbom.cdx.json
 .env
 .env.local
 __pycache__/

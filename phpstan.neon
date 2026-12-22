@@ -1,0 +1,21 @@
+includes:
+    # Strict rules, and Spec §13: cognitive complexity up to 15 for each method.
+    # kcode installs them with the toolchain (devkit.php).
+    - .kcode/vendor/phpstan/phpstan-strict-rules/rules.neon
+    - .kcode/vendor/phpstan/phpstan-phpunit/extension.neon
+    - .kcode/vendor/phpstan/phpstan-phpunit/rules.neon
+    - .kcode/vendor/tomasvotruba/cognitive-complexity/config/extension.neon
+
+parameters:
+    level: max
+    phpVersion: 80400
+    paths:
+        - src
+        - tests
+    treatPhpDocTypesAsCertain: false
+    reportUnmatchedIgnoredErrors: true
+    cognitive_complexity:
+        function: 15
+        class: 1000
+        dependency_tree: 1000
+        dependency_tree_types: []
