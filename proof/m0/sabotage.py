@@ -73,7 +73,7 @@ DEFECTS = [
     ("any revision is accepted", "src/Core/Codec/RequestMeta.php", "? Failure::unsupportedVersion(id: $request->id, requested: $version, supported: Protocol::REVISION)", "? self::ofThisRevision($request, $meta)",
      "vectors", "another revision is refused with the one that is served"),
     ("a missing capability is ignored", "src/Core/Codec/Protocol.php", "$missing !== [] =>", "false =>", "table", "a tool that needs a capability refuses a client that does not declare it"),
-    ("the message of an exception reaches the client", "src/Core/Codec/Protocol.php", "throw $thrown : Failure::internal($request->id);", "throw $thrown : Failure::invalidRequest($request->id, $thrown->getMessage());",
+    ("the message of an exception reaches the client", "src/Core/Codec/Protocol.php", "return Failure::internal($request->id);", "return Failure::invalidRequest($request->id, $thrown->getMessage());",
      "purity", "the exception leaves its class, not its message"),
     ("the code of an unsupported version is the one of a draft", "src/Enum/RpcErrorCode.php", "-32_022", "-32_004", "vectors", "another revision is refused with the one that is served"),
     ("missing client capabilities are accepted", "src/Core/Codec/RequestMeta.php",
