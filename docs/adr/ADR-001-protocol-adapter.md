@@ -1,7 +1,8 @@
-# ADR 0001 — Protocol adapter and supported revision
+# ADR-001: Protocol adapter and supported revision
 
-Status: proposed; no implementation or SDK selection admitted. The choice between
-the SDK and a codec of our own is settled by [ADR-002](ADR-002-protocol-codec.md).
+- Status: Proposed; no implementation or SDK selection admitted. The choice between
+  the SDK and a codec of our own is settled by [ADR-002](ADR-002-protocol-codec.md).
+- Date: 2026-12-22
 
 ## Context
 
@@ -32,7 +33,14 @@ license, supported PHP versions and wire conformance. No production dependency
 or new public shared port is approved by this record. If an existing component
 already supplies an equivalent mechanism, prefer reusing it.
 
-## Alternatives
+## Consequences
+
+An initial documentation-only commit may define requirements and synthetic
+fixtures. The next implementation step must run a small compatibility proof,
+not expand the architecture. Record exact versions and measured results
+before dependency selection or implementation approval.
+
+## Alternatives Considered
 
 - Reimplement the full protocol now: rejected absent evidence that upstream
   adapters fail a required boundary; maintenance and conformance cost are high.
@@ -41,14 +49,7 @@ already supplies an equivalent mechanism, prefer reusing it.
 - Adopt every protocol revision and capability by default: rejected because
   claimed compatibility would exceed the tested scope.
 
-## Consequences
-
-An initial documentation-only commit may define requirements and synthetic
-fixtures. The next implementation step must run a small compatibility proof,
-not expand the architecture. Record exact versions and measured results
-before dependency selection or implementation approval.
-
-## Primary references
+## References
 
 - [MCP published specification 2026-07-28](https://modelcontextprotocol.io/specification/2026-07-28)
 - [Base protocol and metadata](https://modelcontextprotocol.io/specification/2026-07-28/basic)

@@ -19,5 +19,6 @@ for released APIs and Conventional Commits.
 
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
+- Give ADR-001 the five sections of a decision record. Its decision is the same.
 
 No runtime API, public package or formal conformity level is released.
