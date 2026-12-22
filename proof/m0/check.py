@@ -540,21 +540,23 @@ def purity(php):
     check("only messages reach standard output", [frame.get("id") for frame in frames] == [1, 2, 3] and code == 0, str(frames)[:300])
     missing = [way for way in ("echo", "printf", "php://output", "php://stdout", "warning", "child process") if f"noise: {way}" not in errors]
     check("every print reaches standard error", missing == [], str(missing))
-    check("the exception leaves its class, not its message", "RuntimeException in DiagnosticTools.php" in errors and "hunter2" not in errors + json.dumps(frames), errors[-300:])
+    check("the exception leaves its class, not its message", '"exception":"RuntimeException","at":"DiagnosticTools.php:' in errors and "hunter2" not in errors + json.dumps(frames), errors[-300:])
 
 
-def left_to_m1(php):
-    """What the record leaves to slice M1. It is checked as it is today, so that no change of it goes unseen."""
-    frames, _, _ = exchange(php, [dump(request(1, name="test_simple_text", arguments={"extra": True}))])
-    check("left to M1: arguments that the schema of the tool refuses are served", "result" in frames[0], str(frames))
-
+def bounds(php):
+    """What slice M0 left open: a client that stops reading, and a message with many names."""
     server = Server(php)
-    server.send(dump(request(1, name="proof_echo", arguments={"text": "x" * 500_000})) + b"\n")
-    server.process.stdin.close()
-    time.sleep(2)
-    check("left to M1: a client that stops reading keeps the server alive after its input ends", server.process.poll() is None, "it ended")
-    server.process.kill()
-    server.process.wait()
+    server.send(dump(request(1, name="proof_echo", arguments={"text": "x" * 200_000})) + b"\n")
+    began = time.monotonic()
+    try:
+        server.process.wait(timeout=15)
+    except subprocess.TimeoutExpired:
+        server.process.kill()
+    check("the server gives up on a client that does not read", server.process.returncode == 0 and time.monotonic() - began > 5, f"{server.process.returncode} after {time.monotonic() - began:.1f} s")
+
+    names = {f"n{number}": 1 for number in range(10_001)}
+    frames, _, _ = exchange(php, [dump(request(1, name="proof_echo", arguments=names)), dump(request(2, name="test_simple_text"))])
+    check("a message with more than 10,000 names is refused before it is read", [frame.get("error", {}).get("code") for frame in frames] == [-32600, None], str(frames)[:300])
 
 
 def examples(php, schema, folder):
@@ -801,7 +803,7 @@ def main():
         "cancellation": lambda: cancellation(php),
         "malformed_cancellations": lambda: malformed_cancellations(php, schema),
         "purity": lambda: purity(php),
-        "left_to_m1": lambda: left_to_m1(php),
+        "bounds": lambda: bounds(php),
         "examples": lambda: examples(php, schema, options.examples),
         "mutations": lambda: mutations(php, schema, options.mutations),
     }

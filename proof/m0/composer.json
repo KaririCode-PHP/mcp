@@ -1,15 +1,17 @@
 {
     "name": "kariricode/mcp-m0-proof",
-    "description": "Compatibility proof of the MCP codec (slice M0). Not a package: it is never published.",
+    "description": "Compatibility proof of the MCP codec of src/ (slices M0 and M1). Not a package: it is never published.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": "^8.4",
+        "kariricode/contract": "^2.17",
+        "kariricode/exception": "^2.2",
         "kariricode/serializer": "^3.3"
     },
     "autoload": {
         "psr-4": {
-            "KaririCode\\Mcp\\Proof\\Codec\\": "codec/",
+            "KaririCode\\Mcp\\": "../../src/",
             "KaririCode\\Mcp\\Proof\\Server\\": "server/"
         }
     },

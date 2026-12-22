@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Proof\Server;
 
-use KaririCode\Mcp\Proof\Codec\Call;
-use KaririCode\Mcp\Proof\Codec\ToolSet;
+use KaririCode\Mcp\Core\Codec\Call;
+use KaririCode\Mcp\Core\Codec\ToolSet;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use RuntimeException;
 
@@ -60,6 +60,11 @@ final class DiagnosticTools implements ToolSet
     public function requires(string $name): array
     {
         return $name === 'test_missing_capability' ? ['sampling'] : [];
+    }
+
+    public function changes(string $name): bool
+    {
+        return false;
     }
 
     public function call(string $name, Call $call): JsonObject

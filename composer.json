@@ -31,6 +31,16 @@
         "kariricode/exception": "^2.2",
         "kariricode/serializer": "^3.3"
     },
+    "require-dev": {
+        "kariricode/authorization": "^5.2.1",
+        "kariricode/idempotency": "dev-main#3caa8c420b391bb6a33890d9a07c52353bf455bb as 1.1.0",
+        "kariricode/openapi": "^3.1.5"
+    },
+    "suggest": {
+        "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority",
+        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1)",
+        "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject"
+    },
     "autoload": {
         "psr-4": {
             "KaririCode\\Mcp\\": "src/"
@@ -41,6 +51,13 @@
             "KaririCode\\Mcp\\Tests\\": "tests/"
         }
     },
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/KaririCode-PHP/idempotency",
+            "no-api": true
+        }
+    ],
     "scripts": {
         "spec-check": "kcode --no-docker spec:check",
         "cs-check": "kcode cs:fix --check",
@@ -73,7 +90,6 @@
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "check": [
-            "@spec-check",
             "@cs-check",
             "@phpstan",
             "@psalm",

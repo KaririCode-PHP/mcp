@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Tests\Support;
+
+use KaririCode\Contract\Security\Identity;
+use KaririCode\Mcp\Contract\Authority;
+use RuntimeException;
+
+/**
+ * An authority whose rights change while the server runs. It remembers what it
+ * was asked, and denies a call for another tenant than the one of the caller.
+ */
+final class Rights implements Authority
+{
+    /** @var list<array{string, object|null}> */
+    public array $asked = [];
+
+    /** @var array<string, true> */
+    private array $revoked = [];
+
+    public bool $broken = false;
+
+    /** How many more questions get a yes, or null for no such end. */
+    public ?int $yes = null;
+
+    public function revoke(string $tool): void
+    {
+        $this->revoked[$tool] = true;
+    }
+
+    public function allows(Identity $caller, string $tool, ?object $input = null): bool
+    {
+        $this->asked[] = [$tool, $input];
+
+        if ($this->broken) {
+            throw new RuntimeException('password=hunter2');
+        }
+
+        if ($this->yes !== null && $this->yes-- <= 0) {
+            return false;
+        }
+
+        return !isset($this->revoked[$tool]) && (!$input instanceof ReportOf || $input->tenant === $caller->claim('tenant_id'));
+    }
+
+    /**
+     * @return list<object> the inputs that a decision was asked for
+     */
+    public function inputs(): array
+    {
+        return array_values(array_filter(array_column($this->asked, 1), static fn(?object $input): bool => $input !== null));
+    }
+}
