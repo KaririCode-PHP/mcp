@@ -24,17 +24,9 @@ final readonly class Protocol
 
     public function answer(Request $request, Channel $channel): Success|Failure
     {
-        $meta = RequestMeta::of($request->params);
+        $meta = RequestMeta::of($request);
 
-        if (is_string($meta)) {
-            return Failure::invalidParams($request->id, $meta . '; this server speaks ' . self::REVISION);
-        }
-
-        if ($meta->version !== self::REVISION) {
-            return Failure::unsupportedVersion(id: $request->id, requested: $meta->version, supported: self::REVISION);
-        }
-
-        return match ($request->method) {
+        return $meta instanceof Failure ? $meta : match ($request->method) {
             'server/discover' => $this->cacheable($request, ['supportedVersions' => [self::REVISION], 'capabilities' => new JsonObject(['tools' => new JsonObject()])]),
             'tools/list' => array_key_exists('cursor', $request->params->members)
                 ? Failure::invalidParams($request->id, 'unknown cursor')
@@ -46,25 +38,20 @@ final readonly class Protocol
 
     private function call(Request $request, RequestMeta $meta, Channel $channel): Success|Failure
     {
-        $name = $request->params->members['name'] ?? null;
-        $arguments = array_key_exists('arguments', $request->params->members) ? $request->params->members['arguments'] : new JsonObject();
+        $params = CallParams::of($request);
 
-        if (!is_string($name)) {
-            return Failure::invalidParams($request->id, 'name is not a string');
+        if ($params instanceof Failure) {
+            return $params;
         }
 
-        if (!$arguments instanceof JsonObject) {
-            return Failure::invalidParams($request->id, 'arguments is not an object');
-        }
-
-        if (!$this->tools->has($name)) {
+        if (!$this->tools->has($params->name)) {
             return Failure::unknownTool($request->id);
         }
 
-        $missing = array_values(array_diff($this->tools->requires($name), array_keys($meta->capabilities->members)));
+        $missing = array_values(array_filter($this->tools->requires($params->name), static fn(string $capability): bool => !$meta->declares($capability)));
 
         return $missing === []
-            ? $this->run(request: $request, name: $name, call: new Call(arguments: $arguments, channel: $channel, progressToken: $meta->progressToken))
+            ? $this->run(request: $request, name: $params->name, call: new Call(arguments: $params->arguments, channel: $channel, progressToken: $meta->progressToken))
             : Failure::missingCapabilities($request->id, $missing);
     }
 

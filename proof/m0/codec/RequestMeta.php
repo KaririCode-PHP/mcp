@@ -15,39 +15,92 @@ final readonly class RequestMeta
     private const string PREFIX = 'io.modelcontextprotocol/';
 
     private function __construct(
-        public string $version,
-        public JsonObject $capabilities,
+        private JsonObject $capabilities,
         public int|string|null $progressToken,
     ) {}
 
     /**
-     * @return self|string the metadata, or the rule that it breaks
+     * Another revision is refused before the other members are looked at:
+     * their shapes are those of this one.
+     *
+     * @return self|Failure the metadata, or the answer that refuses the request
      */
-    public static function of(JsonObject $params): self|string
+    public static function of(Request $request): self|Failure
     {
-        $meta = $params->members['_meta'] ?? null;
+        $meta = $request->params->members['_meta'] ?? null;
 
         if (!$meta instanceof JsonObject) {
-            return '_meta is missing';
+            return self::refused($request, 'params has no _meta object');
         }
 
         $version = $meta->members[self::PREFIX . 'protocolVersion'] ?? null;
-        $capabilities = $meta->members[self::PREFIX . 'clientCapabilities'] ?? null;
-        $token = MessageReader::id($meta->members['progressToken'] ?? null);
 
-        return match (true) {
-            !is_string($version) => 'protocolVersion is not a string',
-            !$capabilities instanceof JsonObject => 'clientCapabilities is not an object',
-            array_key_exists(self::PREFIX . 'clientInfo', $meta->members) && !self::isImplementation($meta->members[self::PREFIX . 'clientInfo']) => 'clientInfo needs a name and a version',
-            array_key_exists('progressToken', $meta->members) && $token === null => 'progressToken is not a string or an integer',
-            default => new self(version: $version, capabilities: $capabilities, progressToken: $token),
+        return match ($version) {
+            Protocol::REVISION => self::ofThisRevision($request, $meta),
+            default => is_string($version)
+                ? Failure::unsupportedVersion(id: $request->id, requested: $version, supported: Protocol::REVISION)
+                : self::refused($request, '_meta.' . self::PREFIX . 'protocolVersion is not a string'),
         };
     }
 
-    private static function isImplementation(mixed $value): bool
+    /**
+     * Whether the client declared the capability. Its name alone declares
+     * nothing: every capability is an object.
+     */
+    public function declares(string $capability): bool
     {
-        return $value instanceof JsonObject
-            && is_string($value->members['name'] ?? null)
-            && is_string($value->members['version'] ?? null);
+        return ($this->capabilities->members[$capability] ?? null) instanceof JsonObject;
+    }
+
+    private static function ofThisRevision(Request $request, JsonObject $meta): self|Failure
+    {
+        $capabilities = $meta->members[self::PREFIX . 'clientCapabilities'] ?? null;
+        $token = MessageReader::id($meta->members['progressToken'] ?? null);
+
+        if (!$capabilities instanceof JsonObject) {
+            return self::refused($request, '_meta.' . self::PREFIX . 'clientCapabilities is not an object');
+        }
+
+        if ($token === null && array_key_exists('progressToken', $meta->members)) {
+            return self::refused($request, '_meta.progressToken is not a string or a 64-bit integer in plain digits');
+        }
+
+        $broken = self::shape()->broken($meta, '_meta');
+
+        return $broken === null ? new self(capabilities: $capabilities, progressToken: $token) : self::refused($request, $broken);
+    }
+
+    /**
+     * What the schema says of the members that this server does not use, or
+     * uses only in part. check.py compares it with the schema.
+     */
+    private static function shape(): Shape
+    {
+        $any = Shape::object();
+        $text = Shape::text();
+        $icon = Shape::object(
+            members: ['src' => $text, 'mimeType' => $text, 'sizes' => Shape::listOf($text), 'theme' => Shape::oneOf('dark', 'light')],
+            required: ['src'],
+        );
+
+        return Shape::object([
+            self::PREFIX . 'clientCapabilities' => Shape::object([
+                'elicitation' => Shape::object(['form' => $any, 'url' => $any]),
+                'experimental' => Shape::object(others: $any),
+                'extensions' => Shape::object(others: $any),
+                'roots' => $any,
+                'sampling' => Shape::object(['context' => $any, 'tools' => $any]),
+            ]),
+            self::PREFIX . 'clientInfo' => Shape::object(
+                members: ['name' => $text, 'version' => $text, 'title' => $text, 'description' => $text, 'websiteUrl' => $text, 'icons' => Shape::listOf($icon)],
+                required: ['name', 'version'],
+            ),
+            self::PREFIX . 'logLevel' => Shape::oneOf('debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'),
+        ]);
+    }
+
+    private static function refused(Request $request, string $rule): Failure
+    {
+        return Failure::invalidParams($request->id, $rule . '; this server speaks ' . Protocol::REVISION);
     }
 }
