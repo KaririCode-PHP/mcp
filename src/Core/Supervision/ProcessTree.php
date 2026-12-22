@@ -18,7 +18,7 @@ namespace KaririCode\Mcp\Core\Supervision;
  *
  * Example:
  *
- *     $tree = new ProcessTree($pid, $mark);
+ *     $tree = new ProcessTree($pid, $mark, $inode);
  *     array_sum($tree->members());   // the resident bytes of all of them
  *
  * References: ADR-006; proc(5).
@@ -29,6 +29,9 @@ final class ProcessTree
 {
     /** The variable that holds the mark. */
     public const string VARIABLE = 'KARIRICODE_MCP_SUPERVISED';
+
+    /** The descriptor under which the server gets the pulse, and with it whatever the server starts. */
+    public const int PULSE = 3;
 
     /** The end of the longest wait for processes that were killed: 5 s. */
     private const int PATIENCE = 5_000_000_000;
@@ -41,9 +44,13 @@ final class ProcessTree
 
     private readonly int $page;
 
+    /**
+     * @param int|null $pulse the inode of the pipe of the pulse
+     */
     public function __construct(
         private readonly int $root,
         private readonly string $mark,
+        private readonly ?int $pulse = null,
     ) {
         $this->page = posix_sysconf(POSIX_SC_PAGESIZE);
     }
@@ -108,7 +115,18 @@ final class ProcessTree
 
     private function belongs(int $pid, string $start): bool
     {
-        return $this->known["{$pid}:{$start}"] ?? str_contains("\0" . (string) @file_get_contents("/proc/{$pid}/environ"), "\0" . self::VARIABLE . "={$this->mark}\0");
+        return $this->known["{$pid}:{$start}"] ?? ($this->hasTheMark($pid) || $this->hasThePulse($pid));
+    }
+
+    private function hasTheMark(int $pid): bool
+    {
+        return str_contains("\0" . (string) @file_get_contents("/proc/{$pid}/environ"), "\0" . self::VARIABLE . "={$this->mark}\0");
+    }
+
+    /** A program that was started with an empty environment still has what it did not close. */
+    private function hasThePulse(int $pid): bool
+    {
+        return $this->pulse !== null && $pid !== posix_getpid() && @readlink("/proc/{$pid}/fd/" . self::PULSE) === "pipe:[{$this->pulse}]";
     }
 
     /**

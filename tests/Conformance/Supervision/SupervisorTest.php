@@ -119,6 +119,7 @@ final class SupervisorTest extends TestCase
     #[Test]
     #[TestWith(['start three'])]
     #[TestWith(['leave a daemon'])]
+    #[TestWith(['leave a daemon without an environment'])]
     #[TestWith(['leave a child on the streams'])]
     public function whatAToolLeavesBehindEndsWithTheServer(string $how): void
     {
@@ -133,9 +134,11 @@ final class SupervisorTest extends TestCase
     }
 
     #[Test]
-    public function aDaemonCountsAsAChild(): void
+    #[TestWith(['leave a daemon'])]
+    #[TestWith(['leave a daemon without an environment'])]
+    public function aDaemonCountsAsAChild(string $how): void
     {
-        self::assertSame(SupervisedEnd::Processes, $this->supervise(['leave a daemon', 'nap', 'nap'], processes: 0)->end);
+        self::assertSame(SupervisedEnd::Processes, $this->supervise([$how, 'nap', 'nap'], processes: 0)->end);
         self::assertSame(0, $this->left());
     }
 

@@ -33,6 +33,7 @@ final class Misbehave implements ToolHandler
             'start three' => array_map(fn(): null => $this->child(['sleep', $input->mark]), range(1, 3)),
             'start three without an environment' => array_map(fn(): null => $this->child(['sleep', $input->mark], []), range(1, 3)),
             'leave a daemon' => exec("setsid sleep {$input->mark} >/dev/null 2>&1 &"),
+            'leave a daemon without an environment' => exec("env -i setsid sleep {$input->mark} >/dev/null 2>&1 &"),
             'leave a child on the streams' => exec("sleep {$input->mark} >/dev/null 2>&1 &"),
             default => throw new LogicException($input->how),
         };

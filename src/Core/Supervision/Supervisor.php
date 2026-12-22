@@ -20,12 +20,13 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  * its own when it serves a message. The client sees the end of the output, and
  * starts the server again when it needs it.
  *
- * This stops accidents, not attacks: a process that hides from its parent and
- * from its environment is not found, and memory is looked at every 50 ms. A
- * container with limits of the kernel is the control against both.
+ * This stops accidents, not attacks: a process that leaves its parent, clears
+ * its environment and closes what it got is not found, and memory is looked at
+ * every 50 ms. A container with limits of the kernel is the control against both.
  *
  * Preconditions: Linux with /proc, and the extension posix; the command starts
- * the server itself, and not a shell.
+ * the server itself, and not a shell; the host calls stop() when it is told to
+ * end, as bin/mcp-supervise does for a signal.
  *
  * Thread-safety: one supervisor for one server.
  *
@@ -68,14 +69,14 @@ final class Supervisor
     public function run(array $command, mixed $input, mixed $output, mixed $errors): SupervisedRun
     {
         $mark = bin2hex(random_bytes(16));
-        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ['pipe', 'w']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => '3', ProcessTree::VARIABLE => $mark]);
+        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ProcessTree::PULSE => ['pipe', 'w']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => (string) ProcessTree::PULSE, ProcessTree::VARIABLE => $mark]);
 
         if (!is_resource($process)) {
             throw SupervisionException::serverNotStarted();
         }
 
-        $tree = new ProcessTree(proc_get_status($process)['pid'], $mark);
-        $line = new Line(input: new Flow($input, $pipes[0]), output: new Flow($pipes[1], $output), errors: new Flow($pipes[2], $errors), pulse: $pipes[3]);
+        $tree = new ProcessTree(root: proc_get_status($process)['pid'], mark: $mark, pulse: fstat($pipes[ProcessTree::PULSE])['ino'] ?? null);
+        $line = new Line(input: new Flow($input, $pipes[0]), output: new Flow($pipes[1], $output), errors: new Flow($pipes[2], $errors), pulse: $pipes[ProcessTree::PULSE]);
         $end = $this->watch(process: $process, line: $line, watch: new Watch($this->limits, $tree));
 
         // What a tool left behind holds the streams, so it goes before the last bytes are passed on.
