@@ -1,0 +1,6 @@
+.kcode/
+vendor/
+.env
+.env.local
+__pycache__/
+.venv/

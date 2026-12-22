@@ -1,0 +1,112 @@
+# KC-AI-007 — Application MCP
+
+Status: proposed normative draft v0.3.0 | Owner: `mcp` | Priority: P0
+
+Keywords MUST, MUST NOT, SHOULD and MAY are interpreted as in
+[BCP 14](https://www.rfc-editor.org/info/bcp14) when capitalized. Requirements
+below apply to the future KaririCode integration, not to a claim that the
+current documentation is an MCP implementation.
+
+## Scope and baseline
+
+The DevKit MCP endpoint serves engineering workflows. This component serves
+application-scoped capabilities, with a separate authorization and configuration
+boundary. Verified source baseline:
+[Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e),
+[Contract](https://github.com/KaririCode-PHP/contract/tree/4a3263ef4f2353ec5f5e23020032aa49c144fd51),
+[DevKit](https://github.com/KaririCode-PHP/devkit/tree/2b828d31156fefd12c078f61a3f5ed65e0663ec9).
+
+The following existing Contract interfaces have compatible *intent* and are
+the candidates for actual integration. Their executable interoperability
+remains unproven.
+
+| Official Contract interface | Intended integration |
+| --- | --- |
+| `KaririCode\Contract\Security\Identity` | Verified principal, roles, scopes and claims; anonymous identity is not a grant. |
+| `KaririCode\Contract\Context\ContextStorage` | Read current identity and clear request scope on termination; never leak a tenant across worker reuse. |
+| `KaririCode\Contract\Configuration\ConfigProvider` | Component defaults, namespace and type schema without overriding explicit application settings. |
+| `KaririCode\Contract\DI\ServiceProvider` | Bind explicitly registered services before boot; defer resolution to the boot phase. |
+| `KaririCode\Contract\Resilience\RateLimiter` | Bound accepted invocations when backed by an admitted implementation. |
+| `KaririCode\Contract\Resilience\RetryPolicy` | Bound eligible retries; unknown write outcomes must reconcile instead. |
+
+The Authorization component's local authorizer remains local unless a shared
+interface has demonstrated consumers and is accepted in the official Contract
+repository. Do not duplicate contracts or introduce a production dependency on
+DevKit. Adapter failures MUST follow the official exception model
+(Specification 4.9.0, section 8.4). Adopt the correct official exception
+family for the responsible actor; a malformed incoming request differs from
+a malformed dependency response. Each failure is a final class with private
+constructor, fixed documented code, public named static factories and typed
+readonly context; factory callers must not supply message text. Allocate the
+component's code range against the existing normative registry before code is
+written. Do not expose raw provider or library exception detail.
+
+## Normative requirements
+
+The v0.1 and v0.2 identifiers are preserved.
+
+| Requirement | Required behavior |
+| --- | --- |
+| KC-AI-007-R01 | Pin the protocol adapter and dependencies after a compatibility spike against the authoritative upstream schema and conformance fixtures. Advertise only tested revisions and capabilities. |
+| KC-AI-007-R02 | Register tools explicitly through application configuration. Reject duplicate names and reject unregistered names without arbitrary reflection, dynamic dispatch, filesystem access or execution. Filter discovery by authority. |
+| KC-AI-007-R03 | Validate input and structured results against explicit pinned schemas without type coercion; reject ambiguous JSON, invalid protocol messages and malformed result payloads fail-closed. |
+| KC-AI-007-R04 | Authorize every invocation, including replay and resumed requests, from authenticated context and trusted policy. Missing or revoked authority prevents effects. |
+| KC-AI-007-R05 | Admit modern stdio interoperability before remote transport. Transport framing, version handling, message limits and cancellation MUST be tested. |
+| KC-AI-007-R06 | Support the modern per-request lifecycle independently of process or connection identity. Any older protocol adapter is explicit and separately gated. |
+| KC-AI-007-R07 | Enforce tenant isolation and audience-bound credentials; keep authority outside model arguments, tool annotations and returned data. |
+| KC-AI-007-R08 | Persist an idempotency key and canonical request digest before an external effect. Recheck authorization, reject conflicting key reuse and reconcile unknown outcomes without blind retry. |
+| KC-AI-007-R09 | Enforce a configured deadline, invocation rate, payload size, buffered bytes and execution budget. Incomplete tool calls MUST NOT dispatch. |
+| KC-AI-007-R10 | Validate and sanitize results before downstream consumption; restrict schema reference resolution, remote origins and redirects. Return protocol-defined errors without secrets. |
+| KC-AI-007-R11 | If remote transport is admitted, implement the applicable MCP HTTP authorization requirements, including resource indicators, issuer validation and audience binding. Reject token passthrough. |
+| KC-AI-007-R12 | Record a redacted invocation outcome and correlation trace. Immutable owner-governed audit retention, emergency stop and step-up authentication are infrastructure responsibilities and must be verified when applicable. |
+
+## Protocol and transport
+
+The initial target is the published
+[MCP 2026-07-28 specification](https://modelcontextprotocol.io/specification/2026-07-28).
+The compatibility policy is pinned to this revision, rather than assuming that
+a version date orders or proves supported behavior.
+
+- Modern servers implement `server/discover`; clients may call it before
+  ordinary requests. Modern requests carry the revision and capability set
+  in `params._meta`; self-reported client metadata is not identity.
+- Do not negotiate modern requests via `initialize` or `Mcp-Session-Id`.
+  Any legacy revision at or before 2025-11-25 requires an explicit supported
+  revision list, its own handshake adapter and separate acceptance results.
+- Roots, sampling and logging features were deprecated, not categorically
+  removed, by the 2026 revision. They and other optional features remain
+  disabled in KaririCode's initial supported subset. Do not advertise their
+  capabilities before implementation and homologation.
+- Only newline-framed stdio belongs to initial admission. Standard Streamable
+  HTTP is a future separate gate; legacy HTTP+SSE is not part of the modern
+  target. Request-scoped SSE on Streamable HTTP is a different mechanism.
+
+See the [protocol decision record](../adr/ADR-001-protocol-adapter.md) and
+[trust boundaries](../architecture/TRUST_BOUNDARIES.md).
+
+## Threat model
+
+Prompt injection, confused deputy, replay, cross-tenant access, stale policy,
+schema reference abuse, request smuggling, malformed output, denial of service,
+secret exfiltration and uncertain external effects. Treat model proposals and
+external data as untrusted. Authentication and valid JSON do not by themselves
+establish authority, correctness or a trustworthy result.
+
+## Acceptance and admission
+
+The [traceability matrix](../../tests/traceability.csv) preserves the five
+original requirement/test pairs and adds behavioral oracles. Fixtures are
+synthetic and contain no production credentials. Positive fixture syntax is
+not proof of an actual server, policy engine or transport.
+
+Before production release, apply Specification 4.9.0 and ARFA 1.3 at every
+applicable, evidence-supported level and the official DevKit gates without
+weakening their thresholds. Verify PHP 8.4 and 8.5, static analysis, unit and
+integration tests, coverage, mutation, dependency/secret/security checks,
+performance measurements where applicable, and the pinned protocol
+conformance suite. Verify ASVS for any application-facing deployment scope;
+do not claim a formal level without approved evidence. Record the candidate
+commit, runtime and tool versions, evidence artifacts and digests,
+limitations and independent review. Unexecuted, incomplete or failing
+mandatory evidence blocks admission. The repository's initial draft does not
+run these implementation gates because no runtime code is present.

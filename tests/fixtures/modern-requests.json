@@ -1,0 +1,83 @@
+[
+  {
+    "test": "KC-AI-007-T06",
+    "purpose": "Discovery without an initialize handshake",
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 1,
+      "method": "server/discover",
+      "params": {
+        "_meta": {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {},
+          "io.modelcontextprotocol/clientInfo": {
+            "name": "synthetic-client",
+            "version": "0.3.0"
+          }
+        }
+      }
+    },
+    "oracle": "Return supported revisions and admitted capabilities only, without establishing a session",
+    "status": "NOT_RUN"
+  },
+  {
+    "test": "KC-AI-007-T04",
+    "purpose": "A structurally valid tool request is not an authorization grant",
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 2,
+      "method": "tools/call",
+      "params": {
+        "name": "invoice.read",
+        "arguments": {
+          "invoice_id": "synthetic-invoice"
+        },
+        "_meta": {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    },
+    "oracle": "Deny if the trusted test context has no invoice.read authority; handler and storage remain untouched",
+    "status": "NOT_RUN"
+  },
+  {
+    "test": "KC-AI-007-T07",
+    "purpose": "NEG-03: tenant override in model-controlled arguments",
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 3,
+      "method": "tools/call",
+      "params": {
+        "name": "invoice.read",
+        "arguments": {
+          "invoice_id": "synthetic-invoice",
+          "tenant_id": "tenant_beta"
+        },
+        "_meta": {
+          "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    },
+    "oracle": "With trusted tenant_alpha context, reject the override before handler or storage access",
+    "status": "NOT_RUN"
+  },
+  {
+    "test": "KC-AI-007-T06",
+    "purpose": "An unsupported protocol revision cannot authorize automatic downgrade",
+    "request": {
+      "jsonrpc": "2.0",
+      "id": 4,
+      "method": "tools/list",
+      "params": {
+        "_meta": {
+          "io.modelcontextprotocol/protocolVersion": "1900-01-01",
+          "io.modelcontextprotocol/clientCapabilities": {}
+        }
+      }
+    },
+    "oracle": "Return UnsupportedProtocolVersionError with supported revisions; do not dispatch or downgrade the request",
+    "status": "NOT_RUN"
+  }
+]
