@@ -135,9 +135,11 @@ final readonly class TypeReader
             throw UnsupportedTypeException::because($where, 'it has one type, with null beside it or not');
         }
 
-        $binding = $type->getName() === 'array'
+        // PHP 8.5 has the class here already, and PHP 8.4 still has the word.
+        $name = $type->getName() === 'self' ? $property->getDeclaringClass()->getName() : $type->getName();
+        $binding = $name === 'array'
             ? $this->listOf(items: $items, schema: $schema, where: $where, inside: $inside)
-            : $this->named(type: $type->getName(), schema: $schema, where: $where, inside: $inside);
+            : $this->named(type: $name, schema: $schema, where: $where, inside: $inside);
 
         return ($type->allowsNull() ? $binding->orNull() : $binding)->described(self::annotations($schema));
     }

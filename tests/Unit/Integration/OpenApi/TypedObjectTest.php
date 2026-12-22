@@ -262,7 +262,7 @@ final class TypedObjectTest extends TestCase
         yield 'a list of anything' => [WithAnOpenList::class, 'a list says what its items are'];
         yield 'two types' => [WithTwoTypes::class, 'it has one type'];
         yield 'anything' => [WithAnything::class, 'mixed is not text'];
-        yield 'itself' => [WithItself::class, 'self is not text'];
+        yield 'itself' => [WithItself::class, 'it contains itself'];
         yield 'itself inside another' => [WithAChildOfItself::class, 'it contains itself'];
         yield 'an enum without values' => [WithAPureEnum::class, 'kariricode/openapi has no schema for it'];
         yield 'an enum that a double does not keep' => [WithAHugeEnum::class, 'the values of an enum are integers that every JSON reader keeps'];

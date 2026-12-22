@@ -33,8 +33,8 @@ final class ProcessTree
     /** The end of the longest wait for processes that were killed: 5 s. */
     private const int PATIENCE = 5_000_000_000;
 
-    /** What follows the name of the program in /proc/<pid>/stat. */
-    private const string STAT = '/\) (?<state>\S) (?<parent>\d+) (?:\S+ ){17}(?<start>\d+) \S+ (?<pages>\d+)/s';
+    /** What /proc/<pid>/stat has behind the name of the program, which may have a parenthesis of its own. */
+    private const string STAT = '/\A\d+ \(.*\) (?<state>\S) (?<parent>\d+) (?:\S+ ){17}(?<start>\d+) \S+ (?<pages>\d+)/s';
 
     /** @var array<string, bool> whether a process belongs here, by its number and its start */
     private array $known = [];

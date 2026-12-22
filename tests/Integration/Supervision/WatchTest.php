@@ -62,6 +62,24 @@ final class WatchTest extends TestCase
         self::assertTrue(posix_kill($other, 0), 'and nobody else was ended');
     }
 
+    /** The name of a program is its own, and can look like the numbers behind it. */
+    #[Test]
+    public function aProgramWithAStrangeNameIsStillInTheTree(): void
+    {
+        $file = sys_get_temp_dir() . '/a) Z 1 1 1 1';
+        copy('/bin/sleep', $file);
+        chmod($file, 0o755);
+
+        try {
+            $root = $this->start([$file, '60'], []);
+            usleep(50_000);
+
+            self::assertSame([$root], array_keys(new ProcessTree($root, 'none')->members()));
+        } finally {
+            unlink($file);
+        }
+    }
+
     #[Test]
     public function theTimeIsOfTheMessageThatIsServed(): void
     {

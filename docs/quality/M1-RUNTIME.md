@@ -13,7 +13,7 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | Criterion | Evidence | Result |
 | --- | --- | --- |
 | C1. Undeclared names are refused, at every depth | `FailClosedTest`, `TypedObjectTest`, `ShapeTest`. For results, a property that a subclass adds | Pass |
-| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and 220,713 values against Ajv 8.20.0. 16 defects, all noticed | Pass, no disagreement |
+| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and some 220,000 values against Ajv 8.20.0, a quarter of them new in each run. 16 defects, all noticed | Pass, no disagreement |
 | C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased | Pass |
 | C4. An `unknown` operation runs nothing until it is reconciled | `ToolCallTest`: before and after its lock ends, 400 days later, and after `recover()` | Pass |
 | C5. A death after the commit returns the stored result | `RestartTest` and the lab: a process that sends itself SIGKILL between the commit and the answer, and another one that hangs there until the supervisor ends it | Pass |
@@ -22,7 +22,8 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | C8. Authority is decided at each call and each replay | `ToolCallTest`: taken away before the call, before its repetition, and between the list and the input | Pass |
 | C9. The levels stay undeclared | `spec:check` fails on `arfa.level` and `asvs.level`, and CI accepts these two failures and no other | Held |
 
-"Pass" is the result of an automated test. It is not an approval.
+"Pass" is the result of an automated test. It is not an approval. The suites have to kill at least 80% of the mutants of
+`src/`, and the pull request of the slice has the numbers of its last run.
 
 ## The negative tests came first
 
@@ -36,6 +37,7 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 | --- | --- | --- |
 | An enum of integers took `1e300` | PHP casts it to `0`, which was a value of the enum. The differential test saw it | A number past 2^53 − 1 is never cast |
 | Counting the names of a message read each text many times | 1 MiB of quotes inside a text took 52 s | It is read once, in 3 ms |
+| The supervisor read the table of processes from the first parenthesis | A program named `a) Z 1 1 1 1` was in no tree, so no limit was for it | The name ends at the last one |
 
 ## What changed from the entry gate
 

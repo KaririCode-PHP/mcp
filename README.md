@@ -209,6 +209,9 @@ vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --pr
 | `--written-mib` | What they write to standard output and standard error while one message is served |
 | `--processes` | The child processes that live at once |
 
+The server tells the supervisor when it serves a message. A server that is not of this package never does, so it would
+have the time of one message for its whole life.
+
 A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
 output and starts the server again. An effect either committed with its key or did not happen, so the call can be
 repeated. A server that runs without a supervisor says so in its log, and is outside the supported use

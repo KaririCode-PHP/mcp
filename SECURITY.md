@@ -39,7 +39,7 @@ tool and its child processes ─► stderr, limited and not redacted
 | Threat | Control | What stays | ASVS 5.0 | Test |
 | --- | --- | --- | --- | --- |
 | A message gives itself authority: a tenant, a role or an identity in the arguments or the metadata | Both come only from the context that the host stored. A name that a tool does not declare is refused, and the authority compares the ones that it does | A host that stores the wrong identity | V8.3.1, V8.4.1 | NEG-03 in `FailClosedTest` |
-| A call repeated after the server died, or sent twice at once, runs its effect twice | The key, the digest, the effect and the result are one commit, unique over the tenant and the caller | An effect outside that database can stay `unknown`, and the application reconciles it | V2.3.3, V2.3.4, V15.4.2 | REUSE-NEG-05 in `RestartTest` and `CommandTest` |
+| A call repeated after the server died, or sent twice at once, runs its effect twice | The key, the digest, the effect and the result are one commit, unique over the tenant and the caller | An effect outside that database can stay `unknown`, and the application reconciles it | V2.3.3, V2.3.4, V15.4.2 | REUSE-NEG-05 in `RestartTest` and `CommandTest`. Two at once: `PdoStoreTest` of `kariricode/idempotency` |
 | A key used again for another request | The canonical digest of the tool and its arguments is compared before anything runs | None known | V2.2.3 | NEG-04 in `FailClosedTest` |
 | A key used again much later, when its result is gone | The identity of the operation stays and refuses it. Only the result expires | The small records grow with the number of operations | V2.3.3 | `ToolCallTest` |
 | A stored result returned to someone who lost the right to it | The decision is taken again before the key is looked up | None known | V8.3.1 | `ToolCallTest` |
@@ -54,14 +54,15 @@ tool and its child processes ─► stderr, limited and not redacted
 
 ## ASVS 5.0
 
-Empty. A requirement enters this map only with the test that verifies it.
+Empty, because no requirement was verified. The references in the model above only say which requirement a control is
+about. A requirement enters this map with its test and its review.
 
 ## Supply Chain
 
-- The manifest requires `kariricode/contract`, `kariricode/exception`, `kariricode/serializer` and `psr/log`, which has
-  interfaces only. The official MCP SDK and the validator of the schemas are peers of the proofs, with manifests of
+- The manifest requires `kariricode/contract`, `kariricode/exception`, `kariricode/serializer` and `psr/log`, for the
+  interface of PSR-3. The official MCP SDK and the validator of the schemas are peers of the proofs, with manifests of
   their own.
 - `composer.lock` and `devkit.lock` are committed, and the tools have exact versions.
 - CI starts with read-only permissions, pins each action to a commit, keeps no credentials in a checkout and verifies the
-  Devkit PHAR by its SHA-256. It audits the locks of the package and of the proof.
+  Devkit PHAR by its SHA-256. It audits the locks of the package and of the proofs.
 - A release needs the gates of the [admission plan](docs/quality/ADMISSION.md), an SBOM and a tag signed by the maintainer.

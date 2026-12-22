@@ -34,7 +34,6 @@ for released APIs and Conventional Commits.
   outside the package. Slice M0 is admitted for the profile in the record of the
   proof, which also says what two independent reviews found, what was corrected and
   what is left. It is not a runtime, nor a claim of conformance with MCP.
-
 - Accept the entry gate of slice M1: the reuse review, the new types with their
   reasons, the acceptance criteria and the threat model in `SECURITY.md`.
 - Decide that tools publish closed schemas that agree with the validation (ADR-004),
