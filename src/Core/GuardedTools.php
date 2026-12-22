@@ -23,9 +23,10 @@ use Throwable;
  * The registered tools as one caller sees them. A tool that the caller may not
  * use does not exist for it: the list leaves it out, and a call to it reads
  * like a call to a name that was never registered. The list is a help for the
- * client and not a control, so each call is decided again.
+ * client and not a control, so each call is decided again, for the caller that
+ * the host finds then.
  *
- * Preconditions: the host stored the identity of the caller in the context.
+ * Preconditions: those of Access.
  *
  * Thread-safety: one call runs at a time.
  *
@@ -54,7 +55,8 @@ final readonly class GuardedTools implements ToolSet
     #[Override]
     public function definitions(): array
     {
-        $visible = array_filter($this->tools->all(), fn(Tool $tool): bool => $this->visible($tool->name) !== null);
+        $caller = $this->access->caller();
+        $visible = array_filter($this->tools->all(), fn(Tool $tool): bool => $this->visible($tool->name, $caller) !== null);
 
         return array_values(array_map(static fn(Tool $tool): JsonObject => $tool->definition, $visible));
     }
@@ -62,10 +64,11 @@ final readonly class GuardedTools implements ToolSet
     #[Override]
     public function has(string $name): bool
     {
-        $there = $this->visible($name) !== null;
+        $caller = $this->access->caller();
+        $there = $this->visible($name, $caller) !== null;
 
         if (!$there) {
-            $this->missing($name);
+            $this->missing($name, $caller);
         }
 
         return $there;
@@ -89,10 +92,10 @@ final readonly class GuardedTools implements ToolSet
     {
         $started = hrtime(true);
         $caller = $this->access->caller();
-        $tool = $this->visible($name);
+        $tool = $this->visible($name, $caller);
 
         if ($caller === null || $tool === null) {
-            $this->missing($name);
+            $this->missing($name, $caller);
 
             return null;
         }
@@ -105,24 +108,24 @@ final readonly class GuardedTools implements ToolSet
 
             return $result->members;
         } finally {
-            $this->record(tool: $tool->name, outcome: $outcome, more: ['milliseconds' => intdiv(hrtime(true) - $started, 1_000_000), 'trace' => $call->trace]);
+            $this->record(tool: $tool->name, outcome: $outcome, caller: $caller, more: ['milliseconds' => intdiv(hrtime(true) - $started, 1_000_000), 'trace' => $call->trace]);
         }
     }
 
     /** A call to a tool that the caller does not have, for the log. A name that nobody registered is the text of the client. */
-    private function missing(string $name): void
+    private function missing(string $name, ?Identity $caller): void
     {
         $tool = $this->tools->find($name);
 
-        $this->record($tool?->name, $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed);
+        $this->record(tool: $tool?->name, outcome: $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed, caller: $caller);
     }
 
     /**
      * @param array<string, int|string|null> $more
      */
-    private function record(?string $tool, CallOutcome $outcome, array $more = []): void
+    private function record(?string $tool, CallOutcome $outcome, ?Identity $caller, array $more = []): void
     {
-        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $this->access->caller()?->subject, ...$more]);
+        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $caller?->subject, ...$more]);
     }
 
     /**
@@ -144,10 +147,9 @@ final readonly class GuardedTools implements ToolSet
     }
 
     /** The tool, when it is registered and the caller may use it now. */
-    private function visible(string $name): ?Tool
+    private function visible(string $name, ?Identity $caller): ?Tool
     {
         $tool = $this->tools->find($name);
-        $caller = $this->access->caller();
 
         return $tool !== null && $caller !== null && $this->access->authority->allows($caller, $tool->name) ? $tool : null;
     }

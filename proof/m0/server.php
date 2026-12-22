@@ -24,4 +24,4 @@ require __DIR__ . '/vendor/autoload.php';
 $log = new ErrorLog();
 $protocol = new Protocol(tools: new DiagnosticTools(), log: $log, name: 'kariricode-mcp-m0-proof', version: '0.0.0');
 
-new StdioServer(new Frames($wire->input, $wire->output), $protocol, $log)->run();
+new StdioServer(new Frames($wire->input, $wire->output), $protocol, $log)->run(static fn(): bool => true);

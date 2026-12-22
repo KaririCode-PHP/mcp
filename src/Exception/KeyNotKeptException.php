@@ -22,7 +22,7 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new OnceInTransaction($handler, $overRedis, $transaction, $isOpen);   // MCP_5660
+ *     new OnceInTransaction($handler, $overRedis, $transaction);   // MCP_5660
  *
  * References: KC-AI-007-R08; ADR-005.
  *
@@ -47,6 +47,6 @@ final class KeyNotKeptException extends ConfigurationException implements McpExc
 
     public static function claimLost(): self
     {
-        return new self('The claim on the key ended before the effect did, so the effect is undone.');
+        return new self('The call no longer holds the key, so neither its effect nor its result is kept under it.');
     }
 }

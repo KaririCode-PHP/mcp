@@ -17,6 +17,9 @@ final class Rights implements Authority
     /** @var list<array{string, object|null}> */
     public array $asked = [];
 
+    /** @var list<string> who each question was about */
+    public array $callers = [];
+
     /** @var array<string, true> */
     private array $revoked = [];
 
@@ -36,6 +39,7 @@ final class Rights implements Authority
     public function allows(Identity $caller, string $tool, ?object $input = null): bool
     {
         $this->asked[] = [$tool, $input];
+        $this->callers[] = $caller->subject;
 
         if ($input !== null) {
             usleep($this->takes * 1_000);

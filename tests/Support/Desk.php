@@ -38,7 +38,8 @@ final class Desk
 
     public readonly Records $log;
 
-    public readonly Context $context;
+    /** Who the host says that the caller is, each time that the server asks. */
+    public ?Identity $caller;
 
     public readonly OpenInvoice $openInvoice;
 
@@ -50,6 +51,9 @@ final class Desk
 
     /** What happens when a transaction is over and its answer is not sent yet. */
     public ?Closure $afterCommit = null;
+
+    /** @var Closure(): ?Identity|null how the host finds the caller, when it is not $caller */
+    public ?Closure $identity = null;
 
     public readonly Clock $clock;
 
@@ -75,8 +79,7 @@ final class Desk
         $this->idempotency = new Idempotency($this->store);
         $this->rights = new Rights();
         $this->log = new Records();
-        $this->context = new Context();
-        $this->context->store(Identity::class, $caller ?? Caller::of());
+        $this->caller = $caller ?? Caller::of();
         $this->openInvoice = new OpenInvoice($this->pdo);
         $this->findInvoice = new FindInvoice($this->pdo);
         $this->writeReport = new WriteReport();
@@ -92,8 +95,9 @@ final class Desk
                 new ReadingTool(new ToolInfo('tenant_report', 'Counts the invoices of a tenant.'), TypedObject::of(ReportOf::class), TypedObject::of(Report::class), $this->writeReport),
                 ...$this->more,
             ),
-            access: new Access($this->context, $this->rights, $this->rate),
+            access: new Access($this->identity ?? fn(): ?Identity => $this->caller, $this->rights, $this->rate),
             log: $this->log,
+            healthy: fn(): bool => !$this->pdo->inTransaction(),
             limits: $this->limits,
         );
     }
@@ -103,7 +107,7 @@ final class Desk
      */
     private function once(): OnceInTransaction
     {
-        return new OnceInTransaction($this->openInvoice, $this->idempotency, $this->transaction(...), $this->pdo->inTransaction(...));
+        return new OnceInTransaction($this->openInvoice, $this->idempotency, $this->transaction(...));
     }
 
     /**

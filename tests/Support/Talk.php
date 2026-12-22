@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Support;
 
+use Closure;
 use KaririCode\Mcp\Core\Codec\Frames;
 use KaririCode\Mcp\Core\Codec\MessageReader;
 use KaririCode\Mcp\Core\Codec\Protocol;
@@ -16,7 +17,16 @@ use LogicException;
  */
 final readonly class Talk
 {
-    public function __construct(private ToolSet $tools, public Records $log = new Records(), private int $bytes = Frames::DEFAULT_LIMIT) {}
+    /** @var Closure(): bool */
+    public Closure $healthy;
+
+    /**
+     * @param Closure(): bool|null $healthy
+     */
+    public function __construct(private ToolSet $tools, public Records $log = new Records(), private int $bytes = Frames::DEFAULT_LIMIT, ?Closure $healthy = null)
+    {
+        $this->healthy = $healthy ?? static fn(): bool => true;
+    }
 
     /**
      * @param resource $input
@@ -42,7 +52,7 @@ final readonly class Talk
         [$input, $output] = [self::file(), self::file()];
         fwrite($input, $bytes);
         rewind($input);
-        $this->over($input, $output)->run();
+        $this->over($input, $output)->run($this->healthy);
         rewind($output);
         $text = (string) stream_get_contents($output);
 
