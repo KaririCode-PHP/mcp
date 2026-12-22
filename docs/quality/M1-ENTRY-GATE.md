@@ -18,12 +18,15 @@
 
 ## Reuse review
 
-Each component was read at the head of its `main` branch on 2026-12-22.
+Each component was read at the head of its `main` branch on 2026-12-22: `contract` `4a3263e`, `authorization` `be0d650`,
+`tenancy` `489ed84`, `idempotency` `3ac7a8a`, `queue` `64f61c7`, `orm` `f42f8bf`, `openapi` `9506134`, `serializer`
+`0e0b60c`, `mapper` `1fe3b2d` and `exception` `4af2cad`.
 
 | Need | Reused | What it lacks here | Consequence |
 | --- | --- | --- | --- |
 | Who calls | Contract 2.17.2: `Identity`, `ContextStorage` | Nothing | Used in the core |
 | Whether it may | `authorization` 5.2.1: `Authorizer`, `Policy`, `AuthorizationResult` | Contract has no port for it (D-03) | A port of the package, and an adapter in `Integration/` |
+| An emergency stop | `authorization` 5.2.1: `AlwaysDenyPolicy` | Its registry of policies is immutable, so a running server does not see a policy added later | The package asks for the decision before each call, and the application denies from a state that it can change |
 | Which tenant | `tenancy` 5.2.2: `CurrentTenant`, `TenantContext` | Its resolvers read an HTTP request, and stdio has none | The host stores the tenant before the first message |
 | One effect for one key | `idempotency` 1.0.1: `Idempotency`, and its port `IdempotencyStore` | Its stores are Redis and memory, so a claim is outside the transaction of the effect and expires with its lock | Its rules are reused, with a store over the database of the application |
 | The same, another way | `queue` 6.2.0: `Inbox` | It commits a receipt with the effect, but keeps no digest and no result, and no component implements it | Not reused |
