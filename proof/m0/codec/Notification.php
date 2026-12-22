@@ -7,7 +7,7 @@ namespace KaririCode\Mcp\Proof\Codec;
 use KaririCode\Serializer\ValueObject\JsonObject;
 
 /**
- * A message that is never answered, from either side.
+ * A notification of the client: it is never answered.
  */
 final readonly class Notification
 {

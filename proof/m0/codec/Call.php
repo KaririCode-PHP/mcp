@@ -27,14 +27,8 @@ final readonly class Call
      */
     public function progress(int $done, int $total): void
     {
-        if ($this->progressToken === null) {
-            return;
+        if ($this->progressToken !== null) {
+            $this->channel->report(new Progress(token: $this->progressToken, done: $done, total: $total));
         }
-
-        $this->channel->notify(new Notification('notifications/progress', new JsonObject([
-            'progressToken' => $this->progressToken,
-            'progress' => $done,
-            'total' => $total,
-        ])));
     }
 }

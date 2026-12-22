@@ -11,15 +11,13 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 /**
  * Reads one line of the client. StrictJsonReader refuses what two parsers
  * could read as two messages: a repeated name, and a number that PHP would
- * change.
+ * change. A line that it refuses is not read again by a laxer parser, not
+ * even for its id: what that parser finds can be the id of another request.
  */
 final class MessageReader
 {
     /** Objects and arrays nested in a message, the message being level 1. */
     public const int MAX_DEPTH = 64;
-
-    /** Up to here, a float with no fraction is one integer and no other. */
-    private const float LARGEST_EXACT = 9_007_199_254_740_992.0;
 
     /**
      * The message, the answer to a line that holds none, or null for what is
@@ -28,14 +26,14 @@ final class MessageReader
      */
     public function read(string $line): Request|Notification|Failure|null
     {
-        if (trim($line) === '') {
+        if (trim($line, " \t\r\n") === '') {
             return null;
         }
 
         try {
             $message = StrictJsonReader::read(json: $line, depth: self::MAX_DEPTH, format: 'json-rpc');
         } catch (MalformedPayloadException $malformed) {
-            return $malformed->offset === null ? Failure::parseError() : self::ambiguous($line, $malformed->offset);
+            return $malformed->offset === null ? Failure::parseError() : Failure::ambiguous($malformed->offset);
         }
 
         return $message instanceof JsonObject
@@ -44,30 +42,16 @@ final class MessageReader
     }
 
     /**
-     * The value as a JSON-RPC id, or null when it cannot be one. The schema
-     * says "integer", and JSON writes the integer 1 also as 1.0.
+     * The value as the id of a request or the token of its progress, or null
+     * when it is neither. StrictJsonReader gives an int only for an integer
+     * of 64 bits in plain digits. A number with a fraction or an exponent
+     * comes back as the nearest float, which can be the id of another
+     * request, so no float is an id. That leaves out 1.0 too, which the
+     * schema takes as an integer.
      */
     public static function id(mixed $value): int|string|null
     {
-        return match (true) {
-            is_int($value), is_string($value) => $value,
-            is_float($value) && abs($value) <= self::LARGEST_EXACT && floor($value) === $value => (int) $value,
-            default => null,
-        };
-    }
-
-    /**
-     * Refuses text that is JSON but not one message. json_decode() reads such
-     * text, and here only the id is taken from it, so that the client learns
-     * which request was refused.
-     */
-    private static function ambiguous(string $line, int $offset): ?Failure
-    {
-        $members = json_decode(json: $line, associative: true);
-
-        return is_array($members) && self::isNotification($members)
-            ? null
-            : Failure::ambiguous(id: is_array($members) ? self::id($members['id'] ?? null) : null, offset: $offset);
+        return is_int($value) || is_string($value) ? $value : null;
     }
 
     /**
@@ -75,7 +59,7 @@ final class MessageReader
      */
     private static function message(array $members): Request|Notification|Failure|null
     {
-        if (self::isNotification($members)) {
+        if (!array_key_exists('id', $members) && is_string($members['method'] ?? null)) {
             return self::notification($members);
         }
 
@@ -86,7 +70,7 @@ final class MessageReader
         $id = self::id($members['id'] ?? null);
 
         return $id === null
-            ? Failure::invalidRequest(id: null, rule: 'id is not a string or an integer')
+            ? Failure::invalidRequest(id: null, rule: 'id is not a string or a 64-bit integer in plain digits')
             : self::request($id, $members);
     }
 
@@ -117,13 +101,5 @@ final class MessageReader
         return ($members['jsonrpc'] ?? null) === '2.0' && is_string($method) && $params instanceof JsonObject
             ? new Notification($method, $params)
             : null;
-    }
-
-    /**
-     * @param array<array-key, mixed> $members
-     */
-    private static function isNotification(array $members): bool
-    {
-        return !array_key_exists('id', $members) && is_string($members['method'] ?? null);
     }
 }

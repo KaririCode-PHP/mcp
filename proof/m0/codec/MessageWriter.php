@@ -19,12 +19,12 @@ final class MessageWriter
     /**
      * @throws UnencodableDataException when the message holds a value that JSON cannot carry unchanged
      */
-    public function write(Success|Failure|Notification $message): string
+    public function write(Success|Failure|Progress $message): string
     {
         return match (true) {
             $message instanceof Success => '{"jsonrpc":"2.0","id":' . self::id($message->id) . ',"result":' . CanonicalJson::of($message->result) . '}',
             $message instanceof Failure => self::failure($message),
-            default => '{"jsonrpc":"2.0","method":' . CanonicalJson::of($message->method) . ',"params":' . CanonicalJson::of($message->params) . '}',
+            default => '{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":' . self::id($message->token) . ",\"progress\":{$message->done},\"total\":{$message->total}}}",
         };
     }
 
@@ -38,8 +38,8 @@ final class MessageWriter
     }
 
     /**
-     * An integer id is written digit by digit: it has to come back as it was
-     * sent, even one that a double would round.
+     * An id or a progress token. An integer is written digit by digit: it has
+     * to come back as it was sent, even one that a double would round.
      */
     private static function id(int|string $id): string
     {

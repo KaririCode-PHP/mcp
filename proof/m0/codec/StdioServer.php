@@ -52,10 +52,10 @@ final class StdioServer implements Channel
         return $this->cancelled;
     }
 
-    public function notify(Notification $notification): void
+    public function report(Progress $progress): void
     {
         if (!$this->isCancelled()) {
-            $this->send($notification);
+            $this->send($progress);
         }
     }
 
@@ -130,7 +130,7 @@ final class StdioServer implements Channel
         $this->waiting = array_values(array_filter($this->waiting, static fn(Request|Failure $message): bool => $message->id !== $id));
     }
 
-    private function send(Success|Failure|Notification $message): void
+    private function send(Success|Failure|Progress $message): void
     {
         try {
             $json = $this->writer->write($message);

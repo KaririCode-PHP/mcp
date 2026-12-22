@@ -16,8 +16,8 @@ interface Channel
     public function isCancelled(): bool;
 
     /**
-     * Sends a notification about the request that is being served, unless the
-     * client cancelled it.
+     * Tells the client how far the request that is being served is, unless
+     * the client cancelled it.
      */
-    public function notify(Notification $notification): void;
+    public function report(Progress $progress): void;
 }

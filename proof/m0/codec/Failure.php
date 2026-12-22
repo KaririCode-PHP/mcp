@@ -9,8 +9,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 /**
  * The answer to a message that was refused. A refusal is an expected
  * outcome, so it is returned, not thrown. The id is null when it could not
- * be read, and the message then has no id at all: MCP does not allow the
- * null of JSON-RPC 2.0.
+ * be read for certain, and the answer then has no id at all: MCP does not
+ * allow the null of JSON-RPC 2.0.
  */
 final readonly class Failure
 {
@@ -31,9 +31,9 @@ final readonly class Failure
         return new self(id: null, code: ErrorCode::InvalidRequest, message: "Invalid Request: a message has at most {$limit} bytes.");
     }
 
-    public static function ambiguous(int|string|null $id, int $offset): self
+    public static function ambiguous(int $offset): self
     {
-        return new self(id: $id, code: ErrorCode::InvalidRequest, message: "Invalid Request: a repeated name or a number that would change, at byte {$offset}.");
+        return new self(id: null, code: ErrorCode::InvalidRequest, message: "Invalid Request: a repeated name or a number that would change, at byte {$offset}.");
     }
 
     public static function invalidRequest(int|string|null $id, string $rule): self
