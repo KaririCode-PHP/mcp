@@ -57,8 +57,8 @@ cd mcp
 ```
 
 While the initial proposal is under review, check out its pull request branch
-to access the draft files. The Composer manifest identifies the specification project for local tooling;
-it deliberately exports no runtime namespace.
+to access the draft files. The Composer manifest is the one of the future library: it names
+the namespace `KaririCode\Mcp`, and there is no `src/` yet.
 
 ## Usage
 
@@ -141,6 +141,8 @@ The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
 - [Modern request fixtures](tests/fixtures/modern-requests.json)
 - [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
 - [Admission plan](docs/quality/ADMISSION.md)
+- [Record of slice M0](docs/quality/M0-CODEC-PROOF.md): the proof of the codec
+- [Entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md): reuse review, new types and open decisions
 - [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
 
 ## Security
