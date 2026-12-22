@@ -1,0 +1,18 @@
+{
+    "name": "kariricode/mcp",
+    "description": "Draft specifications for KaririCode\\Mcp (no runtime implementation).",
+    "type": "project",
+    "license": "MIT",
+    "homepage": "https://kariricode.org/",
+    "support": {
+        "issues": "https://github.com/KaririCode-PHP/mcp/issues",
+        "source": "https://github.com/KaririCode-PHP/mcp"
+    },
+    "require": {
+        "php": "^8.4"
+    },
+    "scripts": {
+        "docs:lint": "kcode docs:lint",
+        "security:secrets": "kcode secret:scan"
+    }
+}

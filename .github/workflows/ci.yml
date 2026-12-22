@@ -1,0 +1,49 @@
+name: Specification draft checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: draft-specification-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  KCODE_VERSION: '1.11.0'
+  KCODE_SHA256: '82047183eab9347d7a4f982b4caa67a4221c275b5a44e360f3b6154638729dcd'
+
+jobs:
+  draft:
+    name: Draft checks (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:2.11.4
+      - name: Validate manifest and audit the lock
+        run: |
+          composer validate --strict
+          composer audit --locked --abandoned=fail
+      - name: Verify and execute the official DevKit artifact
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSL "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar" -o "$RUNNER_TEMP/kcode.phar"
+          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode.phar" | sha256sum -c -
+          php "$RUNNER_TEMP/kcode.phar" --no-docker docs:lint
+          php "$RUNNER_TEMP/kcode.phar" --no-docker secret:scan
+      - name: Validate draft fixtures (not runtime admission)
+        run: |
+          python3 tests/validate_fixtures.py
