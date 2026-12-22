@@ -108,9 +108,19 @@ final readonly class Shape
     {
         $values = array_values($values);
 
-        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(is_float($value) && floor($value) === $value ? (int) $value : $value, $values, strict: true)
+        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(self::plain($value), $values, strict: true)
             ? null
             : "{$path} is not one of: " . implode(', ', $values));
+    }
+
+    /**
+     * The value, with a number like 1.0 as the integer that it is. A float that
+     * is larger than every integer here stays what it is: PHP would cast it to
+     * any integer at all.
+     */
+    public static function plain(mixed $value): mixed
+    {
+        return is_float($value) && floor($value) === $value && abs($value) <= self::MOST ? (int) $value : $value;
     }
 
     public static function listOf(self $item): self

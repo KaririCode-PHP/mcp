@@ -22,6 +22,9 @@ final class Rights implements Authority
 
     public bool $broken = false;
 
+    /** The milliseconds that each decision over an input takes. */
+    public int $takes = 0;
+
     /** How many more questions get a yes, or null for no such end. */
     public ?int $yes = null;
 
@@ -33,6 +36,10 @@ final class Rights implements Authority
     public function allows(Identity $caller, string $tool, ?object $input = null): bool
     {
         $this->asked[] = [$tool, $input];
+
+        if ($input !== null) {
+            usleep($this->takes * 1_000);
+        }
 
         if ($this->broken) {
             throw new RuntimeException('password=hunter2');

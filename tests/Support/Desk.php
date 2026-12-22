@@ -51,6 +51,10 @@ final class Desk
     /** What happens when a transaction is over and its answer is not sent yet. */
     public ?Closure $afterCommit = null;
 
+    public readonly Clock $clock;
+
+    public readonly Idempotency $idempotency;
+
     /**
      * @param list<Tool> $more tools beside the three
      */
@@ -64,7 +68,9 @@ final class Desk
         $this->pdo = new PDO($database, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS invoices (id INTEGER PRIMARY KEY, tenant TEXT NOT NULL, customer TEXT NOT NULL, total INTEGER NOT NULL)');
         $this->pdo->exec(str_replace('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS', PdoStore::createTable('sqlite')));
-        $this->store = new PdoStore($this->pdo);
+        $this->clock = new Clock();
+        $this->store = new PdoStore($this->pdo, clock: $this->clock);
+        $this->idempotency = new Idempotency($this->store);
         $this->rights = new Rights();
         $this->log = new Records();
         $this->context = new Context();
@@ -95,7 +101,7 @@ final class Desk
      */
     private function once(): OnceInTransaction
     {
-        return new OnceInTransaction($this->openInvoice, new Idempotency($this->store), $this->transaction(...));
+        return new OnceInTransaction($this->openInvoice, $this->idempotency, $this->transaction(...));
     }
 
     /**

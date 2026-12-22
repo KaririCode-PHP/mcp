@@ -169,7 +169,7 @@ final readonly class TypeReader
 
         return new Binding(
             shape: Shape::integer($least, $most),
-            toPhp: static fn(mixed $value): mixed => is_float($value) ? (int) $value : $value,
+            toPhp: Shape::plain(...),
             toJson: static fn(mixed $value): mixed => $value,
         );
     }
@@ -227,7 +227,7 @@ final readonly class TypeReader
 
         return new Binding(
             shape: Shape::oneOf(...$values),
-            toPhp: static fn(mixed $value): mixed => array_find($enum::cases(), static fn(BackedEnum $case): bool => $case->value === (is_float($value) ? (int) $value : $value)),
+            toPhp: static fn(mixed $value): mixed => array_find($enum::cases(), static fn(BackedEnum $case): bool => $case->value === Shape::plain($value)),
             toJson: static fn(mixed $value): mixed => $value instanceof $enum ? $value->value : $value,
         );
     }

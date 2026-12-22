@@ -48,6 +48,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "KaririCode\\Mcp\\Proof\\Server\\": "proof/m0/server/",
             "KaririCode\\Mcp\\Tests\\": "tests/"
         }
     },
