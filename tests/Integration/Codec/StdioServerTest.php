@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Integration\Codec;
 use KaririCode\Mcp\Core\Codec\Call;
 use KaririCode\Mcp\Core\Codec\Inbox;
 use KaririCode\Mcp\Core\Codec\Pulse;
+use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Scripted;
 use KaririCode\Mcp\Tests\Support\Talk;
@@ -144,6 +145,43 @@ final class StdioServerTest extends TestCase
         self::assertStringNotContainsString('hunter2', $lines[0] . $talk->log->text());
         self::assertSame(RuntimeException::class, $talk->log->all[0]['context']['exception'] ?? null);
         self::assertMatchesRegularExpression('/\AStdioServerTest\.php:\d+\z/', self::text($talk->log->all[0]['context']['at'] ?? null));
+    }
+
+    #[Test]
+    public function aTransactionThatStaysOpenEndsTheServer(): void
+    {
+        $tools = new Scripted(static fn(): never => throw TransactionLeftOpenException::afterAnEffect());
+        $talk = new Talk($tools);
+
+        $lines = $talk->lines(self::work(1) . "\n" . self::work(2) . "\n");
+
+        self::assertSame([1], array_map(self::id(...), $lines));
+        self::assertStringContainsString('-32603', $lines[0]);
+        self::assertSame(1, $tools->calls);
+        self::assertSame(['MCP request failed', 'MCP server ended'], array_column($talk->log->all, 'message'));
+    }
+
+    /** The client no longer waits for that answer, and the transaction is as open as before. */
+    #[Test]
+    public function itEndsForACallThatWasCancelledToo(): void
+    {
+        [$client, $server] = Talk::pair();
+        $output = Talk::file();
+        fwrite($client, self::work(1) . "\n");
+        $tools = new Scripted(static function (Call $call) use ($client): never {
+            fwrite($client, self::cancel('1') . "\n" . self::work(2) . "\n");
+            stream_socket_shutdown($client, STREAM_SHUT_WR);
+
+            throw TransactionLeftOpenException::afterAnEffect($call->isCancelled() ? new RuntimeException('cancelled') : null);
+        });
+        $talk = new Talk($tools);
+
+        $talk->over($server, $output)->run();
+        rewind($output);
+
+        self::assertSame('', stream_get_contents($output));
+        self::assertSame(1, $tools->calls);
+        self::assertSame(['MCP request failed', 'MCP server ended'], array_column($talk->log->all, 'message'));
     }
 
     #[Test]

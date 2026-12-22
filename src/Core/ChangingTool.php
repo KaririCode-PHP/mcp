@@ -38,7 +38,7 @@ use Override;
  *         new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
  *         input: TypedObject::of(NewInvoice::class),
  *         output: TypedObject::of(Invoice::class),
- *         handler: new OnceInTransaction(new OpenInvoice($invoices), $idempotency, $store->transactional(...)),
+ *         handler: new OnceInTransaction(new OpenInvoice($invoices), $idempotency, $store->transactional(...), $pdo->inTransaction(...)),
  *     );
  *
  * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005.

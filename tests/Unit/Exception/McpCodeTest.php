@@ -17,6 +17,7 @@ use KaririCode\Mcp\Exception\McpException;
 use KaririCode\Mcp\Exception\RefusedValueException;
 use KaririCode\Mcp\Exception\StreamsTakenException;
 use KaririCode\Mcp\Exception\SupervisionException;
+use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -59,6 +60,7 @@ final class McpCodeTest extends TestCase
         yield 'a tenant' => [static fn(): McpException => KeyNotKeptException::callerWithoutTenant('tenant_id'), McpCode::KeyNotKept, Configuration::class];
         yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Runtime::class];
         yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Runtime::class];
+        yield 'a transaction' => [static fn(): McpException => TransactionLeftOpenException::afterAnEffect(), McpCode::TransactionLeftOpen, Runtime::class];
         yield 'a claim' => [static fn(): McpException => KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
     }
 

@@ -22,7 +22,9 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * Thread-safety: two processes may handle the same key at once, and one of them
  * runs the effect.
  *
- * Side effects: the effect, its key and its result, or none of them.
+ * Side effects: the effect, its key and its result, or none of them. A handler
+ * that cannot undo what it wrote throws TransactionLeftOpenException, and the
+ * server answers and ends.
  *
  * Example:
  *

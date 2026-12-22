@@ -359,12 +359,12 @@
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/idempotency",
-                "reference": "3caa8c420b391bb6a33890d9a07c52353bf455bb"
+                "reference": "4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/idempotency/zipball/3caa8c420b391bb6a33890d9a07c52353bf455bb",
-                "reference": "3caa8c420b391bb6a33890d9a07c52353bf455bb",
+                "url": "https://api.github.com/repos/KaririCode-PHP/idempotency/zipball/4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab",
+                "reference": "4bb8cb3e3cc0b8716605687f1a141f52f17ea3ab",
                 "shasum": ""
             },
             "require": {
@@ -503,7 +503,7 @@
                 "source": "https://github.com/KaririCode-PHP/idempotency",
                 "security": "https://github.com/KaririCode-PHP/idempotency/security/policy"
             },
-            "time": "2026-12-22T18:45:36+00:00"
+            "time": "2026-12-22T20:32:10+00:00"
         },
         {
             "name": "kariricode/openapi",

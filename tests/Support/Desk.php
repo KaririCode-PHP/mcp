@@ -56,7 +56,8 @@ final class Desk
     public readonly Idempotency $idempotency;
 
     /**
-     * @param list<Tool> $more tools beside the three
+     * @param list<Tool>        $more       tools beside the three
+     * @param class-string<PDO> $connection
      */
     public function __construct(
         ?Identity $caller = null,
@@ -64,8 +65,9 @@ final class Desk
         public Rate $rate = new Rate(),
         public Limits $limits = new Limits(),
         private readonly array $more = [],
+        string $connection = PDO::class,
     ) {
-        $this->pdo = new PDO($database, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+        $this->pdo = new $connection($database, options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
         $this->pdo->exec('CREATE TABLE IF NOT EXISTS invoices (id INTEGER PRIMARY KEY, tenant TEXT NOT NULL, customer TEXT NOT NULL, total INTEGER NOT NULL)');
         $this->pdo->exec(str_replace('CREATE TABLE', 'CREATE TABLE IF NOT EXISTS', PdoStore::createTable('sqlite')));
         $this->clock = new Clock();
@@ -101,7 +103,7 @@ final class Desk
      */
     private function once(): OnceInTransaction
     {
-        return new OnceInTransaction($this->openInvoice, $this->idempotency, $this->transaction(...));
+        return new OnceInTransaction($this->openInvoice, $this->idempotency, $this->transaction(...), $this->pdo->inTransaction(...));
     }
 
     /**

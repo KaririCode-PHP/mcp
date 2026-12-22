@@ -16,6 +16,8 @@ for released APIs and Conventional Commits.
   for `kariricode/authorization`. The list shows only what the caller may call.
 - Run an effect once for each key, in one transaction with its result, through the port
   `EffectHandler` and the adapter `OnceInTransaction` for `kariricode/idempotency`.
+- End the server when the transaction of an effect could not be rolled back, after an
+  internal error: a later call would read what was never committed.
 - End a server that passes its limit of time, memory, writing or child processes, with
   everything that it started: `Supervisor` and `bin/mcp-supervise`.
 - Bound the names of a message, and the time that an answer waits for a client that

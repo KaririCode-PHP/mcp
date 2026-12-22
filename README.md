@@ -173,7 +173,7 @@ new ChangingTool(
     new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
     TypedObject::of(NewInvoice::class),
     TypedObject::of(Invoice::class),
-    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...)),
+    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...), $pdo->inTransaction(...)),
 );
 ```
 
@@ -190,6 +190,10 @@ first in every case. Then what is under the key decides:
 
 Only the first one runs anything, however much time passed. The last three are results with `isError`, and the word is
 in `_meta`, under the name of the extension.
+
+A rollback can fail too. Its transaction then stays open until the connection ends, and a later call would read there
+what was never committed. So the server answers `Internal error.` and ends, and the next one takes the call with its key.
+A handler of your own throws `TransactionLeftOpenException` for that.
 
 A client that does not know the extension can call the tools that read, and no other.
 
@@ -274,6 +278,7 @@ Codes come from the block 5600–5699 of `kariricode/exception`, prefix `MCP`. E
 | MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave |
 | MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart |
 | MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect |
+| MCP_5661 | `TransactionLeftOpenException` | Runtime | An effect that could not be rolled back. The server ends |
 | MCP_5680 | `SupervisionException` | Runtime | A system without `/proc` or `posix`, or a command that does not start |
 
 A client never reads their messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure that

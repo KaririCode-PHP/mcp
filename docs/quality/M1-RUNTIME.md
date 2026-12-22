@@ -37,6 +37,7 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 | --- | --- | --- |
 | An enum of integers took `1e300` | PHP casts it to `0`, which was a value of the enum. The differential test saw it | A number past 2^53 − 1 is never cast |
 | Counting the names of a message read each text many times | 1 MiB of quotes inside a text took 52 s | It is read once, in 3 ms |
+| A rollback that failed left its transaction open | The next call of that server read an invoice that was never committed | The client reads an internal error, and the server ends with its connection |
 | The supervisor read the table of processes from the first parenthesis | A program named `a) Z 1 1 1 1` was in no tree, so no limit was for it | The name ends at the last one |
 
 ## What changed from the entry gate

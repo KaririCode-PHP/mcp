@@ -22,7 +22,7 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new OnceInTransaction($handler, $overRedis, $transaction);   // MCP_5660
+ *     new OnceInTransaction($handler, $overRedis, $transaction, $isOpen);   // MCP_5660
  *
  * References: KC-AI-007-R08; ADR-005.
  *

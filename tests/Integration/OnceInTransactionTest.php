@@ -14,7 +14,9 @@ use KaririCode\Mcp\Integration\OpenApi\TypedObject;
 use KaririCode\Mcp\Tests\Support\Caller;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Invoice;
+use KaririCode\Mcp\Tests\Support\InvoiceMissing;
 use KaririCode\Mcp\Tests\Support\NewInvoice;
+use KaririCode\Mcp\Tests\Support\StuckTransaction;
 use KaririCode\Mcp\ValueObject\Budget;
 use KaririCode\Mcp\ValueObject\Invocation;
 use KaririCode\Mcp\ValueObject\Operation;
@@ -31,6 +33,8 @@ use PHPUnit\Framework\TestCase;
 #[Group('fail-closed')]
 final class OnceInTransactionTest extends TestCase
 {
+    private const string ARGUMENTS = '{"customer":"Bia","total":2500}';
+
     #[Test]
     public function aStoreThatCommitsByItselfIsRefused(): void
     {
@@ -39,7 +43,7 @@ final class OnceInTransactionTest extends TestCase
         $this->expectException(KeyNotKeptException::class);
         $this->expectExceptionMessage('use a transactional one');
 
-        new OnceInTransaction($desk->openInvoice, new Idempotency(new InMemoryStore()), static fn(Closure $work): Recorded => $work());
+        new OnceInTransaction($desk->openInvoice, new Idempotency(new InMemoryStore()), static fn(Closure $work): Recorded => $work(), static fn(): bool => false);
     }
 
     #[Test]
@@ -49,7 +53,7 @@ final class OnceInTransactionTest extends TestCase
         $store = self::createStub(TransactionalStore::class);
         $store->method('claim')->willReturn(null);
         $store->method('complete')->willReturn(false);
-        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...));
+        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...), $desk->pdo->inTransaction(...));
 
         try {
             $handler->handle(new NewInvoice('Bia', 2500), self::operation(Caller::of()));
@@ -61,13 +65,44 @@ final class OnceInTransactionTest extends TestCase
         self::assertSame([1, 0], [$desk->openInvoice->runs, $desk->rows('invoices')]);
     }
 
+    /**
+     * What was written and not rolled back can be read on that connection, and
+     * is gone when it ends. So the server ends, and the next one takes the call.
+     */
+    #[Test]
+    #[TestWith(['a refusal of the tool'])]
+    #[TestWith(['a result that does not fit'])]
+    public function aServerWhoseTransactionStaysOpenAnswersAndEnds(string $end): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'mcp-');
+        $desk = new Desk(database: "sqlite:{$file}", connection: StuckTransaction::class);
+        $desk->openInvoice->after = $end === 'a refusal of the tool'
+            ? static fn(): never => throw new InvoiceMissing()
+            : static fn(Invoice $invoice): Invoice => new Invoice(id: $invoice->id, customer: $invoice->customer, total: 0);
+
+        $answers = $desk->hear(Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY) . "\n" . Desk::line('find_invoice', '{"id":1}', id: 2) . "\n");
+
+        self::assertCount(1, $answers, 'nobody reads an invoice that was never committed');
+        self::assertSame(-32_603, $answers[0]->error());
+        self::assertSame(['failed'], $desk->log->outcomes());
+        self::assertStringContainsString('MCP server ended', $desk->log->text());
+
+        unset($desk);
+        $next = new Desk(database: "sqlite:{$file}");
+
+        self::assertSame(0, $next->rows('invoices'));
+        self::assertTrue($next->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
+        self::assertSame(1, $next->rows('invoices'));
+        unlink($file);
+    }
+
     #[Test]
     #[TestWith(['no claim'])]
     #[TestWith(['an empty one'])]
     public function aCallerWithoutATenantHasNoKeys(string $caller): void
     {
         $desk = new Desk();
-        $handler = new OnceInTransaction($desk->openInvoice, $desk->idempotency, $desk->store->transactional(...));
+        $handler = new OnceInTransaction($desk->openInvoice, $desk->idempotency, $desk->store->transactional(...), $desk->pdo->inTransaction(...));
 
         try {
             $handler->handle(new NewInvoice('Bia', 2500), self::operation($caller === 'no claim' ? Caller::withoutTenant() : Caller::of('ana', '')));

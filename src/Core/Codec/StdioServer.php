@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Core\Codec;
 
 use KaririCode\Mcp\Core\Shape;
+use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use Override;
 use Psr\Log\LoggerInterface;
@@ -29,6 +30,8 @@ final class StdioServer implements Connection
 
     private bool $abandoned = false;
 
+    private bool $ended = false;
+
     private bool $reported = false;
 
     private readonly MessageWriter $writer;
@@ -44,12 +47,12 @@ final class StdioServer implements Connection
     }
 
     /**
-     * Returns when the input has ended and every request was answered, or when
-     * the client no longer reads.
+     * Returns when the input has ended and every request was answered, when the
+     * client no longer reads, or when an effect left its transaction open.
      */
     public function run(Pulse $pulse = new Pulse()): void
     {
-        while (!$this->abandoned && ($line = $this->next($pulse)) !== null) {
+        while (!$this->abandoned && !$this->ended && ($line = $this->next($pulse)) !== null) {
             $message = $this->read($line);
 
             if ($message !== null) {
@@ -59,6 +62,10 @@ final class StdioServer implements Connection
 
         if ($this->abandoned) {
             $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
+        }
+
+        if ($this->ended) {
+            $this->log->error('MCP server ended', ['reason' => 'a transaction is still open, and only the end of its connection undoes it']);
         }
     }
 
@@ -103,7 +110,7 @@ final class StdioServer implements Connection
 
         // What arrived behind the message can already cancel it.
         if (!$this->isCancelled()) {
-            $answer = $message instanceof Request ? $this->protocol->answer($message, $this) : $message;
+            $answer = $message instanceof Request ? $this->answer($message) : $message;
 
             if (!$this->isCancelled()) {
                 $this->send($answer);
@@ -111,6 +118,18 @@ final class StdioServer implements Connection
         }
 
         $this->serving = null;
+    }
+
+    /** A call that leaves its transaction open is the last one: the next would read what was never committed. */
+    private function answer(Request $request): Success|Failure
+    {
+        try {
+            return $this->protocol->answer($request, $this);
+        } catch (TransactionLeftOpenException) {
+            $this->ended = true;
+
+            return Failure::internal($request->id);
+        }
     }
 
     private function readAhead(): void

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
+use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use Psr\Log\LoggerInterface;
@@ -34,6 +35,8 @@ final readonly class Protocol
     /**
      * What fails here is written to the log by its class and place only: a
      * message can hold data of the tool. The client reads "Internal error."
+     *
+     * @throws TransactionLeftOpenException which the server does not outlive
      */
     public function answer(Request $request, Connection $connection): Success|Failure
     {
@@ -44,7 +47,7 @@ final readonly class Protocol
         } catch (Throwable $thrown) {
             $this->log->error('MCP request failed', ['exception' => $thrown::class, 'at' => basename($thrown->getFile()) . ':' . $thrown->getLine()]);
 
-            return Failure::internal($request->id);
+            return $thrown instanceof TransactionLeftOpenException ? throw $thrown : Failure::internal($request->id);
         }
     }
 
