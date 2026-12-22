@@ -1,0 +1,20 @@
+{
+    "$schema": ".kcode/vendor/infection/infection/resources/schema.json",
+    // Spec §19.4 and §29.1: at least 80% of the mutants, of all and of those that are covered.
+    "source": { "directories": ["src"] },
+    "timeout": 10,
+    "logs": {
+        "text": "build/infection/infection.log",
+        "summary": "build/infection/summary.log"
+    },
+    "tmpDir": "build/infection/tmp",
+    "phpUnit": {
+        "configDir": ".",
+        "customPath": ".kcode/vendor/bin/phpunit"
+    },
+    "mutators": { "@default": true },
+    "testFramework": "phpunit",
+    "testFrameworkOptions": "--testsuite=unit,integration",
+    "minMsi": 80,
+    "minCoveredMsi": 80
+}

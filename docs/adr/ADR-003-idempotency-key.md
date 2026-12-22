@@ -72,7 +72,8 @@ attempt. A model neither sees nor writes it.
   durable store.
 - The official schema accepts the messages above, but the conformance framework does
   not know the extension. Its tests are ours, and slice M1 brings them.
-- The format and the retention of the key are settled with the code of slice M1.
+- The format of the key is settled with the code of slice M1. Its retention is in
+  [ADR-005](ADR-005-operation-identity.md).
 
 ## Alternatives Considered
 

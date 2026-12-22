@@ -184,7 +184,8 @@ The first two are checked as they are today, so that no change of them goes unse
 [ADR-002](../adr/ADR-002-protocol-codec.md) stands: these defects were ours to correct, and none of them is a reason to
 bring in the SDK or a second parser. This record admits no runtime code. The
 [entry gate](https://github.com/KaririCode-PHP/ai-platform/blob/d77a0ffcda4b93a1b4097b8d7a71fc29021d908c/docs/how-to/conformance-blueprint.md#121-entry-gate-of-a-package)
-of the blueprint stands today as follows:
+of the blueprint stood as follows when the slice was admitted. What came after is in
+[the entry gate of slice M1](M1-ENTRY-GATE.md).
 
 | Item | State |
 | --- | --- |

@@ -57,8 +57,8 @@ cd mcp
 ```
 
 While the initial proposal is under review, check out its pull request branch
-to access the draft files. The Composer manifest identifies the specification project for local tooling;
-it deliberately exports no runtime namespace.
+to access the draft files. The Composer manifest is the one of the future library: it names
+the namespace `KaririCode\Mcp`, and there is no `src/` yet.
 
 ## Usage
 
@@ -137,10 +137,15 @@ The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
 - [ADR-001 — Protocol adapter](docs/adr/ADR-001-protocol-adapter.md)
 - [ADR-002 — Protocol codec](docs/adr/ADR-002-protocol-codec.md)
 - [ADR-003 — Idempotency key](docs/adr/ADR-003-idempotency-key.md)
+- [ADR-004 — Closed tool schemas](docs/adr/ADR-004-closed-tool-schemas.md)
+- [ADR-005 — Identity of an operation](docs/adr/ADR-005-operation-identity.md)
+- [ADR-006 — Supervised process](docs/adr/ADR-006-supervised-process.md)
 - [Traceability](tests/traceability.csv)
 - [Modern request fixtures](tests/fixtures/modern-requests.json)
 - [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
 - [Admission plan](docs/quality/ADMISSION.md)
+- [Record of slice M0](docs/quality/M0-CODEC-PROOF.md): the proof of the codec
+- [Entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md): reuse review, new types and acceptance criteria
 - [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
 
 ## Security

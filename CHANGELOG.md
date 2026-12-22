@@ -20,8 +20,18 @@ for released APIs and Conventional Commits.
   proof, which also says what two independent reviews found, what was corrected and
   what is left. It is not a runtime, nor a claim of conformance with MCP.
 
+- Accept the entry gate of slice M1: the reuse review, the new types with their
+  reasons, the acceptance criteria and the threat model in `SECURITY.md`.
+  Every control of that model is planned, and none has evidence yet.
+- Decide that tools publish closed schemas that agree with the validation (ADR-004),
+  that time never makes a used key new (ADR-005) and that a supervisor is mandatory
+  (ADR-006). KC-AI-007-R03, R08 and R09 say so.
+
 ### Changed
 
+- Make `composer.json` the manifest of the future library, with Contract, Exception and
+  Serializer as its only packages, and add the configuration of the quality tools.
+  There is still no runtime code.
 - Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
   Specification §17.2 gives to specifications.
 - Give ADR-001 the five sections of a decision record. Its decision is the same.
