@@ -1,55 +1,161 @@
 # KaririCode MCP
 
-Application-facing Model Context Protocol integration for the KaririCode ecosystem.
+[![CI](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![Status](https://img.shields.io/badge/status-specification%20draft-orange)](#limits)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.9.0-blue)](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
 
-**Specification status:** proposed draft v0.3.0. No PHP package, executable MCP server,
-SDK dependency, protocol certification, or security assurance is published by this
-repository yet.
+Application-facing Model Context Protocol integration with explicitly registered tools and authorization at the protocol boundary.
 
-## Scope
+**Specification draft v0.3.0.** Intended namespace: `KaririCode\Mcp`. No PHP API or Composer package has been released.
 
-- Explicitly registered application tools, request validation, authorization, and
-  bounded invocation.
-- A protocol adapter independent of model inference and agent orchestration.
-- Modern MCP (2026-07-28) over standard input/output (stdio) as the initial target.
-  A separately admitted compatibility adapter may support older revisions.
-- Remote transport, identity-provider integration and governance are subsequent
-  implementation stages, not implicit features of the initial target.
+## Contents
 
-Development MCP (repository automation and code quality) remains owned by
-[KaririCode DevKit](https://github.com/KaririCode-PHP/devkit). This project does
-not replace it. The intended namespace is `KaririCode\Mcp`; no namespace is
-exported until implementation.
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Limits](#limits)
+- [Architecture](#architecture)
+- [Ecosystem](#ecosystem)
+- [Conformance](#conformance)
+- [Compatibility](#compatibility)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Overview
+
+The proposed component defines the following capabilities:
+
+- Stateless MCP 2026-07-28 over stdio is the initial protocol target.
+- Explicit tool registration, strict argument/result validation and bounded invocation.
+- Authorization and tenant scope come from trusted context, not the model.
+- Older protocol versions require a separately admitted compatibility adapter; development MCP remains in DevKit.
+
+## Requirements
+
+- PHP ^8.4 for the planned implementation and local DevKit checks.
+- [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
+- [KaririCode Contract](https://github.com/KaririCode-PHP/contract) for applicable shared abstractions.
+- Python 3.10+ for specification fixtures only; no production dependency is introduced.
+
+## Installation
+
+This repository holds design artifacts. It is not published on Packagist, and
+there is no runtime installation command yet. To examine the draft:
+
+```bash
+git clone https://github.com/KaririCode-PHP/mcp.git
+cd mcp
+```
+
+While the initial proposal is under review, check out its pull request branch
+to access the draft files. The Composer manifest identifies the specification project for local tooling;
+it deliberately exports no runtime namespace.
+
+## Usage
+
+The [synthetic JSON-RPC fixtures](tests/fixtures/modern-requests.json) demonstrate discovery and a proposed tool call. A structurally valid tool request still has no execution authority; the expected denial must later be verified against a real server.
+
+```bash
+python3 tests/validate_fixtures.py
+```
+
+These commands exercise synthetic development fixtures without a provider account
+or production credentials.
+
+## Limits
+
+No executable MCP server, selected SDK or transport certification exists. HTTP/OAuth, provider integrations and legacy support require separate evidence. Deprecated protocol features are not automatically treated as removed. This is not a certified implementation.
+
+## Architecture
+
+Protocol adapter → request/version validation → policy authorization → registered tool boundary → validated response. MCP is independent of model inference and agent orchestration.
+
+Existing ecosystem contracts are reused before new abstractions are proposed.
+Expected validation and authorization failures are domain Results; exceptional
+failures follow the official Contract exception families. No model-generated
+content grants permission, and no configuration secret has a default.
+
+## Ecosystem
+
+- [KaririCode AI Platform](https://github.com/KaririCode-PHP/ai-platform)
+- [KaririCode AI Agent](https://github.com/KaririCode-PHP/ai-agent)
+- [KaririCode AI Knowledge](https://github.com/KaririCode-PHP/ai-knowledge)
+- [KaririCode Framework](https://github.com/KaririCode-PHP/framework)
+- [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
+
+The four AI components are optional. Framework and Contract do not take
+mandatory dependencies on them.
+
+## Conformance
+
+| Standard | Status |
+| --- | --- |
+| Specification 4.9.0 | Design baseline; runtime admission pending |
+| ARFA 1.3 | No level declared |
+| ASVS 5.0 | No level declared |
+| Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
+| Runtime quality, security and performance | NOT_RUN |
+
+See the [admission plan](docs/quality/ADMISSION.md). Documentation and schema
+validation are not runtime certification.
+
+## Compatibility
+
+Draft schemas may change before the first approved release. No public PHP API,
+wire-format compatibility promise or release tag exists. Future compatibility
+is governed by Semantic Versioning and Specification §32.
+
+## Development
+
+Use the verified official DevKit and Composer, then run the same draft checks
+locally before pushing:
+
+```bash
+composer validate --strict
+composer audit --locked --abandoned=fail
+kcode --no-docker docs:lint
+kcode --no-docker secret:scan
+python3 tests/validate_fixtures.py
+```
+
+The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
+8.4 and 8.5. Full runtime gates apply when implementation begins.
 
 ## Documentation
 
 - [KC-AI-007 — Application MCP](docs/specifications/KC-AI-007.md)
 - [Trust boundaries](docs/architecture/TRUST_BOUNDARIES.md)
-- [Protocol adapter decision record](docs/adr/ADR-001-protocol-adapter.md)
-- [Acceptance traceability](tests/traceability.csv)
-- [Illustrative modern request fixtures](tests/fixtures/modern-requests.json)
+- [ADR-001 — Protocol adapter](docs/adr/ADR-001-protocol-adapter.md)
+- [Traceability](tests/traceability.csv)
+- [Modern request fixtures](tests/fixtures/modern-requests.json)
+- [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
+- [Admission plan](docs/quality/ADMISSION.md)
+- [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
 
-The [KaririCode Specification](https://github.com/KaririCode-PHP/specification)
-and [official KaririCode Contract](https://github.com/KaririCode-PHP/contract)
-remain authoritative for engineering standards and shared interfaces. Related
-AI specifications are maintained in
-[AI Platform](https://github.com/KaririCode-PHP/ai-platform),
-[AI Agent](https://github.com/KaririCode-PHP/ai-agent), and
-[AI Knowledge](https://github.com/KaririCode-PHP/ai-knowledge).
-Runtime integration into the Framework is optional; neither Framework nor
-Contract gains a mandatory dependency on this package.
+## Security
 
-## Verification
+Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
+No runtime ASVS claim is made.
 
-The fixtures are proposed test vectors, not observed executions. All runtime
-acceptance evidence is `NOT_RUN`. A future package must establish a pinned
-candidate, execute the actual normative DevKit gates on PHP 8.4 and 8.5, and
-record evidence for each applicable requirement before release. See the
-specification for the admission boundary.
+## Contributing
 
-See the [admission plan](docs/quality/ADMISSION.md) and [portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md). The Composer manifest identifies a specification project for local tooling only; it does not export a runtime package or namespace.
+Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional
+Commits. Open a focused pull request with evidence; do not bypass gates or
+claim results that were not executed.
 
-Run the draft's structural checks with `python3 tests/validate_fixtures.py`.
-They validate fixture shape and traceability, not JSON-RPC server behavior.
+## Changelog
 
-The [local draft validation](docs/quality/DRAFT-VALIDATION.md) records what was actually checked.
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE).
