@@ -49,13 +49,13 @@ The v0.1 and v0.2 identifiers are preserved.
 | --- | --- |
 | KC-AI-007-R01 | Pin the protocol adapter and dependencies after a compatibility spike against the authoritative upstream schema and conformance fixtures. Advertise only tested revisions and capabilities. |
 | KC-AI-007-R02 | Register tools explicitly through application configuration. Reject duplicate names and reject unregistered names without arbitrary reflection, dynamic dispatch, filesystem access or execution. Filter discovery by authority. |
-| KC-AI-007-R03 | Validate input and structured results against explicit pinned schemas without type coercion; reject ambiguous JSON, invalid protocol messages and malformed result payloads fail-closed. |
+| KC-AI-007-R03 | Validate input and structured results against explicit pinned schemas without type coercion; reject ambiguous JSON, invalid protocol messages and malformed result payloads fail-closed. Published schemas are closed at every depth and accept exactly the values that the executed validation accepts. |
 | KC-AI-007-R04 | Authorize every invocation, including replay and resumed requests, from authenticated context and trusted policy. Missing or revoked authority prevents effects. |
 | KC-AI-007-R05 | Admit modern stdio interoperability before remote transport. Transport framing, version handling, message limits and cancellation MUST be tested. |
 | KC-AI-007-R06 | Support the modern per-request lifecycle independently of process or connection identity. Any older protocol adapter is explicit and separately gated. |
 | KC-AI-007-R07 | Enforce tenant isolation and audience-bound credentials; keep authority outside model arguments, tool annotations and returned data. |
-| KC-AI-007-R08 | Persist an idempotency key and canonical request digest before an external effect. Recheck authorization, reject conflicting key reuse and reconcile unknown outcomes without blind retry. |
-| KC-AI-007-R09 | Enforce a configured deadline, invocation rate, payload size, buffered bytes and execution budget. Incomplete tool calls MUST NOT dispatch. |
+| KC-AI-007-R08 | Persist an idempotency key and canonical request digest before an external effect. Recheck authorization, reject conflicting key reuse and reconcile unknown outcomes without blind retry. Time MUST NOT turn a used key into a new one: only its stored result may expire. |
+| KC-AI-007-R09 | Enforce a configured deadline, invocation rate, payload size, buffered bytes and execution budget. Incomplete tool calls MUST NOT dispatch. The host that starts the process MUST limit its time, memory, writing and child processes. |
 | KC-AI-007-R10 | Validate and sanitize results before downstream consumption; restrict schema reference resolution, remote origins and redirects. Return protocol-defined errors without secrets. |
 | KC-AI-007-R11 | If remote transport is admitted, implement the applicable MCP HTTP authorization requirements, including resource indicators, issuer validation and audience binding. Reject token passthrough. |
 | KC-AI-007-R12 | Record a redacted invocation outcome and correlation trace. Immutable owner-governed audit retention, emergency stop and step-up authentication are infrastructure responsibilities and must be verified when applicable. |

@@ -1,0 +1,56 @@
+# ADR-005: Keep the identity of an operation after its result
+
+- Status: Accepted
+- Date: 2026-12-22
+
+## Context
+
+[ADR-003](ADR-003-idempotency-key.md) left the retention of the key open. `kariricode/idempotency` 1.0.1 has the rules
+that the slice needs, but two limits of time: a finished key lives for 30 days at most, and a claimed one for a day.
+Then the same key is new again, and the effect would run a second time. Its stores are Redis and memory, so a claim is
+also outside the transaction of the effect.
+
+A key identifies an intended effect. An intention does not become another one because time passed.
+
+## Decision
+
+1. **Time never makes a used key new.** The time to live applies to the stored result. When it ends, a small record
+   stays: the hash of the scope and the key, the digest of the request, and when the operation finished.
+2. **The claim, the effect and the result are one transaction** of the database of the application. Before it commits,
+   nothing exists. After it, the result is there to be sent again.
+3. **What the server finds under a key decides the answer.** Authority is checked first, in every case.
+
+   | Found | Answer |
+   | --- | --- |
+   | Nothing | The effect runs |
+   | The same request, with its result | The stored result |
+   | The same request, and its result expired | An error that says that the operation already ran |
+   | The same request, claimed and without a result | `unknown`, until the application reconciles it |
+   | Another request | A conflict |
+
+   Only the first case runs anything.
+4. **The rules stay in `kariricode/idempotency`.** That component gains the transactional store and the outcome of an
+   expired result. This package gains only an adapter, in `Integration/`.
+
+## Consequences
+
+- A server that dies after the commit and before the answer loses nothing: the repeated call finds the result.
+- A server that dies before the commit leaves no trace, so the same key runs the effect for the first time.
+- The small records grow with the number of operations, and nothing deletes one because of its age.
+- An effect outside that database cannot be in the transaction. Its claim has to be committed first, and a crash leaves
+  it `unknown`. Slice M1 has no such tool.
+
+## Alternatives Considered
+
+- **A longer time to live.** Rejected: it only moves the date on which the effect can run twice.
+- **A ledger in this package.** Rejected: it would repeat the rules of `kariricode/idempotency`.
+- **The Redis store.** Rejected for a tool with an effect: a crash between the two systems leaves an effect without a
+  record, or a record without an effect.
+- **The `Inbox` port of `kariricode/queue`.** Rejected: it commits a receipt with the effect, but keeps no digest and no
+  result, and no component implements it.
+
+## References
+
+- [KC-AI-007](../spec/KC-AI-007.md), requirements R04 and R08.
+- MCP 2026-07-28:
+  [unexpected termination](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/stdio#unexpected-termination).

@@ -1,13 +1,13 @@
 requirement,test,oracle,status
 KC-AI-007-R01,KC-AI-007-T01,Pinned SDK and adapter pass identified protocol fixture suite,NOT_RUN
-KC-AI-007-R02,KC-AI-007-T02,Unknown tool is denied without reflection and duplicate registration fails before operation,NOT_RUN
-KC-AI-007-R03,KC-AI-007-T03,Malformed arguments or output are rejected without type coercion; duplicate JSON keys are rejected before hashing,NOT_RUN
-KC-AI-007-R04,KC-AI-007-T04,Denied or revoked identity produces zero side effects in authorized handler and storage,NOT_RUN
+KC-AI-007-R02,KC-AI-007-T02,Unknown tool is denied without reflection and duplicate registration fails before operation; the list shows only the tools that the caller may call and a hidden tool answers like an unknown one,NOT_RUN
+KC-AI-007-R03,KC-AI-007-T03,Malformed arguments or output are rejected without type coercion; duplicate JSON keys are rejected before hashing; undeclared names are rejected at every depth; published schemas and executed validation agree on every generated value,NOT_RUN
+KC-AI-007-R04,KC-AI-007-T04,Denied or revoked identity produces zero side effects in authorized handler and storage; each call and each replay is decided again,NOT_RUN
 KC-AI-007-R05,KC-AI-007-T05,Modern stdio conformance passes before remote transport admission,NOT_RUN
 KC-AI-007-R06,KC-AI-007-T06,Discovery advertises only supported capabilities; direct modern requests require metadata; unsupported version is rejected; no implicit legacy downgrade,NOT_RUN
 KC-AI-007-R07,KC-AI-007-T07,NEG-03 rejects tenant override before tool or data access; reused handles cannot cross tenant boundary,NOT_RUN
-KC-AI-007-R08,KC-AI-007-T08,Same key and digest resolve consistently; different digest rejected; ambiguous remote effect remains unknown pending reconciliation,NOT_RUN
-KC-AI-007-R09,KC-AI-007-T09,NEG-09 rejects incomplete arguments and exceeding payload or deadline prevents dispatch with bounded resource use,NOT_RUN
+KC-AI-007-R08,KC-AI-007-T08,Same key and digest resolve consistently; different digest rejected; ambiguous remote effect remains unknown pending reconciliation; an expired result never runs the effect again; a death between commit and answer returns the stored result,NOT_RUN
+KC-AI-007-R09,KC-AI-007-T09,NEG-09 rejects incomplete arguments and exceeding payload or deadline prevents dispatch with bounded resource use; the host ends a process that passes its limit of time or memory or writing or child processes,NOT_RUN
 KC-AI-007-R10,KC-AI-007-T10,Malformed result and remote schema reference escape are rejected; protocol errors disclose no credentials,NOT_RUN
 KC-AI-007-R11,KC-AI-007-T11,NEG-01 receives HTTP 401 for wrong audience with no token transit; NEG-02 aborts code exchange on issuer mismatch,NOT_RUN
 KC-AI-007-R12,KC-AI-007-T12,Denied effect remains unexecuted; trace correlates identity and outcome without secret disclosure; emergency stop blocks new work,NOT_RUN
