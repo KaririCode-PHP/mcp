@@ -47,3 +47,32 @@ jobs:
       - name: Validate draft fixtures (not runtime admission)
         run: |
           python3 tests/validate_fixtures.py
+
+  # The compatibility proof of ADR-002. It is outside the package, and every
+  # version that it fetches is pinned in proof/m0.
+  codec-proof:
+    name: Codec proof (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:2.11.4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.24.0'
+      - name: Audit the locks of the proof
+        run: |
+          composer audit --locked --abandoned=fail --working-dir=proof/m0
+          composer audit --locked --working-dir=proof/m0/sdk
+      - name: Schema, conformance framework and SDK client
+        run: proof/m0/run.sh
