@@ -4,3 +4,6 @@ vendor/
 .env.local
 __pycache__/
 .venv/
+node_modules/
+/proof/m0/.spec/
+/proof/m0/results/

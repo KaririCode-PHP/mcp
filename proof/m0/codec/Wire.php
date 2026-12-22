@@ -1,0 +1,51 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Proof\Codec;
+
+use RuntimeException;
+
+/**
+ * Keeps standard input and output for the protocol. In PHP an echo, a
+ * warning or a child process of any tool writes to descriptor 1, and a child
+ * process reads the messages of the client from descriptor 0. The protocol
+ * gets a copy of both. Descriptor 0 is then reopened on nothing, and
+ * descriptor 1 on standard error.
+ *
+ * This stops accidents, not attacks: a child process still inherits the
+ * copies, under other numbers. What goes to standard error is not redacted.
+ */
+final class Wire
+{
+    /**
+     * @param resource       $input    the copy that the protocol reads from
+     * @param resource       $output   the copy that the protocol writes to
+     * @param list<resource> $standIns what has the numbers 0 and 1 now: whoever holds this object keeps them open
+     */
+    private function __construct(
+        public readonly mixed $input,
+        public readonly mixed $output,
+        public readonly array $standIns,
+    ) {}
+
+    /**
+     * Side effects: closes STDIN and STDOUT for the whole process, so only a
+     * program that is nothing but a server may call it, once, before
+     * anything is read or written.
+     */
+    public static function claim(): self
+    {
+        $input = fopen('php://fd/0', 'rb');
+        $output = fopen('php://fd/1', 'wb');
+        // What is opened next takes the lowest free number: 0, and then 1.
+        fclose(STDIN);
+        $nothing = fopen('/dev/null', 'rb');
+        fclose(STDOUT);
+        $errors = fopen('php://stderr', 'wb');
+
+        return $input !== false && $output !== false && $nothing !== false && $errors !== false
+            ? new self(input: $input, output: $output, standIns: [$nothing, $errors])
+            : throw new RuntimeException('Standard input and output could not be set apart for the protocol.');
+    }
+}

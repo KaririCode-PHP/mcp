@@ -1,0 +1,14 @@
+{
+    "name": "kariricode/mcp-m0-proof-peer",
+    "description": "The client of the official PHP SDK, as the peer of the M0 proof. It has a manifest of its own, so that no package of the SDK is loaded by the codec.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "mcp/sdk": "0.10.0"
+    },
+    "config": {
+        "allow-plugins": false,
+        "sort-packages": true
+    }
+}

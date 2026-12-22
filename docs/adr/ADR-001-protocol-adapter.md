@@ -1,7 +1,9 @@
 # ADR-001: Protocol adapter and supported revision
 
-- Status: Proposed; no implementation or SDK selection admitted. The choice between
-  the SDK and a codec of our own is settled by [ADR-002](ADR-002-protocol-codec.md).
+- Status: Accepted on 2026-12-22 for the revision `2026-07-28` over stdio, and for
+  nothing else. HTTP, any other revision and optional extensions need a decision of
+  their own. It admits no runtime code. The choice between the SDK and a codec of our
+  own is settled by [ADR-002](ADR-002-protocol-codec.md).
 - Date: 2026-12-22
 
 ## Context
