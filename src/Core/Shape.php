@@ -64,7 +64,11 @@ final readonly class Shape
             !is_string($value) => "{$path} is not a string",
             $least > 0 && self::length($value) < $least => "{$path} has less than {$least} characters",
             $most !== null && self::length($value) > $most => "{$path} has more than {$most} characters",
-            $expression !== null && preg_match($expression, $value) !== 1 => "{$path} does not match {$pattern}",
+            $expression !== null => match (self::matches($expression, $value)) {
+                true => null,
+                false => "{$path} does not match {$pattern}",
+                null => "{$path} cannot be checked against {$pattern}",
+            },
             default => null,
         });
     }
@@ -81,11 +85,15 @@ final readonly class Shape
         });
     }
 
+    /**
+     * A number is the double that is nearest to it, for the reader of the schema
+     * and here, so it is compared as one.
+     */
     public static function number(int|float|null $least = null, int|float|null $most = null): self
     {
         return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
             !is_int($value) && !(is_float($value) && is_finite($value)) => "{$path} is not a number",
-            default => self::outside(value: $value, least: $least, most: $most, path: $path),
+            default => self::outside(value: (float) $value, least: $least, most: $most, path: $path),
         });
     }
 
@@ -199,6 +207,24 @@ final readonly class Shape
     private static function length(string $value): int
     {
         return strlen($value) - (int) preg_match_all('/[\x80-\xBF]/', $value);
+    }
+
+    /**
+     * Null when PCRE does not know. The stack of its JIT is small, and a group
+     * that repeats in a long text fills it, so that text is matched without it.
+     * There PCRE has the limits that keep it from taking all the memory.
+     *
+     * @param non-empty-string $expression
+     */
+    private static function matches(string $expression, string $value): ?bool
+    {
+        $found = preg_match($expression, $value);
+
+        if ($found === false && preg_last_error() === PREG_JIT_STACKLIMIT_ERROR) {
+            $found = preg_match('~(*NO_JIT)' . substr($expression, 1), $value);
+        }
+
+        return $found === false ? null : $found === 1;
     }
 
     /**

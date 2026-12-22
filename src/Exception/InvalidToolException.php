@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Exception;
 
 use KaririCode\Exception\ConfigurationException;
+use Throwable;
 
 /**
  * A tool that cannot be registered: its name or its description is out of
@@ -30,9 +31,9 @@ use KaririCode\Exception\ConfigurationException;
  */
 final class InvalidToolException extends ConfigurationException implements McpException
 {
-    private function __construct(string $message)
+    private function __construct(string $message, ?Throwable $previous = null)
     {
-        parent::__construct(errorCode: McpCode::InvalidTool, message: $message);
+        parent::__construct(errorCode: McpCode::InvalidTool, message: $message, previous: $previous);
     }
 
     public static function nameOutOfForm(): self
@@ -48,5 +49,10 @@ final class InvalidToolException extends ConfigurationException implements McpEx
     public static function nameTaken(string $tool): self
     {
         return new self("Two tools have the name {$tool}.");
+    }
+
+    public static function notJson(string $tool, Throwable $cause): self
+    {
+        return new self("The definition of the tool {$tool} cannot be sent. {$cause->getMessage()}", $cause);
     }
 }

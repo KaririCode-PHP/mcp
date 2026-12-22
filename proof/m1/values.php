@@ -5,7 +5,8 @@ declare(strict_types=1);
 // Makes types of tools at random, and values for the schema of each. For each
 // value it writes one line of JSON: the type, the value, and whether
 // TypedObject reads it. What TypedObject writes back has a line too, which the
-// schema has to accept. judge.mjs reads the lines.
+// schema has to accept. Each pattern gets long texts too, which PCRE matches in
+// another way than the short ones. judge.mjs reads the lines.
 //
 //     php values.php [types] [values of each] [seed]
 
@@ -40,9 +41,12 @@ final readonly class Nothing {}
 const TEXTS = ['', 'a', 'ab', 'abc', 'ABC', 'a b', "a\n", "\n", 'é', 'éé', '👍', '👍👍', 'e\u{301}', 'a-b', 'a.b', 'a_b', '1', '12', '-1', '1.0', 'true', 'null', 'BRL', 'brl', "\u{2028}", ' ', "\u{A0}", "a\u{0}b"];
 /** Patterns that Shape takes. */
 const PATTERNS = ['^[a-z]+$', '^[A-Z]{3}$', '[0-9]', '^(?:a|b)+$', '^[^a]*$', '^a?b*c+$', '^[a-z]+(?:-[a-z]+)*$', '[é👍]', '^$|^a$', '\.', '^[\-a-z ]{1,2}$'];
+/** What a long text repeats, and how many characters it has: at both lengths the JIT of PCRE can run out of stack. */
+const PARTS = ['a', 'ab', 'abc', 'a-a', 'A', '1', 'é'];
+const LENGTHS = [9_000, 45_000];
 /** Values that fit few places, as JSON. */
 const WILD = ['null', 'true', 'false', '0', '-0', '0.0', '-0.0', '1', '1.0', '1e0', '10e-1', '1.5', '-1', '-1.0', '10', '10.0', '1e2', '100E-1', '0.1', '1e300', '-1e300', '5e-324',
-    '9007199254740991', '9007199254740992', '9007199254740993', '-9007199254740991', '-9007199254740992', '9223372036854775807', '-9223372036854775808', '9.007199254740991e15', '9.007199254740992e15',
+    '9007199254740991', '9007199254740992', '9007199254740993', '-9007199254740991', '-9007199254740992', '9223372036854775807', '-9223372036854775808', '9.007199254740991e15', '9.007199254740992e15', '1000000000000000001', '1000000000000000128',
     '""', '"1"', '"1.0"', '"true"', '"null"', '"BRL"', '[]', '{}', '[[]]', '[{}]', '[null]', '{"a":1}', '{"0":0}', '{"":""}', '[0,1]', '[1,"1"]'];
 /** Names that no type here declares, and that a reader could take for something else. */
 const NAMES = ['x', '', '0', '1', '-1', '__proto__', 'constructor', 'toString', 'P0', 'p0 ', "p0\u{0}", 'é'];
@@ -81,7 +85,7 @@ function property(array $classes): array
     return match (mt_rand(0, 7)) {
         0, 1 => ['string', chance(60) ? ['minLength' => (string) max(0, $low), 'maxLength' => (string) (max(0, $low) + mt_rand(0, 3))] : (chance(60) ? ['pattern' => var_export(one(PATTERNS), true)] : [])],
         2 => ['int', chance(60) ? ['minimum' => (string) $low, 'maximum' => (string) ($low + mt_rand(0, 12))] : (chance(30) ? ['minimum' => '-9007199254740991'] : [])],
-        3 => ['float', chance(60) ? ['minimum' => $low . one(['', '.5', '.0']), 'maximum' => (string) ($low + mt_rand(1, 12))] : []],
+        3 => ['float', chance(60) ? ['minimum' => $low . one(['', '.5', '.0']), 'maximum' => (string) ($low + mt_rand(1, 12))] : (chance(40) ? ['maximum' => '1000000000000000000'] : [])],
         4 => ['bool', []],
         5 => [one([Currency::class, Level::class]), []],
         6 => [one($classes), []],
@@ -135,7 +139,7 @@ function value(JsonObject $schema, int $wild): string
         isset($rules['enum']) => written(one($rules['enum'])),
         $rules['type'] === 'string' => word($rules),
         $rules['type'] === 'integer' => number(one([$rules['minimum'], $rules['maximum'], $rules['minimum'] + 1, $rules['maximum'] - 1, 1, 0])),
-        $rules['type'] === 'number' => number(one([$rules['minimum'] ?? -2.5, $rules['maximum'] ?? 7.25, ($rules['minimum'] ?? 0) + 0.5, 0.1])),
+        $rules['type'] === 'number' => number(one([$rules['minimum'] ?? -2.5, $rules['maximum'] ?? 7.25, ($rules['minimum'] ?? 0) + 0.5, 0.1, 1_000_000_000_000_000_001])),
         $rules['type'] === 'boolean' => one(['true', 'false']),
         $rules['type'] === 'null' => 'null',
         $rules['type'] === 'array' => '[' . implode(',', array_map(static fn(): string => value($rules['items'], $wild), array_fill(0, mt_rand(0, 3), 0))) . ']',
@@ -190,6 +194,28 @@ function say(mixed ...$line): void
     echo json_encode($line, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES), "\n";
 }
 
+/** A line for the value, and one for what the type writes back when it took it. */
+function compare(int $number, TypedObject $type, string $json): void
+{
+    try {
+        $read = StrictJsonReader::read($json);
+    } catch (MalformedPayloadException) {
+        return; // Two readers could understand it in two ways, so it never gets to a schema.
+    }
+
+    try {
+        $object = $read instanceof JsonObject ? $type->read($read) : null;
+        say(type: $number, value: $json, accepted: $object !== null);
+    } catch (RefusedValueException $refused) {
+        $object = null;
+        say(type: $number, value: $json, accepted: false, rule: $refused->rule);
+    }
+
+    if ($object !== null) {
+        say(type: $number, value: CanonicalJson::of($type->write($object)), accepted: true, rule: 'written back');
+    }
+}
+
 $classes = [Nothing::class];
 
 for ($number = 0; $number < $types; ++$number) {
@@ -205,24 +231,18 @@ for ($number = 0; $number < $types; ++$number) {
     say(type: $number, schema: $schema);
 
     for ($count = 0; $count < $values; ++$count) {
-        $json = value($type->schema, one([0, 2, 10]));
+        compare($number, $type, value($type->schema, one([0, 2, 10])));
+    }
+}
 
-        try {
-            $read = StrictJsonReader::read($json);
-        } catch (MalformedPayloadException) {
-            continue; // Two readers could understand it in two ways, so it never gets to a schema.
-        }
+foreach (PATTERNS as $index => $pattern) {
+    eval('namespace KaririCode\Mcp\Proof\Values; final readonly class Long' . $index . ' { public function __construct(#[\KaririCode\OpenApi\Attribute\Property(pattern: ' . var_export($pattern, true) . ')] public string $text) {} }');
+    $type = TypedObject::of(__NAMESPACE__ . '\Long' . $index);
+    say(type: $types + $index, schema: CanonicalJson::of($type->schema));
 
-        try {
-            $object = $read instanceof JsonObject ? $type->read($read) : null;
-            say(type: $number, value: $json, accepted: $object !== null);
-        } catch (RefusedValueException $refused) {
-            $object = null;
-            say(type: $number, value: $json, accepted: false, rule: $refused->rule);
-        }
-
-        if ($object !== null) {
-            say(type: $number, value: CanonicalJson::of($type->write($object)), accepted: true, rule: 'written back');
+    foreach (PARTS as $part) {
+        foreach (LENGTHS as $length) {
+            compare($types + $index, $type, '{"text":' . text(str_repeat($part, intdiv($length, mb_strlen($part)))) . '}');
         }
     }
 }
