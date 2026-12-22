@@ -62,7 +62,7 @@ final readonly class McpServer
             $this->log->warning('MCP server without a supervisor', ['reason' => 'nothing ends a call that hangs, and nothing limits memory, writing or child processes']);
         }
 
-        $this->over(new Frames($wire->input, $wire->output, $this->limits->messageBytes, $this->limits->writeMilliseconds))->run($pulse);
+        $this->over(new Frames(input: $wire->input, output: $wire->output, limit: $this->limits->messageBytes, writeMilliseconds: $this->limits->writeMilliseconds))->run($pulse);
     }
 
     private function over(Frames $frames): StdioServer
@@ -70,7 +70,7 @@ final readonly class McpServer
         return new StdioServer(
             frames: $frames,
             protocol: new Protocol(
-                tools: new GuardedTools($this->tools, $this->access, $this->log, $this->limits),
+                tools: new GuardedTools(tools: $this->tools, access: $this->access, log: $this->log, limits: $this->limits),
                 log: $this->log,
                 name: $this->info->name,
                 version: $this->info->version,

@@ -51,7 +51,7 @@ final class Line
         $write = array_filter(array_map(static fn(Flow $flow): mixed => $flow->sink(), $flows));
         $except = null;
 
-        if ((int) @stream_select($read, $write, $except, 0, $microseconds) === 0) {
+        if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: 0, microseconds: $microseconds) === 0) {
             return;
         }
 

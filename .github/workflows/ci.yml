@@ -1,4 +1,7 @@
-name: Specification draft checks
+# The gates of KaririCode Specification 4.9.0 through DevKit, and the two proofs.
+# Actions are pinned by commit, kcode by version and SHA-256, and devkit.lock pins
+# the tools that it installs. No ARFA or ASVS level is declared (criterion C9).
+name: CI
 
 on:
   push:
@@ -9,47 +12,77 @@ permissions:
   contents: read
 
 concurrency:
-  group: draft-specification-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: '1.11.0'
-  KCODE_SHA256: '82047183eab9347d7a4f982b4caa67a4221c275b5a44e360f3b6154638729dcd'
+  KCODE_VERSION: '1.12.1'
+  KCODE_SHA256: 'e7c564952a0228fef8ac0a44e822c047ee2dce76ae76c5fa28a7df16475c42b2'
 
 jobs:
-  draft:
-    name: Draft checks (PHP ${{ matrix.php }})
+  gates:
+    name: Gates (PHP 8.4)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        php: ['8.4', '8.5']
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
-          php-version: ${{ matrix.php }}
+          php-version: '8.4'
+          extensions: pdo_sqlite, posix, pcntl
+          coverage: pcov
+          tools: composer:2.11.4
+      - name: Install the packages of composer.lock
+        run: composer install --no-interaction --no-progress --no-plugins --no-scripts
+      - name: Install kcode, checksum verified
+        run: |
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo "$RUNNER_TEMP/kcode" "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode" | sha256sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/kcode" /usr/local/bin/kcode
+      - name: Install the tools of devkit.lock
+        run: kcode init
+      - name: The Specification, with the two levels that nobody approved yet as its only failures
+        run: tests/spec_check.sh
+      - name: Requirements and their evidence
+        run: python3 tests/validate_traceability.py
+      - name: Style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation and documents
+        run: composer check
+      - name: Known vulnerabilities and secrets
+        run: composer security
+      - name: SBOM (CycloneDX 1.5)
+        run: composer sbom
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: sbom
+          path: sbom.cdx.json
+
+  next-php:
+    name: Suites (PHP 8.5)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: '8.5'
+          extensions: pdo_sqlite, posix, pcntl
           coverage: none
           tools: composer:2.11.4
-      - name: Validate manifest and audit the lock
+      - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
+      - name: Install kcode, checksum verified
         run: |
-          composer validate --strict
-          composer audit --locked --abandoned=fail
-      - name: Verify and execute the official DevKit artifact
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSL "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar" -o "$RUNNER_TEMP/kcode.phar"
-          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode.phar" | sha256sum -c -
-          php "$RUNNER_TEMP/kcode.phar" --no-docker docs:lint
-          php "$RUNNER_TEMP/kcode.phar" --no-docker secret:scan
-      - name: Validate draft fixtures (not runtime admission)
-        run: |
-          python3 tests/validate_fixtures.py
+          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo "$RUNNER_TEMP/kcode" "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
+          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode" | sha256sum -c -
+          sudo install -m 0755 "$RUNNER_TEMP/kcode" /usr/local/bin/kcode
+      - run: kcode init
+      - name: The three suites
+        run: kcode test
 
-  # The compatibility proof of ADR-002. It is outside the package, and every
-  # version that it fetches is pinned in proof/m0.
+  # The proofs are outside the package. Every version that they fetch is pinned.
   codec-proof:
     name: Codec proof (PHP ${{ matrix.php }})
     runs-on: ubuntu-24.04
@@ -88,3 +121,30 @@ jobs:
           path: proof/m0/results/
           if-no-files-found: error
           retention-days: 90
+
+  schema-proof:
+    name: Schemas against an independent validator (PHP ${{ matrix.php }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ['8.4', '8.5']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:2.11.4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22.24.0'
+      - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
+      - run: npm audit --package-lock-only --prefix proof/m1
+      - name: Published schemas and executed validation accept the same values
+        run: proof/m1/run.sh
+      - name: Defects that the comparison has to notice
+        run: python3 proof/m1/sabotage.py

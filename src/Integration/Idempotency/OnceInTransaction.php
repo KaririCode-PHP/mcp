@@ -74,7 +74,7 @@ final readonly class OnceInTransaction implements EffectHandler
     {
         $scope = $this->scope($operation->invocation->caller);
 
-        return ($this->transaction)(fn(): Recorded => $this->once($input, $operation, $scope));
+        return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
     }
 
     /**
@@ -85,7 +85,7 @@ final readonly class OnceInTransaction implements EffectHandler
         $claim = $this->idempotency->begin(key: new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
 
         return match ($claim->outcome) {
-            Outcome::Acquired => $this->run($input, $operation, $claim),
+            Outcome::Acquired => $this->run(input: $input, operation: $operation, claim: $claim),
             Outcome::Replayed => self::replayed($operation, (string) $claim->payload),
             Outcome::Mismatched => Recorded::conflict(),
             Outcome::Expired => Recorded::alreadyRan(),

@@ -42,16 +42,16 @@ final readonly class SupervisorLimits
         public int $writtenBytes,
         public int $processes,
     ) {
-        self::within('callMilliseconds', $callMilliseconds, 1, self::DAY);
-        self::within('memoryBytes', $memoryBytes, 1, PHP_INT_MAX);
-        self::within('writtenBytes', $writtenBytes, 1, PHP_INT_MAX);
-        self::within('processes', $processes, 0, 32_768);
+        self::within(limit: 'callMilliseconds', value: $callMilliseconds, least: 1, most: self::DAY);
+        self::within(limit: 'memoryBytes', value: $memoryBytes, least: 1, most: PHP_INT_MAX);
+        self::within(limit: 'writtenBytes', value: $writtenBytes, least: 1, most: PHP_INT_MAX);
+        self::within(limit: 'processes', value: $processes, least: 0, most: 32_768);
     }
 
     private static function within(string $limit, int $value, int $least, int $most): void
     {
         if ($value < $least || $value > $most) {
-            throw InvalidLimitException::outOfRange($limit, $least, $most);
+            throw InvalidLimitException::outOfRange(limit: $limit, least: $least, most: $most);
         }
     }
 }

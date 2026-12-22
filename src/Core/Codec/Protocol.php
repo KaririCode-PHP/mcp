@@ -40,7 +40,7 @@ final readonly class Protocol
         try {
             $meta = RequestMeta::of($request);
 
-            return $meta instanceof Failure ? $meta : $this->served($request, $meta, $connection);
+            return $meta instanceof Failure ? $meta : $this->served(request: $request, meta: $meta, connection: $connection);
         } catch (Throwable $thrown) {
             $this->log->error('MCP request failed', ['exception' => $thrown::class, 'at' => basename($thrown->getFile()) . ':' . $thrown->getLine()]);
 
@@ -55,7 +55,7 @@ final readonly class Protocol
             'tools/list' => array_key_exists('cursor', $request->params->members)
                 ? Failure::invalidParams($request->id, 'unknown cursor')
                 : $this->cacheable($request, ['tools' => $this->tools->definitions()]),
-            'tools/call' => $this->call($request, $meta, $connection),
+            'tools/call' => $this->call(request: $request, meta: $meta, connection: $connection),
             default => Failure::methodNotFound($request->id),
         };
     }
@@ -83,7 +83,7 @@ final readonly class Protocol
             return Failure::unknownTool($request->id);
         }
 
-        $refusal = $this->lacks($request, $params->name, $meta);
+        $refusal = $this->lacks(request: $request, tool: $params->name, meta: $meta);
 
         if ($refusal !== null) {
             return $refusal;

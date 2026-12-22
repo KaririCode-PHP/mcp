@@ -16,9 +16,9 @@ boundary. Verified source baseline:
 [Contract](https://github.com/KaririCode-PHP/contract/tree/4a3263ef4f2353ec5f5e23020032aa49c144fd51),
 [DevKit](https://github.com/KaririCode-PHP/devkit/tree/2b828d31156fefd12c078f61a3f5ed65e0663ec9).
 
-The following existing Contract interfaces have compatible *intent* and are
-the candidates for actual integration. Their executable interoperability
-remains unproven.
+The following existing Contract interfaces are the candidates for integration.
+Slice M1 uses `Identity`, `ContextStorage` and `RateLimiter`; the others have no
+use yet.
 
 | Official Contract interface | Intended integration |
 | --- | --- |
@@ -108,5 +108,5 @@ conformance suite. Verify ASVS for any application-facing deployment scope;
 do not claim a formal level without approved evidence. Record the candidate
 commit, runtime and tool versions, evidence artifacts and digests,
 limitations and independent review. Unexecuted, incomplete or failing
-mandatory evidence blocks admission. The repository's initial draft does not
-run these implementation gates because no runtime code is present.
+mandatory evidence blocks admission. The [record of slice M1](../quality/M1-RUNTIME.md)
+says which of them ran.

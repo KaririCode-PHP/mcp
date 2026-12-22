@@ -73,7 +73,7 @@ final class Flow
 
     public function write(): void
     {
-        $written = @fwrite($this->to, substr($this->pending, 0, self::PIECE));
+        $written = @fwrite($this->to, substr(string: $this->pending, offset: 0, length: self::PIECE));
         $this->broken = $written === false || $written === 0;
         $this->pending = $this->broken ? '' : substr($this->pending, (int) $written);
     }

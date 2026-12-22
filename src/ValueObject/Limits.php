@@ -47,11 +47,11 @@ final readonly class Limits
         public int $resultBytes = 1_048_576,
         public int $writeMilliseconds = 10_000,
     ) {
-        self::within('callMilliseconds', $callMilliseconds, self::DAY);
-        self::within('messageBytes', $messageBytes, self::GIBIBYTE);
-        self::within('messageNames', $messageNames, self::GIBIBYTE);
-        self::within('resultBytes', $resultBytes, self::GIBIBYTE);
-        self::within('writeMilliseconds', $writeMilliseconds, self::DAY);
+        self::within(limit: 'callMilliseconds', value: $callMilliseconds, most: self::DAY);
+        self::within(limit: 'messageBytes', value: $messageBytes, most: self::GIBIBYTE);
+        self::within(limit: 'messageNames', value: $messageNames, most: self::GIBIBYTE);
+        self::within(limit: 'resultBytes', value: $resultBytes, most: self::GIBIBYTE);
+        self::within(limit: 'writeMilliseconds', value: $writeMilliseconds, most: self::DAY);
     }
 
     public function budget(): Budget
@@ -62,7 +62,7 @@ final readonly class Limits
     private static function within(string $limit, int $value, int $most): void
     {
         if ($value < 1 || $value > $most) {
-            throw InvalidLimitException::outOfRange($limit, least: 1, most: $most);
+            throw InvalidLimitException::outOfRange(limit: $limit, least: 1, most: $most);
         }
     }
 }

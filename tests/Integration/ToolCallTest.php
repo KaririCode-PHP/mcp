@@ -106,7 +106,8 @@ final class ToolCallTest extends TestCase
         self::assertSame(-32_602, $hidden->error());
         self::assertSame($unknown->message, $hidden->message);
         self::assertSame(0, $desk->openInvoice->runs);
-        self::assertSame([], $desk->log->outcomes());
+        self::assertSame(['not_allowed', 'unknown_tool'], $desk->log->outcomes(), 'the log tells them apart');
+        self::assertStringNotContainsString('no_such_tool', $desk->log->text(), 'without the name that the client made up');
     }
 
     /** C8: the right is taken away between the call and its repetition. */
@@ -154,6 +155,7 @@ final class ToolCallTest extends TestCase
 
         self::assertSame(-32_602, $desk->call('find_invoice', '{"id":1}')->error());
         self::assertSame(0, $desk->findInvoice->runs);
+        self::assertSame(['not_allowed'], $desk->log->outcomes());
     }
 
     #[Test]
@@ -181,6 +183,7 @@ final class ToolCallTest extends TestCase
             self::assertSame([], self::names($desk));
             self::assertSame(-32_602, $desk->call('find_invoice', '{"id":1}')->error());
             self::assertSame([], $desk->rights->asked);
+            self::assertSame(['not_allowed'], $desk->log->outcomes());
         }
     }
 

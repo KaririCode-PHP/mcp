@@ -1,7 +1,7 @@
 # Repository guidance
 
-This repository is in specification-first development. Read the README, the
-component specification and the applicable decisions before implementation.
+Read the README, the component specification, the applicable decisions and the
+[record of slice M1](docs/quality/M1-RUNTIME.md) before you change the code.
 
 - Follow [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
   and ARFA 1.3. Use PHP 8.4+ and validate PHP 8.4 and 8.5.

@@ -29,8 +29,10 @@ use Throwable;
  *
  * Thread-safety: one call runs at a time.
  *
- * Side effects: those of the tool; one line in the log for each call, with
- * labels of a closed set and nothing that the client sent.
+ * Side effects: those of the tool; one line in the log for each call, refused
+ * ones included, with labels of a closed set and nothing that the client sent.
+ * The log tells a hidden tool from a name that nobody registered. The client
+ * cannot.
  *
  * Example:
  *
@@ -60,7 +62,13 @@ final readonly class GuardedTools implements ToolSet
     #[Override]
     public function has(string $name): bool
     {
-        return $this->visible($name) !== null;
+        $there = $this->visible($name) !== null;
+
+        if (!$there) {
+            $this->missing($name);
+        }
+
+        return $there;
     }
 
     #[Override]
@@ -84,25 +92,37 @@ final readonly class GuardedTools implements ToolSet
         $tool = $this->visible($name);
 
         if ($caller === null || $tool === null) {
+            $this->missing($name);
+
             return null;
         }
 
         $outcome = CallOutcome::Failed;
 
         try {
-            $result = $this->serve($tool, $caller, $call);
+            $result = $this->serve(tool: $tool, caller: $caller, call: $call);
             $outcome = $result->outcome;
 
             return $result->members;
         } finally {
-            $this->log->info('MCP tool call', [
-                'tool' => $tool->name,
-                'outcome' => $outcome->value,
-                'caller' => $caller->subject,
-                'milliseconds' => intdiv(hrtime(true) - $started, 1_000_000),
-                'trace' => $call->trace,
-            ]);
+            $this->record(tool: $tool->name, outcome: $outcome, more: ['milliseconds' => intdiv(hrtime(true) - $started, 1_000_000), 'trace' => $call->trace]);
         }
+    }
+
+    /** A call to a tool that the caller does not have, for the log. A name that nobody registered is the text of the client. */
+    private function missing(string $name): void
+    {
+        $tool = $this->tools->find($name);
+
+        $this->record($tool?->name, $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed);
+    }
+
+    /**
+     * @param array<string, int|string|null> $more
+     */
+    private function record(?string $tool, CallOutcome $outcome, array $more = []): void
+    {
+        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $this->access->caller()?->subject, ...$more]);
     }
 
     /**
@@ -117,7 +137,7 @@ final readonly class GuardedTools implements ToolSet
         }
 
         try {
-            return $tool->serve(arguments: $call->arguments, invocation: new Invocation($caller, $this->limits->budget(), $call), authority: $this->access->authority, key: $call->key);
+            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access->authority, key: $call->key);
         } catch (ClientSafe $refusal) {
             return CallResult::refused(CallOutcome::RefusedByTool, $refusal->clientMessage());
         }

@@ -69,7 +69,7 @@ final readonly class ChangingTool implements Tool
     ) {
         $this->changes = true;
         $this->name = $info->name;
-        $this->definition = ToolDefinition::of($info, $input, $output, changes: true);
+        $this->definition = ToolDefinition::of(info: $info, input: $input, output: $output, changes: true);
     }
 
     #[Override]
@@ -82,9 +82,9 @@ final readonly class ChangingTool implements Tool
         }
 
         return match (true) {
-            !$authority->allows($invocation->caller, $this->name, $input) => CallResult::refused(CallOutcome::NotAllowed),
+            !$authority->allows(caller: $invocation->caller, tool: $this->name, input: $input) => CallResult::refused(CallOutcome::NotAllowed),
             $invocation->budget->isOver() => CallResult::refused(CallOutcome::Late),
-            default => CallResult::recorded($this->handler->handle($input, $this->operation($arguments, $invocation, (string) $key))),
+            default => CallResult::recorded($this->handler->handle($input, $this->operation(arguments: $arguments, invocation: $invocation, key: (string) $key))),
         };
     }
 

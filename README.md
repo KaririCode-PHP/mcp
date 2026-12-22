@@ -3,14 +3,19 @@
 [![CI](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-specification%20draft-orange)](#limits)
+[![Status](https://img.shields.io/badge/status-slice%20M1%20in%20review-orange)](#limits)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
 [![Spec](https://img.shields.io/badge/Spec-4.9.0-blue)](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
 
-Application-facing Model Context Protocol integration with explicitly registered tools and authorization at the protocol boundary.
 
-**Specification draft v0.3.0.** Intended namespace: `KaririCode\Mcp`. No PHP API or Composer package has been released.
+A Model Context Protocol server for the tools of a PHP application, over stdio: closed schemas from your own types, authorization on every call, and one effect for each key.
+
+A model calls tools, and it repeats them: a server over stdio is restarted, and the calls in flight are sent again.
+With this package a tool gets only arguments that fit its type, only for a caller that may make this very call, and a
+tool with an effect runs once for its key, whatever happened to the first answer.
+
+**Status: slice M1, in review.** There is no release, no ARFA or ASVS level is declared, and the API can still change.
 
 ## Contents
 
@@ -18,9 +23,12 @@ Application-facing Model Context Protocol integration with explicitly registered
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Tools with an effect](#tools-with-an-effect)
+- [The supervisor](#the-supervisor)
 - [Limits](#limits)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
+- [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -32,132 +40,292 @@ Application-facing Model Context Protocol integration with explicitly registered
 
 ## Overview
 
-The proposed component defines the following capabilities:
+- It speaks the revision `2026-07-28` over stdio, with `server/discover`, `tools/list` and `tools/call`.
+- The two types of a tool are PHP classes. The schemas that it publishes come from them, are closed at every depth, and
+  accept the same values as the reading that runs.
+- The authority of the application decides which tools a caller sees, each call and each repeated call.
+- A tool says whether it has an effect. One that has needs a key, and the key, the effect and the result commit together.
+- A supervisor outside the process ends a server that passes its time, its memory, its writing or its child processes.
 
-- Stateless MCP 2026-07-28 over stdio is the initial protocol target.
-- Explicit tool registration, strict argument/result validation and bounded invocation.
-- Authorization and tenant scope come from trusted context, not the model.
-- Older protocol versions require a separately admitted compatibility adapter; development MCP remains in DevKit.
+It is not a client, and it has no resources, prompts or HTTP. The MCP server of
+[DevKit](https://github.com/KaririCode-PHP/devkit) is for engineering work and has nothing to do with this one.
 
 ## Requirements
 
-- PHP ^8.4 for the planned implementation and local DevKit checks.
-- [KaririCode Specification 4.9.0](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e), ARFA 1.3 and OWASP ASVS 5.0 as prospective admission standards.
-- [KaririCode Contract](https://github.com/KaririCode-PHP/contract) for applicable shared abstractions.
-- Python 3.10+ for specification fixtures only; no production dependency is introduced.
+- PHP 8.4 or later. The supervisor needs Linux and the extension `posix`.
+- An identity that the host checked, a `ContextStorage` that holds it, and a `RateLimiter`, all three of
+  [kariricode/contract](https://github.com/KaririCode-PHP/contract). A PSR-3 logger.
+- For the adapters: `kariricode/openapi` (schemas), `kariricode/authorization` (decisions) and `kariricode/idempotency`
+  1.1 (keys), which is not released yet.
 
 ## Installation
 
-This repository holds design artifacts. It is not published on Packagist, and
-there is no runtime installation command yet. To examine the draft:
+There is no release. Until the first one, a project takes a commit of the repository:
 
 ```bash
-git clone https://github.com/KaririCode-PHP/mcp.git
-cd mcp
+composer config repositories.kariricode-mcp vcs https://github.com/KaririCode-PHP/mcp
+composer require kariricode/mcp:dev-main kariricode/openapi
 ```
-
-While the initial proposal is under review, check out its pull request branch
-to access the draft files. The Composer manifest is the one of the future library: it names
-the namespace `KaririCode\Mcp`, and there is no `src/` yet.
 
 ## Usage
 
-The [synthetic JSON-RPC fixtures](tests/fixtures/modern-requests.json) demonstrate discovery and a proposed tool call. A structurally valid tool request still has no execution authority; the expected denial must later be verified against a real server.
+A type is a class whose constructor takes every public property. `#[Property]` gives a property its description, its
+bounds and its pattern. What does not fit is refused by its rule, and a name that the type does not have is not ignored:
 
-```bash
-python3 tests/validate_fixtures.py
+```php
+<?php
+
+use KaririCode\Mcp\Exception\RefusedValueException;
+use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+use KaririCode\OpenApi\Attribute\Property;
+use KaririCode\Serializer\Core\CanonicalJson;
+use KaririCode\Serializer\ValueObject\JsonObject;
+
+final readonly class InvoiceNumber
+{
+    public function __construct(#[Property(description: 'As printed.', minimum: 1)] public int $number) {}
+}
+
+$type = TypedObject::of(InvoiceNumber::class);
+
+echo CanonicalJson::of($type->schema), "\n";
+// {"additionalProperties":false,"properties":{"number":{"description":"As printed.","maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["number"],"type":"object"}
+
+echo $type->read(new JsonObject(['number' => 42]))->number, "\n";   // 42
+
+foreach ([['number' => '42'], ['number' => 0], ['number' => 1, 'tenant' => 'exu']] as $arguments) {
+    try {
+        $type->read(new JsonObject($arguments));
+    } catch (RefusedValueException $refused) {
+        echo $refused->rule, "\n";
+    }
+}
+// arguments.number is not an integer
+// arguments.number is less than 1
+// arguments has a name that is not declared; it takes: number
 ```
 
-These commands exercise synthetic development fixtures without a provider account
-or production credentials.
+What a tool does is a class too. It runs after the arguments fitted and the authority said yes, and it can be tested
+without any client:
+
+```php
+// illustrative: Invoice and Invoices are of the application
+final readonly class FindInvoice implements ToolHandler
+{
+    public function __construct(private Invoices $invoices) {}
+
+    public function handle(object $input, Invocation $invocation): Invoice
+    {
+        return $this->invoices->of($invocation->caller)->number($input->number);
+    }
+}
+
+new FindInvoice($invoices)->handle(new InvoiceNumber(42), new Invocation($caller, Budget::of(milliseconds: 1_000, resultBytes: 65_536)));
+```
+
+The program of the server sets the standard streams apart before it loads anything else, so that not even a failure of
+the autoloader can write among the messages. The host gives the identity: over stdio it comes from the environment, and
+never from a message.
+
+```php
+// illustrative: the parts of the host come from its container
+require __DIR__ . '/../vendor/kariricode/mcp/src/Core/Wire.php';
+
+$wire = Wire::claim();
+
+require __DIR__ . '/../vendor/autoload.php';
+
+$context->store(Identity::class, $identity);
+
+$server = new McpServer(
+    info: new ServerInfo(name: 'invoices', version: '1.0.0'),
+    tools: new ToolRegistry(
+        new ReadingTool(
+            new ToolInfo('find_invoice', 'Finds one invoice by its number.'),
+            TypedObject::of(InvoiceNumber::class),
+            TypedObject::of(Invoice::class),
+            new FindInvoice($invoices),
+        ),
+    ),
+    access: new Access($context, new AuthorizerAuthority($authorizer, [
+        'find_invoice' => new Permission(action: 'invoice.read', resource: 'invoice'),
+    ]), $rateLimiter),
+    log: $logger,
+);
+
+$server->serve($wire);
+```
+
+The [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp) is a whole program, with one
+use case for HTTP and for MCP.
+
+## Tools with an effect
+
+A `ChangingTool` needs a key for each call. The client creates it once for each effect that it intends, and sends it
+through the extension `org.kariricode/idempotency` ([ADR-003](docs/adr/ADR-003-idempotency-key.md)). `OnceInTransaction`
+runs the handler in the transaction that keeps the key:
+
+```php
+// illustrative: with the types and the handler of the application
+$store = new PdoStore($pdo);   // the connection that OpenInvoice writes with
+
+new ChangingTool(
+    new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
+    TypedObject::of(NewInvoice::class),
+    TypedObject::of(Invoice::class),
+    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...)),
+);
+```
+
+A use case that already keeps its key in its own transaction implements `EffectHandler` instead. The authority is asked
+first in every case. Then what is under the key decides:
+
+| Under the key | The client reads |
+| --- | --- |
+| Nothing | The result of the effect, which runs now |
+| The same request, with its result | The same result |
+| The same request, and its result expired | `already_ran` |
+| The same request, claimed and without a result | `unknown`, until the application settles it |
+| Another request | `conflict` |
+
+Only the first one runs anything, however much time passed. The last three are results with `isError`, and the word is
+in `_meta`, under the name of the extension.
+
+A client that does not know the extension can call the tools that read, and no other.
+
+## The supervisor
+
+PHP cannot stop, from inside its process, a tool that never ends. A server belongs under `mcp-supervise`, which a client
+starts in the place of the server. The limits are of the deployment, so all four have to be given:
+
+```bash
+vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- php bin/server.php
+```
+
+| Limit | What is counted |
+| --- | --- |
+| `--call-seconds` | The time of one message, from its reading to its last byte. The start of the server has the same time |
+| `--memory-mib` | The resident memory of the server and of every process that it started, together |
+| `--written-mib` | What they write to standard output and standard error while one message is served |
+| `--processes` | The child processes that live at once |
+
+A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
+output and starts the server again. An effect either committed with its key or did not happen, so the call can be
+repeated. A server that runs without a supervisor says so in its log, and is outside the supported use
+([ADR-006](docs/adr/ADR-006-supervised-process.md)).
 
 ## Limits
 
-The package has no executable MCP server yet, and no transport certification exists. The server in [`proof/m0`](proof/m0/README.md) only tests the codec; its [record](docs/quality/M0-CODEC-PROOF.md) says what it proves and what it does not. HTTP/OAuth, provider integrations and legacy support require separate evidence. Deprecated protocol features are not automatically treated as removed. This is not a certified implementation.
+- One client and one call at a time, over stdio. Remote transport is another slice.
+- `Limits` holds what the server keeps by itself: 30 s to start something in a call, 1 MiB and 10,000 names for a
+  message, 1 MiB for a result, and 10 s for an answer that nobody reads.
+- A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It
+  is refused when it is registered.
+- A number with a fraction is the nearest double, and an integer goes up to 2^53 − 1. An exact identifier is text.
+- An effect outside the database of the application cannot be in its transaction. No tool of this slice has one.
+- The supervisor looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a
+  container with limits of the kernel is the control.
+- What a tool prints goes to standard error as it is. The log of the package has no arguments and no results.
+- Results are data. Whether a model takes a text in them for an instruction is for the client to control.
 
 ## Architecture
 
-Protocol adapter → request/version validation → policy authorization → registered tool boundary → validated response. MCP is independent of model inference and agent orchestration.
+| Path | Role |
+| --- | --- |
+| `src/Contract` | The ports: `Authority`, `EffectHandler`, `ToolHandler`, `ToolType`, `Channel`; and `Tool`, which only the package implements |
+| `src/Core` | `McpServer`, `ToolRegistry`, `ReadingTool`, `ChangingTool`, `Wire`, and the guard in front of the tools |
+| `src/Core/Codec` | The protocol: frames, reader, writer, stdio server (`@internal`) |
+| `src/Core/Supervision` | `Supervisor`, behind `bin/mcp-supervise` |
+| `src/ValueObject`, `src/Enum`, `src/Exception` | Data, outcomes and failures |
+| `src/Integration` | The adapters: `OpenApi\TypedObject`, `Authorization\AuthorizerAuthority`, `Idempotency\OnceInTransaction` |
+| `proof` | The compatibility proof of the codec and the differential test of the schemas, outside the package |
 
-Existing ecosystem contracts are reused before new abstractions are proposed.
-Expected validation and authorization failures are domain Results; exceptional
-failures follow the official Contract exception families. No model-generated
-content grants permission, and no configuration secret has a default.
+```text
+client ─► codec ─► is there such a tool for this caller? ─► key ─► rate ─► arguments ─► authority ─► time ─► handler ─► result
+```
+
+A step that refuses ends the call, and nothing after it runs.
 
 ## Ecosystem
 
-- [KaririCode AI Platform](https://github.com/KaririCode-PHP/ai-platform)
-- [KaririCode AI Agent](https://github.com/KaririCode-PHP/ai-agent)
-- [KaririCode AI Knowledge](https://github.com/KaririCode-PHP/ai-knowledge)
-- [KaririCode Framework](https://github.com/KaririCode-PHP/framework)
-- [KaririCode DevKit](https://github.com/KaririCode-PHP/devkit)
+The core requires `kariricode/contract`, `kariricode/exception`, `kariricode/serializer` and `psr/log`. The adapters use
+[openapi](https://github.com/KaririCode-PHP/openapi), [authorization](https://github.com/KaririCode-PHP/authorization)
+and [idempotency](https://github.com/KaririCode-PHP/idempotency), which an application installs when it uses them.
 
-The four AI components are optional. Framework and Contract do not take
-mandatory dependencies on them.
+This is one of the optional AI components, with [AI Platform](https://github.com/KaririCode-PHP/ai-platform),
+[AI Agent](https://github.com/KaririCode-PHP/ai-agent) and
+[AI Knowledge](https://github.com/KaririCode-PHP/ai-knowledge). Nothing in the framework depends on them.
+
+## Errors
+
+Codes come from the block 5600–5699 of `kariricode/exception`, prefix `MCP`. Every exception implements `McpException`.
+
+| Code | Class | Family | When |
+| --- | --- | --- | --- |
+| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, or no description |
+| MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express |
+| MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range |
+| MCP_5620 | `RefusedValueException` | Validation | A value that breaks its schema |
+| MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave |
+| MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart |
+| MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect |
+| MCP_5680 | `SupervisionException` | Runtime | A system without `/proc` or `posix`, or a command that does not start |
+
+A client never reads their messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure that
+is `ClientSafe`, or `Internal error.`
 
 ## Conformance
 
 | Standard | Status |
 | --- | --- |
-| Specification 4.9.0 | Design baseline; runtime admission pending |
+| KaririCode Specification 4.9.0 | The gates of DevKit run in CI. `spec:check` fails on the two levels below, on purpose |
 | ARFA 1.3 | No level declared |
 | ASVS 5.0 | No level declared |
-| Draft fixture checks | See [local verification](docs/quality/DRAFT-VALIDATION.md) |
-| Runtime quality, security and performance | NOT_RUN |
+| MCP 2026-07-28 | The [proof](proof/m0/README.md) runs the official schema, the official conformance framework and the official PHP SDK against the codec |
 
-See the [admission plan](docs/quality/ADMISSION.md). Documentation and schema
-validation are not runtime certification.
+The levels are declared after the maintainer approves their evidence. The [record of slice M1](docs/quality/M1-RUNTIME.md)
+has the evidence of each criterion, and what is left.
 
 ## Compatibility
 
-Draft schemas may change before the first approved release. No public PHP API,
-wire-format compatibility promise or release tag exists. Future compatibility
-is governed by Semantic Versioning and Specification §32.
+PHP 8.4 and 8.5. The package follows Semantic Versioning from its first release on: the types marked `@api` keep their
+signatures within a major version, and those marked `@internal` may change.
 
 ## Development
 
-Use the verified official DevKit and Composer, then run the same draft checks
-locally before pushing:
-
 ```bash
-composer validate --strict
-composer audit --locked --abandoned=fail
-kcode --no-docker docs:lint
-kcode --no-docker secret:scan
-python3 tests/validate_fixtures.py
+composer install     # the packages of composer.lock
+kcode init           # the tools of devkit.lock
+composer check       # style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation, documents
+composer security    # known vulnerabilities and secrets
+proof/m0/run.sh      # the codec against the official schema, framework and SDK
+proof/m1/run.sh      # the schemas against an independent validator
 ```
 
-The [CI workflow](.github/workflows/ci.yml) verifies these draft checks on PHP
-8.4 and 8.5. Full runtime gates apply when implementation begins.
+`kcode` is [DevKit](https://github.com/KaririCode-PHP/devkit) 1.12.1. The two proofs also need Node 22, and the first one
+Python 3.10.
 
 ## Documentation
 
-- [KC-AI-007 — Application MCP](docs/spec/KC-AI-007.md)
+- [KC-AI-007](docs/spec/KC-AI-007.md): the requirements
 - [Trust boundaries](docs/architecture/TRUST_BOUNDARIES.md)
-- [ADR-001 — Protocol adapter](docs/adr/ADR-001-protocol-adapter.md)
-- [ADR-002 — Protocol codec](docs/adr/ADR-002-protocol-codec.md)
-- [ADR-003 — Idempotency key](docs/adr/ADR-003-idempotency-key.md)
-- [ADR-004 — Closed tool schemas](docs/adr/ADR-004-closed-tool-schemas.md)
-- [ADR-005 — Identity of an operation](docs/adr/ADR-005-operation-identity.md)
-- [ADR-006 — Supervised process](docs/adr/ADR-006-supervised-process.md)
-- [Traceability](tests/traceability.csv)
-- [Modern request fixtures](tests/fixtures/modern-requests.json)
-- [Portfolio index](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
-- [Admission plan](docs/quality/ADMISSION.md)
-- [Record of slice M0](docs/quality/M0-CODEC-PROOF.md): the proof of the codec
-- [Entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md): reuse review, new types and acceptance criteria
-- [Local draft validation](docs/quality/DRAFT-VALIDATION.md)
+- ADRs: [protocol](docs/adr/ADR-001-protocol-adapter.md), [codec](docs/adr/ADR-002-protocol-codec.md),
+  [key](docs/adr/ADR-003-idempotency-key.md), [schemas](docs/adr/ADR-004-closed-tool-schemas.md),
+  [identity of an operation](docs/adr/ADR-005-operation-identity.md),
+  [supervised process](docs/adr/ADR-006-supervised-process.md)
+- Records: [slice M0](docs/quality/M0-CODEC-PROOF.md), [entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md),
+  [slice M1](docs/quality/M1-RUNTIME.md)
+- [Traceability](tests/traceability.csv) and [admission plan](docs/quality/ADMISSION.md)
+- [Portfolio of the AI components](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
 
 ## Security
 
-Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md).
-No runtime ASVS claim is made.
+[SECURITY.md](SECURITY.md) has the threat model with its tests, and says how to report a weakness in private.
 
 ## Contributing
 
-Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional
-Commits. Open a focused pull request with evidence; do not bypass gates or
-claim results that were not executed.
+Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional Commits. A pull request brings its evidence,
+and no gate is relaxed to pass.
 
 ## Changelog
 

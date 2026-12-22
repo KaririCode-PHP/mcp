@@ -56,7 +56,7 @@ final class ProcessTree
     public function members(): array
     {
         [$processes, $known] = [self::processes(), []];
-        $inside = array_filter($processes, fn(array $process, int $pid): bool => $pid === $this->root || $this->belongs($pid, $process['start']), ARRAY_FILTER_USE_BOTH);
+        $inside = array_filter(array: $processes, callback: fn(array $process, int $pid): bool => $pid === $this->root || $this->belongs($pid, $process['start']), mode: ARRAY_FILTER_USE_BOTH);
 
         // A child that got another environment has no mark, but it has a parent.
         do {
@@ -123,7 +123,7 @@ final class ProcessTree
         foreach ((array) scandir('/proc') as $name) {
             $stat = is_string($name) && ctype_digit($name) ? @file_get_contents("/proc/{$name}/stat") : false;
 
-            if ($stat !== false && preg_match(self::STAT, $stat, $found) === 1 && !in_array($found['state'], ['Z', 'X'], true)) {
+            if ($stat !== false && preg_match(pattern: self::STAT, subject: $stat, matches: $found) === 1 && !in_array(needle: $found['state'], haystack: ['Z', 'X'], strict: true)) {
                 $processes[(int) $name] = ['parent' => (int) $found['parent'], 'start' => $found['start'], 'pages' => (int) $found['pages']];
             }
         }

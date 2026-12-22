@@ -113,7 +113,7 @@ final class MessageReader
     {
         /** @var mixed $method Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $method = $members['method'] ?? null;
-        /** @var mixed $params */
+        /** @var mixed $params Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $params = array_key_exists('params', $members) ? $members['params'] : new JsonObject();
 
         return match (true) {
@@ -131,7 +131,7 @@ final class MessageReader
     {
         /** @var mixed $method Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $method = $members['method'] ?? null;
-        /** @var mixed $params */
+        /** @var mixed $params Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $params = array_key_exists('params', $members) ? $members['params'] : new JsonObject();
 
         return ($members['jsonrpc'] ?? null) === '2.0' && is_string($method) && $params instanceof JsonObject

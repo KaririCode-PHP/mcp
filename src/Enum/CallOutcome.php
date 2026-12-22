@@ -25,6 +25,7 @@ namespace KaririCode\Mcp\Enum;
 enum CallOutcome: string
 {
     case Answered = 'answered';
+    case UnknownTool = 'unknown_tool';
     case InvalidArguments = 'invalid_arguments';
     case NotAllowed = 'not_allowed';
     case TooManyCalls = 'too_many_calls';
@@ -39,6 +40,7 @@ enum CallOutcome: string
     {
         return match ($this) {
             self::Answered => 'The tool answered.',
+            self::UnknownTool => 'There is no such tool.',
             self::InvalidArguments => 'The arguments do not fit the tool.',
             self::NotAllowed => 'The caller may not make this call.',
             self::TooManyCalls => 'There were too many calls. Wait before the next one.',

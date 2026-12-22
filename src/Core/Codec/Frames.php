@@ -88,7 +88,7 @@ final class Frames
         $sent = 0;
 
         while ($sent < strlen($bytes)) {
-            $written = $this->hasRoom() ? @fwrite($this->output, substr($bytes, $sent, self::PIECE)) : false;
+            $written = $this->hasRoom() ? @fwrite($this->output, substr(string: $bytes, offset: $sent, length: self::PIECE)) : false;
 
             if ($written === false || $written === 0) {
                 return false;

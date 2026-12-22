@@ -68,15 +68,15 @@ final class Supervisor
     public function run(array $command, mixed $input, mixed $output, mixed $errors): SupervisedRun
     {
         $mark = bin2hex(random_bytes(16));
-        $process = @proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ['pipe', 'w']], $pipes, env_vars: [...getenv(), Pulse::VARIABLE => '3', ProcessTree::VARIABLE => $mark]);
+        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ['pipe', 'w']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => '3', ProcessTree::VARIABLE => $mark]);
 
         if (!is_resource($process)) {
             throw SupervisionException::serverNotStarted();
         }
 
         $tree = new ProcessTree(proc_get_status($process)['pid'], $mark);
-        $line = new Line(new Flow($input, $pipes[0]), new Flow($pipes[1], $output), new Flow($pipes[2], $errors), $pipes[3]);
-        $end = $this->watch($process, $line, new Watch($this->limits, $tree));
+        $line = new Line(input: new Flow($input, $pipes[0]), output: new Flow($pipes[1], $output), errors: new Flow($pipes[2], $errors), pulse: $pipes[3]);
+        $end = $this->watch(process: $process, line: $line, watch: new Watch($this->limits, $tree));
 
         // What a tool left behind holds the streams, so it goes before the last bytes are passed on.
         $tree->kill();

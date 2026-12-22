@@ -77,7 +77,7 @@ final readonly class Shape
     {
         return new self(self::schema(['type' => 'integer', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
             !is_int($value) && !(is_float($value) && floor($value) === $value) => "{$path} is not an integer",
-            default => self::outside($value, $least, $most, $path),
+            default => self::outside(value: $value, least: $least, most: $most, path: $path),
         });
     }
 
@@ -85,7 +85,7 @@ final readonly class Shape
     {
         return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
             !is_int($value) && !(is_float($value) && is_finite($value)) => "{$path} is not a number",
-            default => self::outside($value, $least, $most, $path),
+            default => self::outside(value: $value, least: $least, most: $most, path: $path),
         });
     }
 
@@ -108,7 +108,7 @@ final readonly class Shape
     {
         $values = array_values($values);
 
-        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(self::plain($value), $values, strict: true)
+        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(needle: self::plain($value), haystack: $values, strict: true)
             ? null
             : "{$path} is not one of: " . implode(', ', $values));
     }
@@ -126,7 +126,7 @@ final readonly class Shape
     public static function listOf(self $item): self
     {
         return new self(self::schema(['type' => 'array', 'items' => $item->schema]), static fn(mixed $value, string $path): ?string => is_array($value) && array_is_list($value)
-            ? self::brokenItem($value, $item, $path)
+            ? self::brokenItem(items: $value, item: $item, path: $path)
             : "{$path} is not an array");
     }
 
@@ -139,10 +139,10 @@ final readonly class Shape
      */
     public static function object(array $members = [], array $required = [], ?self $others = null): self
     {
-        $schema = self::members($members, $required, ['additionalProperties' => $others?->schema]);
+        $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => $others?->schema]);
 
-        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing($value, $required, $path)
-            ?? self::brokenMember($value, $members, $others, $path));
+        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
+            ?? self::brokenMember(value: $value, members: $members, others: $others, path: $path));
     }
 
     /**
@@ -153,11 +153,11 @@ final readonly class Shape
      */
     public static function closed(array $members = [], array $required = []): self
     {
-        $schema = self::members($members, $required, ['additionalProperties' => false]);
+        $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => false]);
         $names = $members === [] ? 'it takes none' : 'it takes: ' . implode(', ', array_keys($members));
 
-        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing($value, $required, $path)
-            ?? (self::undeclared($value, $members) ? "{$path} has a name that is not declared; {$names}" : self::brokenMember($value, $members, null, $path)));
+        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
+            ?? (self::undeclared($value, $members) ? "{$path} has a name that is not declared; {$names}" : self::brokenMember(value: $value, members: $members, others: null, path: $path)));
     }
 
     /** The same value, or null. */
@@ -206,7 +206,7 @@ final readonly class Shape
      */
     private static function expression(string $pattern): string
     {
-        $expression = '~' . str_replace('~', '\~', $pattern) . '~Du';
+        $expression = '~' . str_replace(search: '~', replace: '\~', subject: $pattern) . '~Du';
 
         return preg_match(self::PORTABLE, $pattern) === 1 && @preg_match($expression, '') !== false
             ? $expression
@@ -219,7 +219,7 @@ final readonly class Shape
      */
     private static function schema(array $keywords, array $omit = []): JsonObject
     {
-        return new JsonObject(array_filter($keywords, static fn(mixed $value, string $name): bool => $value !== null && $value !== ($omit[$name] ?? null), ARRAY_FILTER_USE_BOTH));
+        return new JsonObject(array_filter(array: $keywords, callback: static fn(mixed $value, string $name): bool => $value !== null && $value !== ($omit[$name] ?? null), mode: ARRAY_FILTER_USE_BOTH));
     }
 
     /**
@@ -246,7 +246,7 @@ final readonly class Shape
             return "{$path} is not an object";
         }
 
-        /** @var string|null $missing */
+        /** @var string|null $missing Psalm 6.19 has no signature for array_find() */
         $missing = array_find($required, static fn(string $name): bool => !array_key_exists($name, $value->members));
 
         return $missing === null ? null : "{$path} has no {$missing}";
@@ -282,7 +282,7 @@ final readonly class Shape
      */
     private static function brokenMember(mixed $value, array $members, ?self $others, string $path): ?string
     {
-        /** @var mixed $member */
+        /** @var mixed $member Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($value instanceof JsonObject ? $value->members : [] as $name => $member) {
             $known = $members[$name] ?? null;
             $broken = $known === null ? $others?->broken($member, "{$path}.*") : $known->broken($member, "{$path}.{$name}");

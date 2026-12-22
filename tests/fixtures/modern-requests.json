@@ -17,8 +17,7 @@
         }
       }
     },
-    "oracle": "Return supported revisions and admitted capabilities only, without establishing a session",
-    "status": "NOT_RUN"
+    "oracle": "Return supported revisions and admitted capabilities only, without establishing a session"
   },
   {
     "test": "KC-AI-007-T04",
@@ -38,8 +37,7 @@
         }
       }
     },
-    "oracle": "Deny if the trusted test context has no invoice.read authority; handler and storage remain untouched",
-    "status": "NOT_RUN"
+    "oracle": "Deny if the trusted test context has no invoice.read authority; handler and storage remain untouched"
   },
   {
     "test": "KC-AI-007-T07",
@@ -60,8 +58,7 @@
         }
       }
     },
-    "oracle": "With trusted tenant_alpha context, reject the override before handler or storage access",
-    "status": "NOT_RUN"
+    "oracle": "With trusted tenant_alpha context, reject the override before handler or storage access"
   },
   {
     "test": "KC-AI-007-T06",
@@ -77,7 +74,6 @@
         }
       }
     },
-    "oracle": "Return UnsupportedProtocolVersionError with supported revisions; do not dispatch or downgrade the request",
-    "status": "NOT_RUN"
+    "oracle": "Return UnsupportedProtocolVersionError with supported revisions; do not dispatch or downgrade the request"
   }
 ]

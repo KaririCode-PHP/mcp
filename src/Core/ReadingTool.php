@@ -65,7 +65,7 @@ final readonly class ReadingTool implements Tool
     ) {
         $this->changes = false;
         $this->name = $info->name;
-        $this->definition = ToolDefinition::of($info, $input, $output, changes: false);
+        $this->definition = ToolDefinition::of(info: $info, input: $input, output: $output, changes: false);
     }
 
     /**
@@ -81,7 +81,7 @@ final readonly class ReadingTool implements Tool
         }
 
         return match (true) {
-            !$authority->allows($invocation->caller, $this->name, $input) => CallResult::refused(CallOutcome::NotAllowed),
+            !$authority->allows(caller: $invocation->caller, tool: $this->name, input: $input) => CallResult::refused(CallOutcome::NotAllowed),
             $invocation->budget->isOver() => CallResult::refused(CallOutcome::Late),
             default => CallResult::answered(CheckedResult::of(
                 output: $this->handler->handle($input, $invocation),

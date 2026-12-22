@@ -1,6 +1,6 @@
 {
     "name": "kariricode/mcp",
-    "description": "Application-facing Model Context Protocol server over stdio, with registered tools and authorization before each call. Specification draft: it has no runtime yet.",
+    "description": "Application-facing Model Context Protocol server over stdio: closed schemas from PHP types, authorization on every call and one effect for each key.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -34,7 +34,7 @@
     },
     "require-dev": {
         "kariricode/authorization": "^5.2.1",
-        "kariricode/idempotency": "dev-main#3caa8c420b391bb6a33890d9a07c52353bf455bb as 1.1.0",
+        "kariricode/idempotency": "dev-main as 1.1.0",
         "kariricode/openapi": "^3.1.5"
     },
     "suggest": {
@@ -65,7 +65,7 @@
         }
     ],
     "scripts": {
-        "spec-check": "kcode --no-docker spec:check",
+        "spec-check": "tests/spec_check.sh",
         "cs-check": "kcode cs:fix --check",
         "cs-fix": "kcode cs:fix",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",

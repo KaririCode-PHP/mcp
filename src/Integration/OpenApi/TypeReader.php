@@ -76,16 +76,16 @@ final readonly class TypeReader
             throw UnsupportedTypeException::because($class, 'it is a class that can be built, with a public constructor');
         }
 
-        if (in_array($class, $inside, true)) {
+        if (in_array(needle: $class, haystack: $inside, strict: true)) {
             throw UnsupportedTypeException::because($class, 'it contains itself, so its schema would have no end');
         }
 
-        $fields = $this->fields($reflection, $schema, [...$inside, $class]);
+        $fields = $this->fields(class: $reflection, schema: $schema, inside: [...$inside, $class]);
 
         return new Binding(
             shape: Shape::closed(array_map(static fn(Field $field): Shape => $field->type->shape, $fields), $schema->keywords['required'] ?? [])->described(self::annotations($schema)),
-            toPhp: static fn(mixed $value): object => self::build($class, $fields, $value),
-            toJson: static fn(mixed $value): JsonObject => self::dump($class, $fields, $value),
+            toPhp: static fn(mixed $value): object => self::build(class: $class, fields: $fields, value: $value),
+            toJson: static fn(mixed $value): JsonObject => self::dump(class: $class, fields: $fields, value: $value),
         );
     }
 
@@ -105,7 +105,7 @@ final readonly class TypeReader
             $attribute = ($property->getAttributes(Property::class)[0] ?? null)?->newInstance();
             $name = $attribute->name ?? $property->getName();
             $declared = $schema->keywords['properties'][$name] ?? throw UnsupportedTypeException::because($where, 'it is left out of the schema');
-            $fields[$name] = new Field($property->getName(), $this->type($property, $declared, $attribute?->items, $inside));
+            $fields[$name] = new Field($property->getName(), $this->type(property: $property, schema: $declared, items: $attribute?->items, inside: $inside));
         }
 
         return count($fields) === count($schema->keywords['properties'] ?? [])
@@ -136,8 +136,8 @@ final readonly class TypeReader
         }
 
         $binding = $type->getName() === 'array'
-            ? $this->listOf($items, $schema, $where, $inside)
-            : $this->named($type->getName(), $schema, $where, $inside);
+            ? $this->listOf(items: $items, schema: $schema, where: $where, inside: $inside)
+            : $this->named(type: $type->getName(), schema: $schema, where: $where, inside: $inside);
 
         return ($type->allowsNull() ? $binding->orNull() : $binding)->described(self::annotations($schema));
     }
@@ -147,12 +147,12 @@ final readonly class TypeReader
      */
     private function named(string $type, Schema $schema, string $where, array $inside): Binding
     {
-        self::checkRules($type, $schema, $where);
+        self::checkRules(type: $type, schema: $schema, where: $where);
         $rules = $schema->keywords;
 
         return match (true) {
-            $type === 'string' => Binding::same(Shape::text($rules['minLength'] ?? 0, $rules['maxLength'] ?? null, $rules['pattern'] ?? null)),
-            $type === 'int' => self::integer($rules['minimum'] ?? -Shape::MOST, $rules['maximum'] ?? Shape::MOST, $where),
+            $type === 'string' => Binding::same(Shape::text(least: $rules['minLength'] ?? 0, most: $rules['maxLength'] ?? null, pattern: $rules['pattern'] ?? null)),
+            $type === 'int' => self::integer(least: $rules['minimum'] ?? -Shape::MOST, most: $rules['maximum'] ?? Shape::MOST, where: $where),
             $type === 'float' => self::number(Shape::number($rules['minimum'] ?? null, $rules['maximum'] ?? null)),
             $type === 'bool' => Binding::same(Shape::flag()),
             is_subclass_of($type, BackedEnum::class) => self::choice($type, $where),
@@ -188,14 +188,14 @@ final readonly class TypeReader
      */
     private function listOf(string|ScalarType|null $items, Schema $schema, string $where, array $inside): Binding
     {
-        self::checkRules('array', $schema, $where);
+        self::checkRules(type: 'array', schema: $schema, where: $where);
         $of = $schema->keywords['items'] ?? null;
 
         if ($items === null || $of === null) {
             throw UnsupportedTypeException::because($where, 'a list says what its items are, with #[Property(items: …)]');
         }
 
-        $item = $this->named($items instanceof ScalarType ? self::scalar($items) : $items, $of, "{$where}[]", $inside);
+        $item = $this->named(type: $items instanceof ScalarType ? self::scalar($items) : $items, schema: $of, where: "{$where}[]", inside: $inside);
 
         return new Binding(
             shape: Shape::listOf($item->shape),

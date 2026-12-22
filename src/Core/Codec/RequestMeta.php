@@ -63,7 +63,7 @@ final readonly class RequestMeta
     /** Whether the client declared the extension, under its capability of that name. */
     public function declaresExtension(string $extension): bool
     {
-        /** @var mixed $extensions */
+        /** @var mixed $extensions Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $extensions = $this->capabilities->members['extensions'] ?? null;
 
         return $extensions instanceof JsonObject && ($extensions->members[$extension] ?? null) instanceof JsonObject;

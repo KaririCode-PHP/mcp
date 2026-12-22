@@ -28,7 +28,7 @@ final readonly class Binding
     {
         $same = static fn(mixed $value): mixed => $value;
 
-        return new self($shape, $same, $same);
+        return new self(shape: $shape, toPhp: $same, toJson: $same);
     }
 
     public function orNull(): self
@@ -45,6 +45,6 @@ final readonly class Binding
      */
     public function described(array $annotations): self
     {
-        return $annotations === [] ? $this : new self($this->shape->described($annotations), $this->toPhp, $this->toJson);
+        return $annotations === [] ? $this : new self(shape: $this->shape->described($annotations), toPhp: $this->toPhp, toJson: $this->toJson);
     }
 }
