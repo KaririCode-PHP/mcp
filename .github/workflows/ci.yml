@@ -74,5 +74,17 @@ jobs:
         run: |
           composer audit --locked --abandoned=fail --working-dir=proof/m0
           composer audit --locked --working-dir=proof/m0/sdk
+          npm audit --package-lock-only --prefix proof/m0
+          python3 proof/m0/audit.py
       - name: Schema, conformance framework and SDK client
         run: proof/m0/run.sh
+      # A proof has to be able to fail: each defect must break the check that is there for it.
+      - name: Defects that the checks have to notice
+        run: proof/m0/.venv/bin/python proof/m0/sabotage.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: always()
+        with:
+          name: codec-proof-php-${{ matrix.php }}
+          path: proof/m0/results/
+          if-no-files-found: error
+          retention-days: 90

@@ -5,7 +5,8 @@
 #     PHP=php8.5 proof/m0/run.sh       with another one
 #
 # It needs PHP 8.4, Composer, Node 22, Python 3.10, git, and Linux: the checker
-# reads the memory of the server from /proc. It writes to folders that git ignores.
+# reads the memory of the server from /proc. It writes to folders that git ignores,
+# and leaves in results/ what each check said, with the SHA-256 of every file.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
@@ -19,7 +20,7 @@ for folder in . sdk; do
 done
 npm ci --ignore-scripts --no-audit --no-fund --silent
 python3 -m venv .venv
-.venv/bin/python -m pip install --quiet --disable-pip-version-check --no-deps -r requirements.txt
+.venv/bin/python -m pip install --quiet --disable-pip-version-check --no-deps --only-binary :all: --require-hashes -r requirements.txt
 
 if [ ! -d .spec ]; then
     git clone --quiet --filter=blob:none --no-checkout https://github.com/modelcontextprotocol/modelcontextprotocol .spec
@@ -29,9 +30,17 @@ git -C .spec checkout --quiet "$commit"
 schema=.spec/schema/2026-07-28
 echo "$sha256  $schema/schema.json" | sha256sum --check --quiet
 
+results=results/php-$("$php" -r 'echo PHP_MAJOR_VERSION, ".", PHP_MINOR_VERSION;')
+rm -rf "$results"
+mkdir -p "$results"
+
 echo "1. The frames of the server and the official schema"
-.venv/bin/python check.py --php "$php" --schema "$schema/schema.json" --examples "$schema/examples" --mutations 20000
+.venv/bin/python check.py --php "$php" --schema "$schema/schema.json" --examples "$schema/examples" --mutations 20000 --results "$results/frames.json"
 echo "2. The official conformance framework"
-.venv/bin/python conformance.py --php "$php" --framework .
+.venv/bin/python conformance.py --php "$php" --framework . --results "$results/framework" | tee "$results/framework.txt"
 echo "3. The client of the official PHP SDK"
-"$php" sdk/peer.php "$php"
+"$php" sdk/peer.php "$php" | tee "$results/sdk.txt"
+
+cd "$results"
+find . -type f ! -name SHA256SUMS -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS
+echo "What each check said is in proof/m0/$results. SHA-256 of its SHA256SUMS: $(sha256sum < SHA256SUMS | cut -d' ' -f1)"
