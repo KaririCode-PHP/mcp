@@ -15,4 +15,9 @@ for released APIs and Conventional Commits.
 - Accept ADR-003: a tool with an effect requires an idempotency key, carried as the
   MCP extension `org.kariricode/idempotency`.
 
+### Changed
+
+- Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
+  Specification §17.2 gives to specifications.
+
 No runtime API, public package or formal conformity level is released.

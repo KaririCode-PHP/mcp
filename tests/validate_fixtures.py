@@ -24,7 +24,7 @@ def reject_constant(value):
 def main():
     with (ROOT / "tests/traceability.csv").open(encoding="utf-8") as file:
         rows = list(csv.DictReader(file))
-    specification = (ROOT / "docs/specifications/KC-AI-007.md").read_text(encoding="utf-8")
+    specification = (ROOT / "docs/spec/KC-AI-007.md").read_text(encoding="utf-8")
     requirements = set(re.findall(r"KC-AI-007-R\d+", specification))
     assert len(rows) == len({row["test"] for row in rows})
     assert {row["requirement"] for row in rows} == requirements

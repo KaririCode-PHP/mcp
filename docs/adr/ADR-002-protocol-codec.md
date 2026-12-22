@@ -71,7 +71,7 @@ tagged release.
 
 ## References
 
-- [KC-AI-007](../specifications/KC-AI-007.md).
+- [KC-AI-007](../spec/KC-AI-007.md).
 - [Conformance blueprint](https://github.com/KaririCode-PHP/ai-platform/blob/5703b1782d12db830e6006c244a1b0e44474029f/docs/how-to/conformance-blueprint.md),
   decision D-01 and slice M0.
 - Official PHP SDK v0.10.0:
