@@ -46,6 +46,9 @@ DEFECTS = [
      "table", "a log level is one of the schema"),
     ("only 64 lines are read ahead (M0-A6)", "codec/Inbox.php", "MAX_LINES = 1_024", "MAX_LINES = 64",
      "cancellation", "a cancellation behind 64 requests is seen"),
+    # Found when the review was repeated.
+    ("a malformed cancellation counts", "codec/StdioServer.php", " && self::cancellation()->broken($notification->params, 'params') === null", "",
+     "malformed_cancellations", "malformed cancellations do not stop a request that runs"),
     # Found while the review was answered.
     ("a large progress token is written through a double", "codec/MessageWriter.php",
      "self::id($message->token)", "CanonicalJson::of($message->token)", "correlation", "a progress token comes back exactly"),

@@ -31,6 +31,7 @@ REQUESTS = {"server/discover": "DiscoverRequest", "tools/list": "ListToolsReques
 RESPONSES = {"server/discover": "DiscoverResultResponse", "tools/list": "ListToolsResultResponse", "tools/call": "CallToolResultResponse"}
 ERRORS = {-32700: "ParseError", -32600: "InvalidRequestError", -32601: "MethodNotFoundError", -32602: "InvalidParamsError", -32603: "InternalError"}
 ERROR_MESSAGES = {-32021: "MissingRequiredClientCapabilityError", -32022: "UnsupportedProtocolVersionError"}
+VALUES = [None, True, False, 0, 1.0, 1.5, "", "x", [], ["x"], {}, {"x": 1}, {"x": {}}]
 
 passed = []
 failed = []
@@ -488,6 +489,43 @@ def cancellation(php):
         server.end()
 
 
+def malformed_cancellations(php, schema):
+    """A cancellation that the schema refuses has no effect and no answer, for a request that runs and for one that waits.
+
+    Without a method in text a line is no notification, and is refused as such: that is another check.
+    """
+    whole = lambda number: {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": number, "reason": "enough", "_meta": {PREFIX + "subscriptionId": "s"}}}
+    counts = lambda number, message: (
+        not schema.errors("CancelledNotification", message) and same(message["params"]["requestId"], number)
+        and not any(isinstance(value, float) for value in (message["params"]["requestId"], message["params"].get("_meta", {}).get(PREFIX + "subscriptionId")))
+    )
+    missing = set(named(schema, schema.definitions["CancelledNotification"])) - set(places(whole(1)))
+    check("the full CancelledNotification has every member of the schema", missing == set(), str(missing))
+
+    # Everything arrives while the first request runs, and the last line cancels that one.
+    server = Server(php)
+    server.send(dump(request("first", name="proof_waits", meta={"progressToken": "t"})) + b"\n")
+    server.line()
+    notifications = lambda number: [message for _, message in changes(whole(number)) if isinstance(message.get("method"), str)]
+    cases = notifications("number")
+    cases = [json.loads(json.dumps(message).replace('"number"', str(number))) for number, message in enumerate(cases, 100)]
+    server.send(b"".join(dump(request(number, name="test_simple_text")) + b"\n" + dump(message) + b"\n" for number, message in enumerate(cases, 100)) + dump(whole("first")) + b"\n")
+    rest, _, _ = server.end()
+    answered = [read(line).get("id") for line in rest.splitlines()]
+    expected = [number for number, message in enumerate(cases, 100) if not counts(number, message)]
+    check(f"{len(cases)} cancellations of a request that waits: {len(cases) - len(expected)} are well formed, and only those count", answered == expected, f"wrong for {[cases[number - 100] for number in sorted(set(answered) ^ set(expected), key=str)[:3] if isinstance(number, int)]}")
+
+    server = Server(php)
+    server.send(dump(request(1, name="proof_waits", meta={"progressToken": "t"})) + b"\n")
+    server.line()
+    malformed = [message for message in notifications(1) if not counts(1, message)]
+    server.send(b"".join(dump(message) + b"\n" for message in malformed) + dump(request(2, name="test_simple_text")) + b"\n")
+    check(f"{len(malformed)} malformed cancellations do not stop a request that runs", server.line(0.5) is None, "it stopped")
+    server.send(dump(whole(1)) + b"\n")
+    check("and a well formed one does", server.message().get("id") == 2)
+    server.end()
+
+
 def purity(php):
     """What a tool prints goes to standard error, what it reads is not the client, and what it throws is not told."""
     server = Server(php)
@@ -573,7 +611,7 @@ def mutations(php, schema, count):
         if message and "id" in message and message != {}:
             messages.append(message)
     disagreements = []
-    refused = 0
+    refused = narrower = 0
     survived = apart = True
     # A request whose id cannot be read is answered without one, so a request with a known id follows each message.
     for start in range(0, count, 500):
@@ -595,14 +633,15 @@ def mutations(php, schema, count):
             error = (answer or {}).get("error", {})
             shape = error.get("code") in (-32600, -32602) and error["message"] not in ("Unknown tool.", "Invalid params: unknown cursor.")
             accepted = taken(schema, message)
-            refused += not accepted
+            refused += not schema.accepts_request(message)
+            narrower += schema.accepts_request(message) and not accepted
             if answer is not None and schema.frame_errors(answer, message.get("method") if isinstance(message.get("method"), str) else None):
                 disagreements.append(("answer", message, answer))
             if shape if accepted else not (shape or error.get("code") == -32022):
                 disagreements.append(("shape", message, answer))
     check("the server survives the changed requests", survived)
     check("every changed request is told apart", apart)
-    check(f"{count} changed requests, {refused} of them against the schema: the server and the schema agree", disagreements == [], f"{len(disagreements)} differ, such as {json.dumps(disagreements[:3])}")
+    check(f"{count} changed requests: the server refuses the {refused} that the schema refuses, and {narrower} more for their ids", disagreements == [], f"{len(disagreements)} differ, such as {json.dumps(disagreements[:3])}")
 
 
 def full(method):
@@ -644,7 +683,10 @@ def named(schema, node, path=()):
 
 
 def taken(schema, message):
-    """Whether the server has to take the message: when the schema does, but for an id or a token written as 1.0."""
+    """Whether the server has to take the message: when the schema does, but for an id or a token written as 1.0.
+
+    The codec is narrower than the schema there on purpose, so no check here says that the two are equivalent.
+    """
     params = message.get("params")
     meta = params.get("_meta") if isinstance(params, dict) else None
     ids = (message.get("id"), meta.get("progressToken") if isinstance(meta, dict) else None)
@@ -659,6 +701,22 @@ def places(value, path=()):
         yield from places(item, (*path, name))
 
 
+def changes(seed):
+    """The message with each member and item at every level left out, and with every other type of value, one at a time."""
+    for path in places(seed):
+        for change in ["leave out", *VALUES]:
+            message = copy.deepcopy(seed)
+            *parents, last = path
+            place = message
+            for part in parents:
+                place = place[part]
+            if change == "leave out":
+                del place[last]
+            else:
+                place[last] = copy.deepcopy(change)
+            yield path, message
+
+
 def has_input_response(message):
     """Whether the inside of an input response was changed. The server does not look at it, because it never asks for one."""
     params = message.get("params")
@@ -668,7 +726,6 @@ def has_input_response(message):
 
 def shapes(php, schema):
     """Every member the schema names, at every level, left out and with every other type of value."""
-    values = [None, True, False, 0, 1.0, 1.5, "", "x", [], ["x"], {}, {"x": 1}, {"x": {}}]
     messages = []
     for method, definition in REQUESTS.items():
         seed = full(method)
@@ -676,19 +733,7 @@ def shapes(php, schema):
         stars = lambda path: tuple("*" if isinstance(part, int) or part in ("any", "com.example/any", "r") else part for part in path)
         missing = set(named(schema, schema.definitions[definition])) - {stars(path) for path in places(seed)}
         check(f"the full {definition} has every member of the schema", missing == set(), str(missing))
-        for path in places(seed):
-            for change in ["leave out", *values]:
-                message = copy.deepcopy(seed)
-                *parents, last = path
-                place = message
-                for part in parents:
-                    place = place[part]
-                if change == "leave out":
-                    del place[last]
-                else:
-                    place[last] = copy.deepcopy(change)
-                if not has_input_response(message):
-                    messages.append((path, message))
+        messages += [(path, message) for path, message in changes(seed) if not has_input_response(message)]
     wrong = []
     for start in range(0, len(messages), 400):
         batch = messages[start:start + 400]
@@ -708,7 +753,8 @@ def shapes(php, schema):
                 wrong.append(("/".join(map(str, path)), json.dumps(message["params"] if "params" in message else message)[-120:], error.get("message", "served")))
         if len(groups) != len(batch):
             wrong.append(("lost", len(groups), len(batch)))
-    check(f"{len(messages)} shapes of every member: the server and the schema agree", wrong == [], f"{len(wrong)} differ, at {sorted({item[0] for item in wrong})[:12]}")
+    narrower = sum(schema.accepts_request(message) and not taken(schema, message) for _, message in messages)
+    check(f"{len(messages)} shapes of every member: the server refuses what the schema refuses, and {narrower} more for their ids", wrong == [], f"{len(wrong)} differ, at {sorted({item[0] for item in wrong})[:12]}")
 
 
 def controls(schema):
@@ -753,6 +799,7 @@ def main():
         "connection": lambda: connection(php),
         "limits": lambda: limits(php),
         "cancellation": lambda: cancellation(php),
+        "malformed_cancellations": lambda: malformed_cancellations(php, schema),
         "purity": lambda: purity(php),
         "left_to_m1": lambda: left_to_m1(php),
         "examples": lambda: examples(php, schema, options.examples),

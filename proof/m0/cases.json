@@ -218,6 +218,17 @@
       ]
     },
     {
+      "name": "a cancellation with a malformed reason cancels nothing",
+      "send": [
+        {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "test_simple_text", "arguments": {}, "_meta": "$meta"}},
+        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1, "reason": false}},
+        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1, "reason": null}},
+        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1, "reason": []}},
+        {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 1, "reason": {"bad": true}}}
+      ],
+      "expect": [{"jsonrpc": "2.0", "id": 1, "result": {"resultType": "complete", "content": [{"type": "text", "text": "This is a simple text response for testing."}], "isError": false, "_meta": "$from"}}]
+    },
+    {
       "name": "notifications and stray responses are never answered",
       "send": [
         {"jsonrpc": "2.0", "method": "notifications/cancelled", "params": {"requestId": 99, "reason": "nothing is running"}},
