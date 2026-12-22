@@ -4,7 +4,8 @@
 - Status: `IN REVIEW`. The slice is not concluded: that is for the maintainer to say, after reading this evidence
 - Requirements: KC-AI-007-R02 to R10 and R12, under the [entry gate](M1-ENTRY-GATE.md)
 - Evidence: the suites of the package, [`proof/m0`](../../proof/m0/README.md), [`proof/m1`](../../proof/m1/README.md) and
-  the [books lab](https://github.com/KaririCode-PHP/examples/pull/116). CI repeats all of them on each change
+  the [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp), with the client of the
+  official TypeScript SDK. CI repeats all of them on each change
 
 No ARFA or ASVS level is declared, there is no release and no tag.
 
@@ -51,8 +52,9 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 
 ## What it does not show
 
-1. **A real client.** The official SDK and the conformance framework talk to the codec, and no published client knows the
-   extension of the key. The lab sends the messages itself.
+1. **An assistant that adds a book.** In the lab the official client settles the revision, checks each result against the
+   published schema and sends the key that the application gives it. The extension is of KaririCode, so an assistant does
+   not declare it by itself, and with one only the tools that read can be called.
 2. **An effect outside the database.** It cannot be in the transaction. Its key has to be committed first, and the
    application has to reconcile it. No tool of this slice does that.
 3. **An independent review.** The one who wrote the slice wrote its tests.

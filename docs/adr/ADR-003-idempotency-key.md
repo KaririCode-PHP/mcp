@@ -85,6 +85,8 @@ attempt. A model neither sees nor writes it.
   `"org.kariricode/idempotency": {"state": "unknown"}`, so a client does not have to read the text.
 - **A tool cannot be registered without saying whether it has an effect.** There are two classes, `ReadingTool` and
   `ChangingTool`, and no third one.
+- **An application creates the key and sends it.** The client of the official TypeScript SDK 2.6.0 takes it in the `_meta`
+  of a call. In the PHP SDK 0.10.0 `callTool()` takes no metadata, so a transport of the application adds it.
 
 ## Alternatives Considered
 
