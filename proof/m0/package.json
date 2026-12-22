@@ -1,0 +1,9 @@
+{
+  "name": "kariricode-mcp-m0-proof",
+  "description": "Pins the official MCP conformance framework for the M0 proof. Never published.",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/conformance": "0.2.0"
+  }
+}
