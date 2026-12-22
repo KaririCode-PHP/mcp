@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
-use KaririCode\Contract\Logging\Logger;
 use KaririCode\Mcp\Core\Shape;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use Override;
+use Psr\Log\LoggerInterface;
 
 /**
  * Serves one client over stdio, one message at a time. Answers leave in the
@@ -36,7 +36,7 @@ final class StdioServer implements Connection
     public function __construct(
         private readonly Frames $frames,
         private readonly Protocol $protocol,
-        private readonly Logger $log,
+        private readonly LoggerInterface $log,
         private readonly MessageReader $reader = new MessageReader(),
     ) {
         $this->inbox = new Inbox();

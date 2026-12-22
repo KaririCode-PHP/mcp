@@ -29,7 +29,8 @@
         "php": "^8.4",
         "kariricode/contract": "^2.17",
         "kariricode/exception": "^2.2",
-        "kariricode/serializer": "^3.3"
+        "kariricode/serializer": "^3.3",
+        "psr/log": "^3.0"
     },
     "require-dev": {
         "kariricode/authorization": "^5.2.1",

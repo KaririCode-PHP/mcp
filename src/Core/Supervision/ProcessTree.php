@@ -50,6 +50,8 @@ final class ProcessTree
 
     /**
      * @return array<int, int> the resident bytes of each process that lives, by its number
+     *
+     * @phpstan-impure
      */
     public function members(): array
     {

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
-use KaririCode\Contract\Logging\Logger;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Serializer\ValueObject\JsonObject;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -25,7 +25,7 @@ final readonly class Protocol
      */
     public function __construct(
         private ToolSet $tools,
-        private Logger $log,
+        private LoggerInterface $log,
         private string $name,
         private string $version,
         private array $extensions = [],

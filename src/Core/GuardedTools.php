@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Core;
 
 use KaririCode\Contract\Exception\ClientSafe;
-use KaririCode\Contract\Logging\Logger;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Contract\Tool;
 use KaririCode\Mcp\Core\Codec\Call;
@@ -17,6 +16,7 @@ use KaririCode\Mcp\ValueObject\Invocation;
 use KaririCode\Mcp\ValueObject\Limits;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use Override;
+use Psr\Log\LoggerInterface;
 use Throwable;
 
 /**
@@ -45,7 +45,7 @@ final readonly class GuardedTools implements ToolSet
     public function __construct(
         private ToolRegistry $tools,
         private Access $access,
-        private Logger $log,
+        private LoggerInterface $log,
         private Limits $limits,
     ) {}
 

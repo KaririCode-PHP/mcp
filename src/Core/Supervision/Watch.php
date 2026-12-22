@@ -51,6 +51,8 @@ final class Watch
      * Takes what the server said since the last time.
      *
      * @return bool whether another message began, so that its bytes are counted from here
+     *
+     * @phpstan-impure
      */
     public function pulse(string $states): bool
     {
@@ -64,7 +66,11 @@ final class Watch
         return $began;
     }
 
-    /** The first limit that the server passed, or null. */
+    /**
+     * The first limit that the server passed, or null.
+     *
+     * @phpstan-impure
+     */
     public function passed(int $written): ?SupervisedEnd
     {
         return match (true) {
@@ -74,7 +80,11 @@ final class Watch
         };
     }
 
-    /** The microseconds until something has to be looked at again. */
+    /**
+     * The microseconds until something has to be looked at again.
+     *
+     * @phpstan-impure
+     */
     public function pause(): int
     {
         return $this->since === null ? max(0, intdiv($this->next - self::now(), 1_000)) : 10_000;

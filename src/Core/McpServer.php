@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core;
 
-use KaririCode\Contract\Logging\Logger;
 use KaririCode\Mcp\Core\Codec\Frames;
 use KaririCode\Mcp\Core\Codec\MessageReader;
 use KaririCode\Mcp\Core\Codec\Protocol;
@@ -14,6 +13,7 @@ use KaririCode\Mcp\ValueObject\Access;
 use KaririCode\Mcp\ValueObject\Limits;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Mcp\ValueObject\ServerInfo;
+use Psr\Log\LoggerInterface;
 
 /**
  * Serves the registered tools of an application over stdio, in the revision
@@ -46,7 +46,7 @@ final readonly class McpServer
         private ServerInfo $info,
         private ToolRegistry $tools,
         private Access $access,
-        private Logger $log,
+        private LoggerInterface $log,
         private Limits $limits = new Limits(),
     ) {}
 
