@@ -13,4 +13,9 @@ final readonly class Frame
     public function __construct(
         public ?string $text,
     ) {}
+
+    public function bytes(): int
+    {
+        return strlen($this->text ?? '');
+    }
 }

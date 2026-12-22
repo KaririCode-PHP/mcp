@@ -9,17 +9,16 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
 /**
  * Serves one client over stdio, one message at a time. Answers leave in the
  * order the messages came, refusals included, because a refusal without an
- * id says which message it is about only by its place. While a tool runs,
- * it can ask whether its request was cancelled, which is when the messages
- * that arrived in the meantime are read.
+ * id says which message it is about only by its place.
+ *
+ * A cancellation is seen when a tool asks for it, and before a request
+ * starts and is answered. It comes too late for a tool that never asks, and
+ * for an answer that is being written. It is not seen in time either behind
+ * more lines than Inbox holds, which the server reports once.
  */
 final class StdioServer implements Channel
 {
-    /** Messages read ahead of the one being served; more wait in the pipe. */
-    public const int MAX_WAITING = 64;
-
-    /** @var list<Request|Failure> */
-    private array $waiting = [];
+    private readonly Inbox $inbox;
 
     private int|string|null $serving = null;
 
@@ -27,12 +26,16 @@ final class StdioServer implements Channel
 
     private bool $abandoned = false;
 
+    private bool $reported = false;
+
     public function __construct(
         private readonly Frames $frames,
         private readonly Protocol $protocol,
         private readonly MessageReader $reader = new MessageReader(),
         private readonly MessageWriter $writer = new MessageWriter(),
-    ) {}
+    ) {
+        $this->inbox = new Inbox();
+    }
 
     /**
      * Returns when the input has ended and every request was answered, or when
@@ -41,13 +44,26 @@ final class StdioServer implements Channel
     public function run(): void
     {
         while (!$this->abandoned && ($message = $this->next()) !== null) {
-            $message instanceof Request ? $this->serve($message) : $this->send($message);
+            $this->serving = $message->id;
+            $this->cancelled = false;
+
+            // What arrived behind the message can already cancel it.
+            if (!$this->isCancelled()) {
+                $this->serve($message);
+            }
+
+            $this->serving = null;
         }
     }
 
     public function isCancelled(): bool
     {
         $this->readAhead();
+
+        if (!$this->reported && $this->inbox->isFull()) {
+            $this->reported = true;
+            error_log(sprintf('More than %d lines or %d bytes wait: a cancellation behind them is seen late.', Inbox::MAX_LINES, Inbox::MAX_BYTES));
+        }
 
         return $this->cancelled;
     }
@@ -59,62 +75,63 @@ final class StdioServer implements Channel
         }
     }
 
-    private function serve(Request $request): void
+    private function serve(Request|Failure $message): void
     {
-        $this->serving = $request->id;
-        $this->cancelled = false;
-        $answer = $this->protocol->answer($request, $this);
+        $answer = $message instanceof Request ? $this->protocol->answer($message, $this) : $message;
 
         if (!$this->isCancelled()) {
             $this->send($answer);
         }
-
-        $this->serving = null;
     }
 
     /**
-     * The next message to answer, after those that already arrived behind it:
-     * a cancellation among them can still stop a request from starting.
+     * The next message to answer, from the lines that wait or from the input.
      */
     private function next(): Request|Failure|null
     {
-        $this->readAhead();
+        while (($line = $this->inbox->take() ?? $this->frames->wait()) !== null) {
+            $message = $this->read($line);
 
-        while ($this->waiting === []) {
-            $frame = $this->frames->wait();
-
-            if ($frame === null) {
-                return null;
+            if ($message !== null) {
+                return $message;
             }
-
-            $this->accept($frame);
-            $this->readAhead();
         }
 
-        return array_shift($this->waiting);
+        return null;
     }
 
     private function readAhead(): void
     {
-        while (count($this->waiting) < self::MAX_WAITING && ($frame = $this->frames->poll()) !== null) {
-            $this->accept($frame);
+        while (!$this->inbox->isFull() && ($line = $this->frames->poll()) !== null) {
+            $message = $this->read($line);
+
+            if ($message !== null) {
+                $this->inbox->add($line, $message->id);
+            }
         }
     }
 
-    private function accept(Frame $frame): void
+    /**
+     * The message of a line that has to be answered. A notification takes
+     * effect here, before what waits.
+     */
+    private function read(Frame $line): Request|Failure|null
     {
-        $message = $frame->text === null ? Failure::tooLong($this->frames->limit) : $this->reader->read($frame->text);
+        $message = $line->text === null ? Failure::tooLong($this->frames->limit) : $this->reader->read($line->text);
 
-        match (true) {
-            $message instanceof Request, $message instanceof Failure => $this->waiting[] = $message,
-            $message instanceof Notification => $this->notice($message),
-            default => null,
-        };
+        if ($message instanceof Notification) {
+            $this->notice($message);
+
+            return null;
+        }
+
+        return $message;
     }
 
     /**
-     * Takes the one notification that a client of this revision sends. Every
-     * other one is ignored, and so is a cancellation of nothing.
+     * Takes the one notification that a client of this revision sends, and
+     * of it only the id. Every other one is ignored, and so is a cancellation
+     * of nothing.
      */
     private function notice(Notification $notification): void
     {
@@ -127,7 +144,7 @@ final class StdioServer implements Channel
         }
 
         $this->cancelled = $this->cancelled || $id === $this->serving;
-        $this->waiting = array_values(array_filter($this->waiting, static fn(Request|Failure $message): bool => $message->id !== $id));
+        $this->inbox->drop($id);
     }
 
     private function send(Success|Failure|Progress $message): void

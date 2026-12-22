@@ -55,19 +55,16 @@ final class Frames
     }
 
     /**
-     * The next line, if it has already arrived.
+     * The next line, if all of it has already arrived. It reads no more than
+     * one line of the limit, however much the client sends.
      */
     public function poll(): ?Frame
     {
-        $frame = $this->take();
+        do {
+            $frame = $this->take();
+        } while ($frame === null && !$this->ended && $this->fill(seconds: 0) && !$this->dropping);
 
-        if ($frame !== null || $this->ended) {
-            return $frame;
-        }
-
-        $this->fill(seconds: 0);
-
-        return $this->take();
+        return $frame;
     }
 
     /**
@@ -141,18 +138,23 @@ final class Frames
         return $frame;
     }
 
-    private function fill(?int $seconds): void
+    /**
+     * Whether anything arrived, the end of the input included.
+     */
+    private function fill(?int $seconds): bool
     {
         $read = [$this->input];
         $write = null;
         $except = null;
 
         if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: $seconds) === 0) {
-            return;
+            return false;
         }
 
         $chunk = (string) fread($this->input, self::CHUNK);
         $this->buffer .= $chunk;
         $this->ended = $chunk === '' && feof($this->input);
+
+        return $chunk !== '' || $this->ended;
     }
 }
