@@ -129,13 +129,13 @@ final class StdioServer implements Channel
     }
 
     /**
-     * Takes the one notification that a client of this revision sends, and
-     * of it only the id. Every other one is ignored, and so is a cancellation
-     * of nothing.
+     * Takes the one notification that a client of this revision sends. Every
+     * other one is ignored, and so is a cancellation of nothing, or one with
+     * any member that is malformed, as the protocol recommends.
      */
     private function notice(Notification $notification): void
     {
-        $id = $notification->method === 'notifications/cancelled'
+        $id = $notification->method === 'notifications/cancelled' && self::cancellation()->broken($notification->params, 'params') === null
             ? MessageReader::id($notification->params->members['requestId'] ?? null)
             : null;
 
@@ -145,6 +145,17 @@ final class StdioServer implements Channel
 
         $this->cancelled = $this->cancelled || $id === $this->serving;
         $this->inbox->drop($id);
+    }
+
+    /**
+     * What the schema says of the params of a cancellation.
+     */
+    private static function cancellation(): Shape
+    {
+        return Shape::object(
+            members: ['requestId' => Shape::id(), 'reason' => Shape::text(), '_meta' => Shape::object(['io.modelcontextprotocol/subscriptionId' => Shape::id()])],
+            required: ['requestId'],
+        );
     }
 
     private function send(Success|Failure|Progress $message): void

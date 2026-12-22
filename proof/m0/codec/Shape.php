@@ -27,6 +27,16 @@ final readonly class Shape
         return new self(static fn(mixed $value, string $path): ?string => is_string($value) ? null : "{$path} is not a string");
     }
 
+    /**
+     * An id as MessageReader::id() takes it, which is narrower than the schema.
+     */
+    public static function id(): self
+    {
+        return new self(static fn(mixed $value, string $path): ?string => MessageReader::id($value) === null
+            ? "{$path} is not a string or a 64-bit integer in plain digits"
+            : null);
+    }
+
     public static function oneOf(string ...$values): self
     {
         return new self(static fn(mixed $value, string $path): ?string => in_array($value, $values, strict: true)
