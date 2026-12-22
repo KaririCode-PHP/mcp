@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\ValueObject;
+
+use KaririCode\Mcp\Exception\InvalidLimitException;
+
+/**
+ * What a server may use before its supervisor ends it. They belong to the
+ * deployment, so none has a default.
+ *
+ * Preconditions: each limit is in its range.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     new SupervisorLimits(callMilliseconds: 30_000, memoryBytes: 268_435_456, writtenBytes: 8_388_608, processes: 0);
+ *
+ * References: KC-AI-007-R09; ADR-006.
+ *
+ * @api
+ */
+final readonly class SupervisorLimits
+{
+    private const int DAY = 86_400_000;
+
+    /**
+     * @param int $callMilliseconds the time of one message, from its reading to its last byte; the start of the server has the same time
+     * @param int $memoryBytes      the resident memory of the server and of every process that it started, together
+     * @param int $writtenBytes     what they write to standard output and standard error while one message is served
+     * @param int $processes        the child processes that may live at once, 0 for a server that starts none
+     *
+     * @throws InvalidLimitException
+     */
+    public function __construct(
+        public int $callMilliseconds,
+        public int $memoryBytes,
+        public int $writtenBytes,
+        public int $processes,
+    ) {
+        self::within('callMilliseconds', $callMilliseconds, 1, self::DAY);
+        self::within('memoryBytes', $memoryBytes, 1, PHP_INT_MAX);
+        self::within('writtenBytes', $writtenBytes, 1, PHP_INT_MAX);
+        self::within('processes', $processes, 0, 32_768);
+    }
+
+    private static function within(string $limit, int $value, int $least, int $most): void
+    {
+        if ($value < $least || $value > $most) {
+            throw InvalidLimitException::outOfRange($limit, $least, $most);
+        }
+    }
+}

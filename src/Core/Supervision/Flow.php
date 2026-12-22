@@ -1,0 +1,110 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Core\Supervision;
+
+/**
+ * Bytes on their way from one stream to another. It holds no more than one
+ * read: while the reader takes nothing, nothing else is read, and the writer
+ * waits as it would without a supervisor in between.
+ *
+ * Preconditions: select() said that the stream is ready.
+ *
+ * Thread-safety: belongs to one supervisor.
+ *
+ * Side effects: reads the first stream and writes the second one.
+ *
+ * Example:
+ *
+ *     $flow = new Flow($fromTheServer, $toTheClient);
+ *
+ * References: ADR-006.
+ *
+ * @internal
+ */
+final class Flow
+{
+    private const int CHUNK = 65_536;
+
+    /** What a pipe takes at once when it has room. */
+    private const int PIECE = 4_096;
+
+    private string $pending = '';
+
+    private bool $ended = false;
+
+    private bool $broken = false;
+
+    private int $bytes = 0;
+
+    /**
+     * @param resource $from
+     * @param resource $to
+     */
+    public function __construct(
+        private readonly mixed $from,
+        private readonly mixed $to,
+    ) {}
+
+    /**
+     * @return resource|null the stream to read next, when there is room for more
+     */
+    public function source(): mixed
+    {
+        return $this->ended || $this->pending !== '' ? null : $this->from;
+    }
+
+    /**
+     * @return resource|null the stream that has something to take
+     */
+    public function sink(): mixed
+    {
+        return $this->pending === '' ? null : $this->to;
+    }
+
+    public function read(): void
+    {
+        $chunk = (string) fread($this->from, self::CHUNK);
+        $this->ended = $chunk === '' && feof($this->from);
+        $this->pending .= $chunk;
+        $this->bytes += strlen($chunk);
+    }
+
+    public function write(): void
+    {
+        $written = @fwrite($this->to, substr($this->pending, 0, self::PIECE));
+        $this->broken = $written === false || $written === 0;
+        $this->pending = $this->broken ? '' : substr($this->pending, (int) $written);
+    }
+
+    /** Tells the reader that nothing else comes. */
+    public function close(): void
+    {
+        $stream = $this->to;
+        fclose($stream);
+    }
+
+    /** Whether the first stream ended and the second one has all of it. */
+    public function isOver(): bool
+    {
+        return $this->ended && $this->pending === '';
+    }
+
+    /** Whether nobody reads the second stream any more. */
+    public function isBroken(): bool
+    {
+        return $this->broken;
+    }
+
+    /** The bytes that were read since the last reset(). */
+    public function bytes(): int
+    {
+        return $this->bytes;
+    }
+
+    public function reset(): void
+    {
+        $this->bytes = 0;
+    }
+}

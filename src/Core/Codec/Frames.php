@@ -48,6 +48,8 @@ final class Frames
 
     /**
      * Waits for the next line. Null when the input has ended.
+     *
+     * @phpstan-impure
      */
     public function wait(): ?Frame
     {
@@ -64,6 +66,8 @@ final class Frames
     /**
      * The next line, if all of it has already arrived. It reads no more than
      * one line of the limit, however much the client sends.
+     *
+     * @phpstan-impure
      */
     public function poll(): ?Frame
     {

@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Tests\Unit\Core\Codec;
+
+use KaririCode\Mcp\Core\Codec\Frame;
+use KaririCode\Mcp\Core\Codec\Frames;
+use KaririCode\Mcp\Tests\Support\Talk;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+final class FramesTest extends TestCase
+{
+    #[Test]
+    public function aLineMayArriveInPiecesAndManyAtOnce(): void
+    {
+        [$client, $server] = Talk::pair();
+        $frames = new Frames($server, $server);
+
+        self::assertNull($frames->poll());
+        fwrite($client, 'on');
+        self::assertNull($frames->poll());
+        fwrite($client, "e\ntwo\nthr");
+
+        self::assertSame('one', $frames->poll()?->text);
+        self::assertSame('two', $frames->poll()?->text);
+        self::assertNull($frames->poll());
+
+        fwrite($client, 'ee');
+        fclose($client);
+
+        self::assertSame('three', $frames->wait()?->text, 'the last line needs no break');
+        self::assertNull($frames->wait());
+        self::assertNull($frames->poll());
+    }
+
+    #[Test]
+    public function aLineHasTheBytesOfTheLimitAndNotOneMore(): void
+    {
+        [$client, $server] = Talk::pair();
+        $frames = new Frames($server, $server, limit: 5);
+        fwrite($client, "12345\n123456\n" . str_repeat('x', 20_000) . "\n12345");
+        fclose($client);
+
+        $texts = [];
+
+        while (($frame = $frames->wait()) !== null) {
+            $texts[] = $frame->text;
+        }
+
+        self::assertSame(['12345', null, null, '12345'], $texts);
+        self::assertSame([5, 0], [new Frame('12345')->bytes(), new Frame(null)->bytes()]);
+    }
+
+    #[Test]
+    public function aLineIsWrittenWhole(): void
+    {
+        $output = Talk::file();
+        $text = str_repeat('0123456789', 2_000);
+
+        self::assertTrue(new Frames(Talk::file(), $output)->write($text));
+        self::assertTrue(new Frames(Talk::file(), $output)->write('next'));
+
+        rewind($output);
+        self::assertSame("{$text}\nnext\n", stream_get_contents($output));
+    }
+
+    #[Test]
+    public function aReaderThatIsGoneIsNoticed(): void
+    {
+        [$client, $server] = Talk::pair();
+        $frames = new Frames(Talk::file(), $server);
+        fclose($client);
+
+        self::assertFalse($frames->write('anyone?'));
+    }
+
+    #[Test]
+    public function aReaderThatTakesNothingIsWaitedForAsLongAsTheLimitSays(): void
+    {
+        [, $server] = [$client, $server] = Talk::pair();
+        $frames = new Frames(Talk::file(), $server, writeMilliseconds: 150);
+        $began = hrtime(true);
+
+        self::assertFalse($frames->write(str_repeat('x', 5_000_000)));
+
+        $milliseconds = intdiv(hrtime(true) - $began, 1_000_000);
+        self::assertGreaterThanOrEqual(150, $milliseconds);
+        self::assertLessThan(1_000, $milliseconds);
+        self::assertSame('x', fread($client, 1));
+    }
+}

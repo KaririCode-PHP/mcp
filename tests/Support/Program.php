@@ -19,6 +19,8 @@ final class Program
 
     private string $buffer = '';
 
+    private int $exitCode = -1;
+
     /**
      * @param list<string>          $command
      * @param array<string, string> $environment
@@ -87,8 +89,18 @@ final class Program
         }
 
         $errors = (string) stream_get_contents($this->pipes[2]);
-        proc_close($this->process);
+        $this->exitCode = proc_close($this->process);
 
         return $errors;
+    }
+
+    public function exitCode(): int
+    {
+        return $this->exitCode;
+    }
+
+    public function signal(int $signal): void
+    {
+        proc_terminate($this->process, $signal);
     }
 }

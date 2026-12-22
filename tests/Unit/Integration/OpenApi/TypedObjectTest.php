@@ -18,6 +18,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionClass;
 
 enum Size: int
 {
@@ -301,7 +302,7 @@ final class TypedObjectTest extends TestCase
      */
     public static function results(): iterable
     {
-        $with = static fn(mixed ...$members): Everything => new Everything(...['name' => 'a', 'count' => 1, 'main' => null, ...$members]);
+        $with = static fn(mixed ...$members): object => new ReflectionClass(Everything::class)->newInstance(...['name' => 'a', 'count' => 1, 'main' => null, ...$members]);
 
         yield 'another class' => [new Nothing(), 'it holds something that is not a ' . Everything::class];
         yield 'a bound' => [$with(count: 10), 'result.count is more than 9'];

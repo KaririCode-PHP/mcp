@@ -21,7 +21,7 @@ final class LimitsTest extends TestCase
     #[TestWith(['writeMilliseconds', 86_400_000])]
     public function eachLimitHasARange(string $limit, int $most): void
     {
-        self::assertSame([1, $most], [new Limits(...[$limit => 1])->{$limit}, new Limits(...[$limit => $most])->{$limit}]);
+        self::assertSame([1, $most], array_map(static fn(int $value): mixed => get_object_vars(new Limits(...[$limit => $value]))[$limit], [1, $most]));
 
         foreach ([0, $most + 1] as $value) {
             try {

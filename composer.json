@@ -37,10 +37,14 @@
         "kariricode/openapi": "^3.1.5"
     },
     "suggest": {
+        "ext-posix": "Ends a supervised server with all that it started (bin/mcp-supervise)",
         "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority",
         "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1)",
         "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject"
     },
+    "bin": [
+        "bin/mcp-supervise"
+    ],
     "autoload": {
         "psr-4": {
             "KaririCode\\Mcp\\": "src/"

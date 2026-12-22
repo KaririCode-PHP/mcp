@@ -36,6 +36,7 @@ final class Inbox
         $this->bytes += $line->bytes();
     }
 
+    /** @phpstan-impure */
     public function take(): ?Frame
     {
         $line = array_shift($this->waiting)['line'] ?? null;

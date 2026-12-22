@@ -116,10 +116,10 @@ final class ToolCallTest extends TestCase
     {
         $desk = new Desk();
         $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
-        self::assertSame(1, count($desk->rights->inputs()));
+        self::assertCount(1, $desk->rights->inputs());
 
         self::assertFalse($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isRefusal());
-        self::assertSame(2, count($desk->rights->inputs()), 'the repeated call was decided too');
+        self::assertCount(2, $desk->rights->inputs(), 'the repeated call was decided too');
 
         $desk->rights->revoke('open_invoice');
 

@@ -19,8 +19,12 @@ final class MessageReader
     /** Objects and arrays nested in a message, the message being level 1. */
     public const int MAX_DEPTH = 64;
 
-    /** A name of an object: a text with a colon behind it. A text that is a value is skipped whole. */
-    private const string NAME = '/"(?:[^"\\\\]++|\\\\.)*+"\s*+:/s';
+    /**
+     * A name of an object: a text with a colon behind it. Any other text is
+     * skipped whole, closed or not, so that no quote inside it is looked at
+     * again and the time grows with the length of the line alone.
+     */
+    private const string NAME = '/"(?:[^"\\\\]++|\\\\.)*+(?:"\s*+:|"(*SKIP)(*FAIL)|(*SKIP)(*FAIL))/s';
 
     /**
      * @param int $names the names that one message can have

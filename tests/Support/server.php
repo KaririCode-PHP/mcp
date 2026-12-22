@@ -3,7 +3,8 @@
 declare(strict_types=1);
 
 // A server in a process of its own, over the database of DESK_DATABASE. With
-// DESK_DIES=before-commit or after-commit it kills itself at that point.
+// DESK_DIES=before-commit or after-commit it kills itself at that point, and with
+// hang-after-commit it does nothing more from there.
 
 use KaririCode\Mcp\Core\Wire;
 use KaririCode\Mcp\Tests\Support\Desk;
@@ -27,6 +28,9 @@ match (getenv('DESK_DIES')) {
         return $invoice;
     },
     'after-commit' => $desk->afterCommit = $die,
+    'hang-after-commit' => $desk->afterCommit = static function (): void {
+        sleep(1_000);
+    },
     default => null,
 };
 

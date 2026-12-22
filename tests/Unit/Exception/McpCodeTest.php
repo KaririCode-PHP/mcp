@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Unit\Exception;
 
+use Closure;
 use KaririCode\Contract\Exception\Configuration;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
@@ -15,6 +16,7 @@ use KaririCode\Mcp\Exception\McpCode;
 use KaririCode\Mcp\Exception\McpException;
 use KaririCode\Mcp\Exception\RefusedValueException;
 use KaririCode\Mcp\Exception\StreamsTakenException;
+use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -24,35 +26,40 @@ use RuntimeException;
 final class McpCodeTest extends TestCase
 {
     /**
-     * @param class-string $family
+     * @param Closure(): McpException $make
+     * @param class-string            $family
      */
     #[Test]
     #[DataProvider('failures')]
-    public function eachFailureHasItsCodeAndItsFamily(McpException $failure, McpCode $code, string $family): void
+    public function eachFailureHasItsCodeAndItsFamily(Closure $make, McpCode $code, string $family): void
     {
+        $failure = $make();
+
         self::assertInstanceOf($family, $failure);
         self::assertStringStartsWith("[MCP_{$code->value}] ", $failure->getMessage());
         self::assertSame($code->value, $failure->getCode());
     }
 
     /**
-     * @return iterable<string, array{McpException, McpCode, class-string}>
+     * @return iterable<string, array{Closure(): McpException, McpCode, class-string}>
      */
     public static function failures(): iterable
     {
-        yield 'the name of a tool' => [InvalidToolException::nameOutOfForm(), McpCode::InvalidTool, Configuration::class];
-        yield 'its description' => [InvalidToolException::withoutDescription('t'), McpCode::InvalidTool, Configuration::class];
-        yield 'a name that is taken' => [InvalidToolException::nameTaken('t'), McpCode::InvalidTool, Configuration::class];
-        yield 'a type' => [UnsupportedTypeException::because('T', 'rule'), McpCode::UnsupportedType, Configuration::class];
-        yield 'a limit' => [InvalidLimitException::outOfRange('l', 1, 2), McpCode::InvalidLimit, Configuration::class];
-        yield 'a value' => [RefusedValueException::because('rule'), McpCode::RefusedValue, Validation::class];
-        yield 'a result' => [InvalidResultException::because('rule'), McpCode::InvalidResult, Runtime::class];
-        yield 'a result that is no JSON' => [InvalidResultException::notJson(new RuntimeException('why')), McpCode::InvalidResult, Runtime::class];
-        yield 'a large result' => [InvalidResultException::tooLarge(1), McpCode::InvalidResult, Runtime::class];
-        yield 'the streams' => [StreamsTakenException::forTheProtocol(), McpCode::StreamsTaken, Runtime::class];
-        yield 'a store' => [KeyNotKeptException::storeOutsideTheTransaction(), McpCode::KeyNotKept, Configuration::class];
-        yield 'a tenant' => [KeyNotKeptException::callerWithoutTenant('tenant_id'), McpCode::KeyNotKept, Configuration::class];
-        yield 'a claim' => [KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
+        yield 'the name of a tool' => [static fn(): McpException => InvalidToolException::nameOutOfForm(), McpCode::InvalidTool, Configuration::class];
+        yield 'its description' => [static fn(): McpException => InvalidToolException::withoutDescription('t'), McpCode::InvalidTool, Configuration::class];
+        yield 'a name that is taken' => [static fn(): McpException => InvalidToolException::nameTaken('t'), McpCode::InvalidTool, Configuration::class];
+        yield 'a type' => [static fn(): McpException => UnsupportedTypeException::because('T', 'rule'), McpCode::UnsupportedType, Configuration::class];
+        yield 'a limit' => [static fn(): McpException => InvalidLimitException::outOfRange('l', 1, 2), McpCode::InvalidLimit, Configuration::class];
+        yield 'a value' => [static fn(): McpException => RefusedValueException::because('rule'), McpCode::RefusedValue, Validation::class];
+        yield 'a result' => [static fn(): McpException => InvalidResultException::because('rule'), McpCode::InvalidResult, Runtime::class];
+        yield 'a result that is no JSON' => [static fn(): McpException => InvalidResultException::notJson(new RuntimeException('why')), McpCode::InvalidResult, Runtime::class];
+        yield 'a large result' => [static fn(): McpException => InvalidResultException::tooLarge(1), McpCode::InvalidResult, Runtime::class];
+        yield 'the streams' => [static fn(): McpException => StreamsTakenException::forTheProtocol(), McpCode::StreamsTaken, Runtime::class];
+        yield 'a store' => [static fn(): McpException => KeyNotKeptException::storeOutsideTheTransaction(), McpCode::KeyNotKept, Configuration::class];
+        yield 'a tenant' => [static fn(): McpException => KeyNotKeptException::callerWithoutTenant('tenant_id'), McpCode::KeyNotKept, Configuration::class];
+        yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Runtime::class];
+        yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Runtime::class];
+        yield 'a claim' => [static fn(): McpException => KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
     }
 
     #[Test]
