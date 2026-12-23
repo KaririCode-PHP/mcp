@@ -45,6 +45,13 @@ final readonly class Shape
     private const string PORTABLE = '~\A(?:[^\\\\^$.*+?()\[\]{}|]|\\\\[\\\\^$.*+?()\[\]{}|/]|[\^$|)]|\((?![?*])|\(\?:|\[\^?(?:[^\\\\\[\]]|\\\\[\\\\^$.*+?()\[\]{}|/-])+\]|(?:[*+?]|\{\d+(?:,\d*)?\})\??(?![*+?{]))*+\z~u';
 
     /**
+     * The characters of a text whose pattern repeats a group. PCRE keeps
+     * something for each repetition, up to a limit of its own that no heavy
+     * pattern of the tests reaches with these.
+     */
+    private const int LONGEST = 10_000;
+
+    /**
      * @param Closure(mixed, string): ?string $rule
      */
     private function __construct(
@@ -58,6 +65,7 @@ final readonly class Shape
     public static function text(int $least = 0, ?int $most = null, ?string $pattern = null): self
     {
         $expression = $pattern === null ? null : self::expression($pattern);
+        $most = $pattern === null ? $most : self::longest($pattern, $most);
         $schema = ['type' => 'string', 'minLength' => $least, 'maxLength' => $most, 'pattern' => $pattern];
 
         return new self(self::schema($schema, omit: ['minLength' => 0]), static fn(mixed $value, string $path): ?string => match (true) {
@@ -209,10 +217,25 @@ final readonly class Shape
         return strlen($value) - (int) preg_match_all('/[\x80-\xBF]/', $value);
     }
 
+    /** What a text under this pattern can have, for the schema and here. */
+    private static function longest(string $pattern, ?int $most): ?int
+    {
+        // Without what is escaped and the classes, a parenthesis is the end of a group.
+        if (preg_match('/\)(?:[*+]|\{\d+,\})/', (string) preg_replace('/\\\\.|\[[^\]]*\]/su', '', $pattern)) !== 1) {
+            return $most;
+        }
+
+        $most ??= self::LONGEST;
+
+        return $most <= self::LONGEST
+            ? $most
+            : throw UnsupportedTypeException::because("The pattern {$pattern}", 'a group that repeats is for texts of at most ' . self::LONGEST . ' characters');
+    }
+
     /**
      * Null when PCRE does not know. The stack of its JIT is small, and a group
-     * that repeats in a long text fills it, so that text is matched without it.
-     * There PCRE has the limits that keep it from taking all the memory.
+     * that repeats fills it, so such a text is matched again without it. There
+     * PCRE has a limit for the steps, which a pattern can waste, as ^(?:a+)+$.
      *
      * @param non-empty-string $expression
      */

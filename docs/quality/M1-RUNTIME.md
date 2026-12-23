@@ -16,7 +16,7 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | Criterion | Evidence | Result |
 | --- | --- | --- |
 | C1. Undeclared names are refused, at every depth | `FailClosedTest`, `TypedObjectTest`, `ShapeTest`. For results, a property that a subclass adds | Pass |
-| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and some 220,000 values against Ajv 8.20.0, a quarter of them new in each run, and texts of up to 45,000 characters under each pattern. 18 defects, all noticed | Pass, no disagreement |
+| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and some 220,000 values against Ajv 8.20.0, a quarter of them new in each run, and texts of up to 45,000 characters under each pattern. 19 defects, all noticed | Pass, no disagreement |
 | C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased. `OnceInTransactionTest`: after a transaction that ended under the tool | Pass |
 | C4. An `unknown` operation runs nothing until it is reconciled | `ToolCallTest`: before and after its lock ends, 400 days later, and after `recover()` | Pass |
 | C5. A death after the commit returns the stored result | `RestartTest` and the lab: a process that sends itself SIGKILL between the commit and the answer, and another one that hangs there until the supervisor ends it | Pass |
@@ -56,7 +56,7 @@ corrections were written against tests that failed first:
 | A right is taken away while the server runs (medium) | The lab found the caller once, so the right stayed until another process started | `Access` takes a function that finds the caller, and the server asks it at each message |
 | The database restarts (medium) | The server of the lab answered every call with an error, and never ended | The host says whether the process can serve another message, and on a no the server ends |
 | A rollback fails, and so does the log (low) | The server went on, and the next call read what was never committed | The same check, whatever failed before it |
-| A long text under a pattern (low) | It was refused as one that does not match, and the schema accepts it | It is matched without the JIT of PCRE. Past the limits of PCRE it is refused as one that cannot be checked |
+| A long text under a pattern (low) | It was refused as one that does not match, and the schema accepts it | It is matched without the JIT of PCRE. A group that repeats is for 10,000 characters, and the schema says so |
 
 The attacks showed three more things, which are corrected too. A daemon that is started with an empty environment is now
 found by the pipe that it holds. A number under a bound of 10^18 is compared as a double, like in the schema. A type whose

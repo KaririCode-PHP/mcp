@@ -242,8 +242,8 @@ repeated. A server that runs without a supervisor says so in its log, and is out
   message, 1 MiB for a result, and 10 s for an answer that nobody reads.
 - A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It
   is refused when it is registered.
-- A pattern with a group that repeats gives up on a very long text, from some 50,000 repetitions. The text is then
-  refused as one that cannot be checked, which the schema does not say. Give such a text a `maxLength`.
+- A text whose pattern repeats a group, such as `^(?:a|b)+$`, has at most 10,000 characters, and the schema says so. A
+  class that repeats, such as `^[ab]+$`, has no such limit.
 - A number with a fraction is the nearest double, and an integer goes up to 2^53 − 1. An exact identifier is text.
 - An effect outside the database of the application cannot be in its transaction. No tool of this slice has one.
 - The supervisor looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a

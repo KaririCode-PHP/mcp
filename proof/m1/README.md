@@ -10,7 +10,7 @@ that runs accept exactly the same values. This test shows it, with a validator t
 ```bash
 proof/m1/run.sh                 # with the php of the PATH
 PHP=php8.5 proof/m1/run.sh      # with another one
-python3 proof/m1/sabotage.py    # after run.sh: 18 defects that the comparison has to notice
+python3 proof/m1/sabotage.py    # after run.sh: 19 defects that the comparison has to notice
 ```
 
 It needs PHP 8.4, the packages of the root `composer.lock` and Node 22.
@@ -23,9 +23,9 @@ that is missing or that nobody declared. `TypedObject` reads each value, and wri
 `judge.mjs` asks the validator about both. One disagreement fails the run, and so does a run that saw almost only one of
 the two verdicts.
 
-Each pattern is also compared over texts of 9,000 and 45,000 characters. The JIT of PCRE has a small stack, and there a
-group that repeats does not fit in it. Much longer ones are not compared: PCRE has a limit without its JIT too, some
-50,000 repetitions, and `Shape` then refuses the text as one that cannot be checked.
+Each pattern is also compared over texts of 10,000 characters, one more and 45,000. PCRE keeps something for each
+repetition of a group, so a schema with such a pattern says that its text has at most 10,000. There the JIT of PCRE is
+already out of stack, and the text is matched without it.
 
 A line that the strict reader refuses, such as one with a repeated name, never gets to a schema, so it is not compared.
 

@@ -30,6 +30,7 @@ DEFECTS = [
     ("an upper bound is not checked", SHAPE, "$most !== null && $value > $most =>", "false =>"),
     ("a pattern forgives a line break at the end", SHAPE, "'~Du'", "'~u'"),
     ("a long text is refused when the stack of the JIT is full", SHAPE, "$found === false && preg_last_error() === PREG_JIT_STACKLIMIT_ERROR", "false"),
+    ("the published schema does not say how long a text under a group can be", SHAPE, "'minLength' => $least, 'maxLength' => $most, 'pattern' => $pattern]", "'minLength' => $least, 'maxLength' => $most === self::LONGEST ? null : $most, 'pattern' => $pattern]"),
     ("the items of a list are not checked", SHAPE, "$broken = $item->broken($value, \"{$path}[]\");", "$broken = null;"),
     ("a member of an inner object is not checked", SHAPE, "$known->broken($member, \"{$path}.{$name}\")", "null"),
     ("null fits every member", SHAPE, "        return ($this->rule)($value, $path);", "        return $value === null && $path !== 'arguments' ? null : ($this->rule)($value, $path);"),

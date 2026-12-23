@@ -114,26 +114,60 @@ final class ShapeTest extends TestCase
      * each repetition. What does not fit there is matched without it.
      */
     #[Test]
-    #[TestWith(['^(?:a|b)+$', 'ab', 30_000])]
-    #[TestWith(['^[a-z]+(?:-[a-z]+)*$', 'abc-abc', 200_000])]
-    #[TestWith(['^(?:(?:a|b)(?:a|b))+$', 'ab', 30_000])]
+    #[TestWith(['^(?:a|b)+$', 'ab', 10_000])]
+    #[TestWith(['^(?:(?:(?:(?:a|b)|c)|d)|e)+$', 'a', 10_000])]
+    #[TestWith(['^[a-z]+(?:-[a-z]+)*$', 'a-aa', 10_000])]
+    #[TestWith(['^[a-z]+$', 'ab', 1_000_000])]
     public function aLongTextIsReadLikeAShortOne(string $pattern, string $part, int $characters): void
     {
         $text = str_repeat($part, intdiv($characters, strlen($part)));
         $shape = Shape::text(pattern: $pattern);
 
         self::assertNull($shape->broken($text, 'in'));
-        self::assertSame("in does not match {$pattern}", $shape->broken("{$text}!", 'in'));
+        self::assertSame("in does not match {$pattern}", $shape->broken(substr($text, 1) . '!', 'in'));
     }
 
-    /** The other way of PCRE has a limit too. The refusal does not say that the text is wrong. */
+    /**
+     * PCRE keeps something for each repetition of a group, and gives up on a
+     * text that is too long for that. So the schema says how long it can be.
+     */
+    #[Test]
+    #[TestWith(['^(?:a|b)+$'])]
+    #[TestWith(['^(?:a|b)*$'])]
+    #[TestWith(['^(?:a|b){2,}$'])]
+    #[TestWith(['^(?:[\\]a|b])+$'])]
+    public function aGroupThatRepeatsLimitsItsText(string $pattern): void
+    {
+        $shape = Shape::text(pattern: $pattern);
+
+        self::assertSame(10_000, $shape->schema->members['maxLength'] ?? null);
+        self::assertNull($shape->broken(str_repeat('a', 10_000), 'in'));
+        self::assertSame('in has more than 10000 characters', $shape->broken(str_repeat('a', 10_001), 'in'));
+        self::assertSame(20, Shape::text(most: 20, pattern: $pattern)->schema->members['maxLength'] ?? null, 'and a type can say less');
+
+        $this->expectException(UnsupportedTypeException::class);
+        $this->expectExceptionMessage('10000 characters');
+
+        Shape::text(most: 10_001, pattern: $pattern);
+    }
+
+    #[Test]
+    #[TestWith(['^(?:ab)?c+$'])]
+    #[TestWith(['^(?:a|b){3}$'])]
+    #[TestWith(['^\\(a\\)+$'])]
+    public function anyOtherPatternDoesNot(string $pattern): void
+    {
+        self::assertArrayNotHasKey('maxLength', Shape::text(pattern: $pattern)->schema->members);
+    }
+
+    /** The refusal does not say that the text is wrong: PCRE stopped looking, or could not begin. */
     #[Test]
     public function aTextThatCannotBeCheckedIsRefusedAsThat(): void
     {
-        $shape = Shape::text(pattern: '^(?:a|b)+$');
+        $shape = Shape::text(pattern: '^(?:a+)+$');
 
-        self::assertSame('in cannot be checked against ^(?:a|b)+$', $shape->broken(str_repeat('ab', 500_000), 'in'));
-        self::assertSame('in cannot be checked against ^(?:a|b)+$', $shape->broken("a\xE9", 'in'), 'nor can what is not UTF-8');
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken(str_repeat('a', 40) . '!', 'in'));
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken("a\xE9", 'in'), 'nor can what is not UTF-8');
     }
 
     #[Test]

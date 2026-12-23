@@ -41,9 +41,9 @@ final readonly class Nothing {}
 const TEXTS = ['', 'a', 'ab', 'abc', 'ABC', 'a b', "a\n", "\n", 'é', 'éé', '👍', '👍👍', 'e\u{301}', 'a-b', 'a.b', 'a_b', '1', '12', '-1', '1.0', 'true', 'null', 'BRL', 'brl', "\u{2028}", ' ', "\u{A0}", "a\u{0}b"];
 /** Patterns that Shape takes. */
 const PATTERNS = ['^[a-z]+$', '^[A-Z]{3}$', '[0-9]', '^(?:a|b)+$', '^[^a]*$', '^a?b*c+$', '^[a-z]+(?:-[a-z]+)*$', '[é👍]', '^$|^a$', '\.', '^[\-a-z ]{1,2}$'];
-/** What a long text repeats, and how many characters it has: at both lengths the JIT of PCRE can run out of stack. */
+/** What a long text repeats, and how many characters it has: the most under a group that repeats, where the JIT of PCRE runs out of stack, and more. */
 const PARTS = ['a', 'ab', 'abc', 'a-a', 'A', '1', 'é'];
-const LENGTHS = [9_000, 45_000];
+const LENGTHS = [10_000, 10_001, 45_000];
 /** Values that fit few places, as JSON. */
 const WILD = ['null', 'true', 'false', '0', '-0', '0.0', '-0.0', '1', '1.0', '1e0', '10e-1', '1.5', '-1', '-1.0', '10', '10.0', '1e2', '100E-1', '0.1', '1e300', '-1e300', '5e-324',
     '9007199254740991', '9007199254740992', '9007199254740993', '-9007199254740991', '-9007199254740992', '9223372036854775807', '-9223372036854775808', '9.007199254740991e15', '9.007199254740992e15', '1000000000000000001', '1000000000000000128',
