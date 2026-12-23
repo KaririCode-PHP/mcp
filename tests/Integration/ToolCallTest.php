@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * A call from the message of the client to the row in the database, over the
@@ -152,6 +153,25 @@ final class ToolCallTest extends TestCase
         self::assertSame([null, -32_602, null], array_map(static fn(Answer $answer): ?int => $answer->error(), $answers));
         self::assertSame([], $answers[2]->at('result', 'tools'));
         self::assertSame([1, 1], [$desk->openInvoice->runs, $desk->rows('invoices')]);
+    }
+
+    /** A host that cannot tell who calls says nothing of it, and the next message asks again. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCallerThatCannotBeFoundGetsNothing(): void
+    {
+        $desk = new Desk();
+        $desk->identity = static fn(): never => throw new RuntimeException('password=hunter2');
+
+        foreach ([Desk::request('tools/list'), Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY)] as $message) {
+            self::assertSame(-32_603, $desk->say($message)->error());
+        }
+
+        self::assertSame([0, 0], [$desk->openInvoice->runs, $desk->rows('idempotency_keys')]);
+        self::assertStringNotContainsString('hunter2', $desk->log->text());
+
+        $desk->identity = null;
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
     }
 
     /** The one that the authority allowed is the one whose rate is counted, whose key is used and whom the log names. */
