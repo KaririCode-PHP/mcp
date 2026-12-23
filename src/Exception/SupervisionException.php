@@ -39,6 +39,11 @@ final class SupervisionException extends RuntimeException implements McpExceptio
         return new self('The supervisor needs Linux with /proc, and the PHP extension posix: without them it could not end what the server started.');
     }
 
+    public static function signalsNotSupported(): self
+    {
+        return new self('The supervisor needs the PHP extension pcntl: without it, whoever ends the supervisor leaves the server running.');
+    }
+
     public static function serverNotStarted(): self
     {
         return new self('The command of the server could not be started.');

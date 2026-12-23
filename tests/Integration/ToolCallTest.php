@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Integration;
 
-use KaririCode\Contract\Security\Identity;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Core\ReadingTool;
 use KaririCode\Mcp\Core\RequestDigest;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Caller;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\FindInvoice;
@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * A call from the message of the client to the row in the database, over the
@@ -133,6 +134,68 @@ final class ToolCallTest extends TestCase
         self::assertSame(1, $desk->openInvoice->runs);
     }
 
+    /**
+     * C8 in one process: over stdio a server lives as long as its client, so
+     * who calls is found again for each message.
+     */
+    #[Test]
+    #[Group('fail-closed')]
+    public function whoLostTheAccessWhileTheServerRunsGetsNothingMore(): void
+    {
+        $desk = new Desk();
+        $desk->afterCommit = static function () use ($desk): void {
+            $desk->caller = Caller::nobody();
+        };
+        $call = Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY) . "\n";
+
+        $answers = $desk->hear($call . $call . Desk::request('tools/list') . "\n");
+
+        self::assertSame([null, -32_602, null], array_map(static fn(Answer $answer): ?int => $answer->error(), $answers));
+        self::assertSame([], $answers[2]->at('result', 'tools'));
+        self::assertSame([1, 1], [$desk->openInvoice->runs, $desk->rows('invoices')]);
+    }
+
+    /** A host that cannot tell who calls says nothing of it, and the next message asks again. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCallerThatCannotBeFoundGetsNothing(): void
+    {
+        $desk = new Desk();
+        $desk->identity = static fn(): never => throw new RuntimeException('password=hunter2');
+
+        foreach ([Desk::request('tools/list'), Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY)] as $message) {
+            self::assertSame(-32_603, $desk->say($message)->error());
+        }
+
+        self::assertSame([0, 0], [$desk->openInvoice->runs, $desk->rows('idempotency_keys')]);
+        self::assertStringNotContainsString('hunter2', $desk->log->text());
+
+        $desk->identity = null;
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
+    }
+
+    /** The one that the authority allowed is the one whose rate is counted, whose key is used and whom the log names. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCallHasOneCaller(): void
+    {
+        $desk = new Desk();
+        $asked = 0;
+        $desk->identity = static function () use (&$asked): Caller {
+            return Caller::of('caller ' . ++$asked, "tenant {$asked}");
+        };
+
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
+
+        self::assertSame(['caller 1', 'caller 2', 'caller 2'], $desk->rights->callers, 'whether there is such a tool, then the call');
+        self::assertSame(['mcp:caller 2' => 1], $desk->rate->used);
+        self::assertSame('caller 2', $desk->log->all[1]['context']['caller'] ?? null);
+        self::assertSame(1, $desk->rows("invoices WHERE tenant = 'tenant 2'"));
+
+        $desk->say(Desk::request('tools/list'));
+        self::assertSame(['caller 3', 'caller 3', 'caller 3'], array_slice($desk->rights->callers, 3), 'and a list has one too');
+    }
+
     /** C8: the right is taken away after the tool was found and before its handler starts. */
     #[Test]
     #[Group('fail-closed')]
@@ -182,7 +245,7 @@ final class ToolCallTest extends TestCase
     {
         $nobody = new Desk(Caller::nobody());
         $empty = new Desk();
-        $empty->context->clear();
+        $empty->caller = null;
 
         foreach ([$nobody, $empty] as $desk) {
             self::assertSame([], self::names($desk));
@@ -271,13 +334,13 @@ final class ToolCallTest extends TestCase
         $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
 
         foreach ([Caller::of('ana', 'exu'), Caller::of('bento', 'crato')] as $runs => $caller) {
-            $desk->context->store(Identity::class, $caller);
+            $desk->caller = $caller;
 
             self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
             self::assertSame($runs + 2, $desk->openInvoice->runs, 'the key of another caller is not found');
         }
 
-        $desk->context->store(Identity::class, Caller::withoutTenant());
+        $desk->caller = Caller::withoutTenant();
         self::assertSame(-32_603, $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->error());
         self::assertSame(3, $desk->openInvoice->runs);
     }
@@ -349,7 +412,7 @@ final class ToolCallTest extends TestCase
         self::assertSame(2, $desk->writeReport->runs);
         self::assertSame('There were too many calls. Try again in 7 seconds.', $desk->call('tenant_report', '{"wrong":1}')->text(), 'counted before anything is read');
 
-        $desk->context->store(Identity::class, Caller::of('bento'));
+        $desk->caller = Caller::of('bento');
         self::assertTrue($desk->call('tenant_report', '{"tenant":"crato"}')->isAnswer());
         self::assertSame(['mcp:ana' => 5, 'mcp:bento' => 1], $desk->rate->used);
     }

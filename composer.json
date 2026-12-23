@@ -34,13 +34,14 @@
     },
     "require-dev": {
         "kariricode/authorization": "^5.2.1",
-        "kariricode/idempotency": "^1.1",
+        "kariricode/idempotency": "dev-main as 1.1.1",
         "kariricode/openapi": "^3.1.5"
     },
     "suggest": {
+        "ext-pcntl": "Ends the supervised server when its supervisor is told to end (bin/mcp-supervise)",
         "ext-posix": "Ends a supervised server with all that it started (bin/mcp-supervise)",
         "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority",
-        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1)",
+        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1.1)",
         "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject"
     },
     "bin": [
@@ -111,5 +112,10 @@
             "spec": "4.9.0",
             "error-code-range": "MCP 5600–5699"
         }
-    }
+    },
+    "repositories": [{
+            "type": "vcs",
+            "url": "https://github.com/KaririCode-PHP/idempotency",
+            "no-api": true
+        }]
 }

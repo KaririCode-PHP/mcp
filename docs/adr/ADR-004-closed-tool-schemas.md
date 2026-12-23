@@ -36,6 +36,12 @@ but it ignores a name that the object does not have. A client could then send a 
   [`proof/m1`](../../proof/m1/README.md) compares them with an independent validator.
 - A pattern is taken only when PCRE and ECMA-262 read it alike: literals, listed classes, plain groups, alternatives,
   anchors and quantifiers. `\d`, `.` and look-around are refused.
+- PCRE keeps something for each repetition of a group, and gives up on a text that is too long for that. So a text whose
+  pattern repeats a group has at most 10,000 characters, and publishes it, as every integer publishes its bounds. A
+  pattern can still waste the steps of PCRE, as `^(?:a+)+$` does. The refusal then says that the text cannot be checked,
+  and not that it does not match.
+- A number is the double that is nearest to it, on both sides, so it is compared as one.
+- A definition that is not canonical JSON stops the registration. It would stop the whole list at each request.
 - The schemas stay in the core without `kariricode/openapi`. Another source of types implements the port `ToolType`.
 
 ## Consequences

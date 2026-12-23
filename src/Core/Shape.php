@@ -45,6 +45,13 @@ final readonly class Shape
     private const string PORTABLE = '~\A(?:[^\\\\^$.*+?()\[\]{}|]|\\\\[\\\\^$.*+?()\[\]{}|/]|[\^$|)]|\((?![?*])|\(\?:|\[\^?(?:[^\\\\\[\]]|\\\\[\\\\^$.*+?()\[\]{}|/-])+\]|(?:[*+?]|\{\d+(?:,\d*)?\})\??(?![*+?{]))*+\z~u';
 
     /**
+     * The characters of a text whose pattern repeats a group. PCRE keeps
+     * something for each repetition, up to a limit of its own that no heavy
+     * pattern of the tests reaches with these.
+     */
+    private const int LONGEST = 10_000;
+
+    /**
      * @param Closure(mixed, string): ?string $rule
      */
     private function __construct(
@@ -58,13 +65,18 @@ final readonly class Shape
     public static function text(int $least = 0, ?int $most = null, ?string $pattern = null): self
     {
         $expression = $pattern === null ? null : self::expression($pattern);
+        $most = $pattern === null ? $most : self::longest($pattern, $most);
         $schema = ['type' => 'string', 'minLength' => $least, 'maxLength' => $most, 'pattern' => $pattern];
 
         return new self(self::schema($schema, omit: ['minLength' => 0]), static fn(mixed $value, string $path): ?string => match (true) {
             !is_string($value) => "{$path} is not a string",
             $least > 0 && self::length($value) < $least => "{$path} has less than {$least} characters",
             $most !== null && self::length($value) > $most => "{$path} has more than {$most} characters",
-            $expression !== null && preg_match($expression, $value) !== 1 => "{$path} does not match {$pattern}",
+            $expression !== null => match (self::matches($expression, $value)) {
+                true => null,
+                false => "{$path} does not match {$pattern}",
+                null => "{$path} cannot be checked against {$pattern}",
+            },
             default => null,
         });
     }
@@ -81,11 +93,15 @@ final readonly class Shape
         });
     }
 
+    /**
+     * A number is the double that is nearest to it, for the reader of the schema
+     * and here, so it is compared as one.
+     */
     public static function number(int|float|null $least = null, int|float|null $most = null): self
     {
         return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
             !is_int($value) && !(is_float($value) && is_finite($value)) => "{$path} is not a number",
-            default => self::outside(value: $value, least: $least, most: $most, path: $path),
+            default => self::outside(value: (float) $value, least: $least, most: $most, path: $path),
         });
     }
 
@@ -199,6 +215,39 @@ final readonly class Shape
     private static function length(string $value): int
     {
         return strlen($value) - (int) preg_match_all('/[\x80-\xBF]/', $value);
+    }
+
+    /** What a text under this pattern can have, for the schema and here. */
+    private static function longest(string $pattern, ?int $most): ?int
+    {
+        // Without what is escaped and the classes, a parenthesis is the end of a group.
+        if (preg_match('/\)(?:[*+]|\{\d+,\})/', (string) preg_replace('/\\\\.|\[[^\]]*\]/su', '', $pattern)) !== 1) {
+            return $most;
+        }
+
+        $most ??= self::LONGEST;
+
+        return $most <= self::LONGEST
+            ? $most
+            : throw UnsupportedTypeException::because("The pattern {$pattern}", 'a group that repeats is for texts of at most ' . self::LONGEST . ' characters');
+    }
+
+    /**
+     * Null when PCRE does not know. The stack of its JIT is small, and a group
+     * that repeats fills it, so such a text is matched again without it. There
+     * PCRE has a limit for the steps, which a pattern can waste, as ^(?:a+)+$.
+     *
+     * @param non-empty-string $expression
+     */
+    private static function matches(string $expression, string $value): ?bool
+    {
+        $found = preg_match($expression, $value);
+
+        if ($found === false && preg_last_error() === PREG_JIT_STACKLIMIT_ERROR) {
+            $found = preg_match('~(*NO_JIT)' . substr($expression, 1), $value);
+        }
+
+        return $found === false ? null : $found === 1;
     }
 
     /**

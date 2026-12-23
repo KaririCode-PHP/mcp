@@ -39,8 +39,13 @@ A key identifies an intended effect. An intention does not become another one be
 - `OnceInTransaction` implements it with `kariricode/idempotency`, around a handler that knows nothing of keys. A use
   case that already keeps its key in its transaction implements the port itself, as the books lab does.
 - The result is checked before the commit. One that does not fit undoes the effect, and the key stays free.
+- The database can end the transaction under the tool, as InnoDB does on a deadlock, and the tool can go on. Nothing
+  that it writes after that stays without its key. The transaction of `PdoStore` does this since version 1.1.1 of
+  `kariricode/idempotency`, and one of another origin has to do the same.
 - A rollback can fail too. The transaction is then open until its connection ends, and a later call of the same server
-  would read what was never committed. So the client reads an internal error, never a refusal, and the server ends.
+  would read what was never committed. A database can also be gone. The host gives the server one check for both, whether
+  the process can serve another message, and the server asks it after each request. On a no, or a check that fails, the
+  client reads an internal error, never a result or a refusal, and the server ends.
 - A stored result that a later version of the tool cannot read is not sent. The answer is `already_ran`.
 
 ## Consequences

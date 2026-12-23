@@ -13,7 +13,6 @@ use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Contract\EffectHandler;
 use KaririCode\Mcp\Contract\ToolHandler;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
-use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Mcp\ValueObject\Recorded;
 use KaririCode\Serializer\Core\CanonicalJson;
@@ -30,18 +29,20 @@ use Override;
  *
  * Preconditions: $transaction opens a transaction on the connection that the
  * store of $idempotency and the handler use, commits what the work wrote when
- * it returns, and undoes it when it throws; $isOpen asks that same connection;
- * the handler has no effect outside that database.
+ * it returns, and undoes it when it throws. When the database ends it before,
+ * as on a deadlock, nothing that the work wrote stays without its key: that is
+ * PdoStore::transactional() of kariricode/idempotency 1.1.1. The handler has no
+ * effect outside that database.
  *
  * Thread-safety: as safe as the store; two processes with one key run the
  * effect once.
  *
- * Side effects: the transaction, with the effect of the handler. When it could
- * not be ended, TransactionLeftOpenException ends the server.
+ * Side effects: the transaction, with the effect of the handler. The check that
+ * McpServer has from the host says whether one stayed open.
  *
  * Example:
  *
- *     new OnceInTransaction(new OpenInvoice($pdo), $idempotency, $store->transactional(...), $pdo->inTransaction(...));
+ *     new OnceInTransaction(new OpenInvoice($pdo), $idempotency, $store->transactional(...));
  *
  * References: KC-AI-007-R08; ADR-005; ASVS 5.0 V2.3.3, V2.3.4.
  *
@@ -57,7 +58,6 @@ final readonly class OnceInTransaction implements EffectHandler
     /**
      * @param ToolHandler<I, O>                      $handler
      * @param Closure(Closure(): Recorded): Recorded $transaction
-     * @param Closure(): bool                        $isOpen      whether the connection of that transaction still has one
      *
      * @throws KeyNotKeptException for a store that commits by itself
      */
@@ -65,7 +65,6 @@ final readonly class OnceInTransaction implements EffectHandler
         private ToolHandler $handler,
         private Idempotency $idempotency,
         private Closure $transaction,
-        private Closure $isOpen,
         private string $tenantClaim = 'tenant_id',
     ) {
         if (!$idempotency->isTransactional()) {
@@ -78,14 +77,7 @@ final readonly class OnceInTransaction implements EffectHandler
     {
         $scope = $this->scope($operation->invocation->caller);
 
-        try {
-            return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
-        } finally {
-            // PHP keeps the failure in flight as the last cause of this one.
-            if (($this->isOpen)()) {
-                throw TransactionLeftOpenException::afterAnEffect();
-            }
-        }
+        return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
     }
 
     /**

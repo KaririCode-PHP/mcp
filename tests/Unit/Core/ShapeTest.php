@@ -53,6 +53,9 @@ final class ShapeTest extends TestCase
         yield 'an integer in a range' => [static fn(): Shape => Shape::integer(0, 3), '{"maximum":3,"minimum":0,"type":"integer"}', ['0' => null, '3' => null, '-1' => 'in is less than 0', '4' => 'in is more than 3']];
         yield 'any number' => [static fn(): Shape => Shape::number(), '{"type":"number"}', ['1' => null, '1.5' => null, '1e300' => null, '9007199254740993' => null, '"1"' => 'in is not a number', 'false' => 'in is not a number']];
         yield 'a number in a range' => [static fn(): Shape => Shape::number(0.5, 1.5), '{"maximum":1.5,"minimum":0.5,"type":"number"}', ['0.5' => null, '1.5' => null, '0.4' => 'in is less than 0.5', '2' => 'in is more than 1.5']];
+        yield 'a number under a bound that is no longer exact' => [static fn(): Shape => Shape::number(most: 1_000_000_000_000_000_000), '{"maximum":1000000000000000000,"type":"number"}', [
+            '1000000000000000000' => null, '1e18' => null, '1000000000000000001' => null, '1000000000000000128' => 'in is more than 1000000000000000000',
+        ]];
         yield 'true or false' => [static fn(): Shape => Shape::flag(), '{"type":"boolean"}', ['true' => null, 'false' => null, '0' => 'in is not true or false', '"true"' => 'in is not true or false']];
         yield 'an id' => [static fn(): Shape => Shape::id(), '{"type":["string","integer"]}', ['1' => null, '"1"' => null, '1.0' => 'in is not a string or a 64-bit integer in plain digits']];
         yield 'one of some texts' => [static fn(): Shape => Shape::oneOf('a', 'b'), '{"enum":["a","b"]}', ['"a"' => null, '"c"' => 'in is not one of: a, b', 'null' => 'in is not one of: a, b']];
@@ -104,6 +107,67 @@ final class ShapeTest extends TestCase
         $this->expectException(UnsupportedTypeException::class);
 
         Shape::text(pattern: $pattern);
+    }
+
+    /**
+     * The JIT of PCRE has a small stack, and a group that repeats uses it for
+     * each repetition. What does not fit there is matched without it.
+     */
+    #[Test]
+    #[TestWith(['^(?:a|b)+$', 'ab', 10_000])]
+    #[TestWith(['^(?:(?:(?:(?:a|b)|c)|d)|e)+$', 'a', 10_000])]
+    #[TestWith(['^[a-z]+(?:-[a-z]+)*$', 'a-aa', 10_000])]
+    #[TestWith(['^[a-z]+$', 'ab', 1_000_000])]
+    public function aLongTextIsReadLikeAShortOne(string $pattern, string $part, int $characters): void
+    {
+        $text = str_repeat($part, intdiv($characters, strlen($part)));
+        $shape = Shape::text(pattern: $pattern);
+
+        self::assertNull($shape->broken($text, 'in'));
+        self::assertSame("in does not match {$pattern}", $shape->broken(substr($text, 1) . '!', 'in'));
+    }
+
+    /**
+     * PCRE keeps something for each repetition of a group, and gives up on a
+     * text that is too long for that. So the schema says how long it can be.
+     */
+    #[Test]
+    #[TestWith(['^(?:a|b)+$'])]
+    #[TestWith(['^(?:a|b)*$'])]
+    #[TestWith(['^(?:a|b){2,}$'])]
+    #[TestWith(['^(?:[\\]a|b])+$'])]
+    public function aGroupThatRepeatsLimitsItsText(string $pattern): void
+    {
+        $shape = Shape::text(pattern: $pattern);
+
+        self::assertSame(10_000, $shape->schema->members['maxLength'] ?? null);
+        self::assertNull($shape->broken(str_repeat('a', 10_000), 'in'));
+        self::assertSame('in has more than 10000 characters', $shape->broken(str_repeat('a', 10_001), 'in'));
+        self::assertSame(20, Shape::text(most: 20, pattern: $pattern)->schema->members['maxLength'] ?? null, 'and a type can say less');
+
+        $this->expectException(UnsupportedTypeException::class);
+        $this->expectExceptionMessage('10000 characters');
+
+        Shape::text(most: 10_001, pattern: $pattern);
+    }
+
+    #[Test]
+    #[TestWith(['^(?:ab)?c+$'])]
+    #[TestWith(['^(?:a|b){3}$'])]
+    #[TestWith(['^\\(a\\)+$'])]
+    public function anyOtherPatternDoesNot(string $pattern): void
+    {
+        self::assertArrayNotHasKey('maxLength', Shape::text(pattern: $pattern)->schema->members);
+    }
+
+    /** The refusal does not say that the text is wrong: PCRE stopped looking, or could not begin. */
+    #[Test]
+    public function aTextThatCannotBeCheckedIsRefusedAsThat(): void
+    {
+        $shape = Shape::text(pattern: '^(?:a+)+$');
+
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken(str_repeat('a', 40) . '!', 'in'));
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken("a\xE9", 'in'), 'nor can what is not UTF-8');
     }
 
     #[Test]

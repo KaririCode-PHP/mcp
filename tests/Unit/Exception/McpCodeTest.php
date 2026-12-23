@@ -17,7 +17,6 @@ use KaririCode\Mcp\Exception\McpException;
 use KaririCode\Mcp\Exception\RefusedValueException;
 use KaririCode\Mcp\Exception\StreamsTakenException;
 use KaririCode\Mcp\Exception\SupervisionException;
-use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
@@ -49,6 +48,7 @@ final class McpCodeTest extends TestCase
         yield 'the name of a tool' => [static fn(): McpException => InvalidToolException::nameOutOfForm(), McpCode::InvalidTool, Configuration::class];
         yield 'its description' => [static fn(): McpException => InvalidToolException::withoutDescription('t'), McpCode::InvalidTool, Configuration::class];
         yield 'a name that is taken' => [static fn(): McpException => InvalidToolException::nameTaken('t'), McpCode::InvalidTool, Configuration::class];
+        yield 'a definition that is no JSON' => [static fn(): McpException => InvalidToolException::notJson('t', new RuntimeException('why')), McpCode::InvalidTool, Configuration::class];
         yield 'a type' => [static fn(): McpException => UnsupportedTypeException::because('T', 'rule'), McpCode::UnsupportedType, Configuration::class];
         yield 'a limit' => [static fn(): McpException => InvalidLimitException::outOfRange('l', 1, 2), McpCode::InvalidLimit, Configuration::class];
         yield 'a value' => [static fn(): McpException => RefusedValueException::because('rule'), McpCode::RefusedValue, Validation::class];
@@ -60,7 +60,7 @@ final class McpCodeTest extends TestCase
         yield 'a tenant' => [static fn(): McpException => KeyNotKeptException::callerWithoutTenant('tenant_id'), McpCode::KeyNotKept, Configuration::class];
         yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Runtime::class];
         yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Runtime::class];
-        yield 'a transaction' => [static fn(): McpException => TransactionLeftOpenException::afterAnEffect(), McpCode::TransactionLeftOpen, Runtime::class];
+        yield 'a supervisor without signals' => [static fn(): McpException => SupervisionException::signalsNotSupported(), McpCode::Supervision, Runtime::class];
         yield 'a claim' => [static fn(): McpException => KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
     }
 

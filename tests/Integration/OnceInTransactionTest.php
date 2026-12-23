@@ -43,7 +43,7 @@ final class OnceInTransactionTest extends TestCase
         $this->expectException(KeyNotKeptException::class);
         $this->expectExceptionMessage('use a transactional one');
 
-        new OnceInTransaction($desk->openInvoice, new Idempotency(new InMemoryStore()), static fn(Closure $work): Recorded => $work(), static fn(): bool => false);
+        new OnceInTransaction($desk->openInvoice, new Idempotency(new InMemoryStore()), static fn(Closure $work): Recorded => $work());
     }
 
     #[Test]
@@ -53,13 +53,13 @@ final class OnceInTransactionTest extends TestCase
         $store = self::createStub(TransactionalStore::class);
         $store->method('claim')->willReturn(null);
         $store->method('complete')->willReturn(false);
-        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...), $desk->pdo->inTransaction(...));
+        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...));
 
         try {
             $handler->handle(new NewInvoice('Bia', 2500), self::operation(Caller::of()));
             self::fail('the key was not kept');
         } catch (KeyNotKeptException $lost) {
-            self::assertStringContainsString('the effect is undone', $lost->getMessage());
+            self::assertStringContainsString('no longer holds the key', $lost->getMessage());
         }
 
         self::assertSame([1, 0], [$desk->openInvoice->runs, $desk->rows('invoices')]);
@@ -72,19 +72,20 @@ final class OnceInTransactionTest extends TestCase
     #[Test]
     #[TestWith(['a refusal of the tool'])]
     #[TestWith(['a result that does not fit'])]
+    #[TestWith(['a refusal that the log cannot write'])]
     public function aServerWhoseTransactionStaysOpenAnswersAndEnds(string $end): void
     {
         $file = (string) tempnam(sys_get_temp_dir(), 'mcp-');
         $desk = new Desk(database: "sqlite:{$file}", connection: StuckTransaction::class);
-        $desk->openInvoice->after = $end === 'a refusal of the tool'
-            ? static fn(): never => throw new InvoiceMissing()
-            : static fn(Invoice $invoice): Invoice => new Invoice(id: $invoice->id, customer: $invoice->customer, total: 0);
+        $desk->openInvoice->after = $end === 'a result that does not fit'
+            ? static fn(Invoice $invoice): Invoice => new Invoice(id: $invoice->id, customer: $invoice->customer, total: 0)
+            : static fn(): never => throw new InvoiceMissing();
+        $desk->log->fails = $end === 'a refusal that the log cannot write' ? 'MCP tool call' : '';
 
         $answers = $desk->hear(Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY) . "\n" . Desk::line('find_invoice', '{"id":1}', id: 2) . "\n");
 
         self::assertCount(1, $answers, 'nobody reads an invoice that was never committed');
         self::assertSame(-32_603, $answers[0]->error());
-        self::assertSame(['failed'], $desk->log->outcomes());
         self::assertStringContainsString('MCP server ended', $desk->log->text());
 
         unset($desk);
@@ -96,13 +97,35 @@ final class OnceInTransactionTest extends TestCase
         unlink($file);
     }
 
+    /**
+     * A database can end the transaction under the tool, and the tool can take
+     * that for a passing failure. Then its key goes with the transaction, and
+     * what it still writes must not stay without one.
+     */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aToolThatGoesOnAfterItsTransactionEndedHasNoSecondEffect(): void
+    {
+        $desk = new Desk();
+        $desk->openInvoice->after = static function (Invoice $invoice) use ($desk): Invoice {
+            $desk->pdo->rollBack();
+            $desk->pdo->exec("INSERT INTO invoices (tenant, customer, total) VALUES ('crato', 'Bia', 2500)");
+
+            return $invoice;
+        };
+
+        self::assertSame(-32_603, $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->error());
+        self::assertSame('unknown', $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->state());
+        self::assertSame([1, 1], [$desk->openInvoice->runs, $desk->rows('invoices')]);
+    }
+
     #[Test]
     #[TestWith(['no claim'])]
     #[TestWith(['an empty one'])]
     public function aCallerWithoutATenantHasNoKeys(string $caller): void
     {
         $desk = new Desk();
-        $handler = new OnceInTransaction($desk->openInvoice, $desk->idempotency, $desk->store->transactional(...), $desk->pdo->inTransaction(...));
+        $handler = new OnceInTransaction($desk->openInvoice, $desk->idempotency, $desk->store->transactional(...));
 
         try {
             $handler->handle(new NewInvoice('Bia', 2500), self::operation($caller === 'no claim' ? Caller::withoutTenant() : Caller::of('ana', '')));

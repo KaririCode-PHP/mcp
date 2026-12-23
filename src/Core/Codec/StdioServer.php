@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
+use Closure;
 use KaririCode\Mcp\Core\Shape;
-use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use Override;
 use Psr\Log\LoggerInterface;
+use Throwable;
 
 /**
  * Serves one client over stdio, one message at a time. Answers leave in the
@@ -48,24 +49,22 @@ final class StdioServer implements Connection
 
     /**
      * Returns when the input has ended and every request was answered, when the
-     * client no longer reads, or when an effect left its transaction open.
+     * client no longer reads, or when the process cannot serve another message.
+     *
+     * @param Closure(): bool $healthy whether it can, asked after each request
      */
-    public function run(Pulse $pulse = new Pulse()): void
+    public function run(Closure $healthy, Pulse $pulse = new Pulse()): void
     {
         while (!$this->abandoned && !$this->ended && ($line = $this->next($pulse)) !== null) {
             $message = $this->read($line);
 
             if ($message !== null) {
-                $this->serve($message);
+                $this->serve($message, $healthy);
             }
         }
 
         if ($this->abandoned) {
             $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
-        }
-
-        if ($this->ended) {
-            $this->log->error('MCP server ended', ['reason' => 'a transaction is still open, and only the end of its connection undoes it']);
         }
     }
 
@@ -103,14 +102,17 @@ final class StdioServer implements Connection
         return $line;
     }
 
-    private function serve(Request|Failure $message): void
+    /**
+     * @param Closure(): bool $healthy
+     */
+    private function serve(Request|Failure $message, Closure $healthy): void
     {
         $this->serving = $message->id;
         $this->cancelled = false;
 
         // What arrived behind the message can already cancel it.
         if (!$this->isCancelled()) {
-            $answer = $message instanceof Request ? $this->answer($message) : $message;
+            $answer = $message instanceof Request ? $this->answer($message, $healthy) : $message;
 
             if (!$this->isCancelled()) {
                 $this->send($answer);
@@ -120,16 +122,30 @@ final class StdioServer implements Connection
         $this->serving = null;
     }
 
-    /** A call that leaves its transaction open is the last one: the next would read what was never committed. */
-    private function answer(Request $request): Success|Failure
+    /**
+     * What a tool said is not sent when the process is not healthy after it: it
+     * can be of a transaction that ends undone with its connection.
+     *
+     * @param Closure(): bool $healthy
+     */
+    private function answer(Request $request, Closure $healthy): Success|Failure
     {
+        $answer = $this->protocol->answer($request, $this);
+        $failure = null;
+
         try {
-            return $this->protocol->answer($request, $this);
-        } catch (TransactionLeftOpenException) {
-            $this->ended = true;
+            $this->ended = !$healthy();
+        } catch (Throwable $thrown) {
+            [$this->ended, $failure] = [true, $thrown::class];
+        }
+
+        if ($this->ended) {
+            $this->log->error('MCP server ended', ['reason' => 'the host says that it cannot serve another message', 'exception' => $failure]);
 
             return Failure::internal($request->id);
         }
+
+        return $answer;
     }
 
     private function readAhead(): void

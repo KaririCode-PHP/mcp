@@ -7,7 +7,6 @@ namespace KaririCode\Mcp\Tests\Integration\Codec;
 use KaririCode\Mcp\Core\Codec\Call;
 use KaririCode\Mcp\Core\Codec\Inbox;
 use KaririCode\Mcp\Core\Codec\Pulse;
-use KaririCode\Mcp\Exception\TransactionLeftOpenException;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Scripted;
 use KaririCode\Mcp\Tests\Support\Talk;
@@ -71,7 +70,7 @@ final class StdioServerTest extends TestCase
 
             return Scripted::text('too late');
         }));
-        $talk->over($server, $output)->run();
+        $talk->over($server, $output)->run($talk->healthy);
         rewind($output);
 
         self::assertSame([false, true], $seen);
@@ -104,7 +103,7 @@ final class StdioServerTest extends TestCase
         rewind($input);
         $began = hrtime(true);
 
-        $talk->over($input, $server, writeMilliseconds: 200)->run();
+        $talk->over($input, $server, writeMilliseconds: 200)->run($talk->healthy);
 
         $milliseconds = intdiv(hrtime(true) - $began, 1_000_000);
         self::assertGreaterThanOrEqual(200, $milliseconds);
@@ -147,41 +146,60 @@ final class StdioServerTest extends TestCase
         self::assertMatchesRegularExpression('/\AStdioServerTest\.php:\d+\z/', self::text($talk->log->all[0]['context']['at'] ?? null));
     }
 
+    /** A transaction that stayed open, or a database that is gone: the next message would find the same. */
     #[Test]
-    public function aTransactionThatStaysOpenEndsTheServer(): void
+    #[TestWith(['a no'])]
+    #[TestWith(['a check that fails'])]
+    public function aServerThatCannotServeAnotherMessageAnswersAndEnds(string $check): void
     {
-        $tools = new Scripted(static fn(): never => throw TransactionLeftOpenException::afterAnEffect());
-        $talk = new Talk($tools);
+        $tools = new Scripted(static fn(): JsonObject => Scripted::text('done'));
+        $talk = new Talk($tools, healthy: static fn(): bool => $check === 'a no' ? false : throw new RuntimeException('password=hunter2'));
 
         $lines = $talk->lines(self::work(1) . "\n" . self::work(2) . "\n");
 
         self::assertSame([1], array_map(self::id(...), $lines));
-        self::assertStringContainsString('-32603', $lines[0]);
+        self::assertStringContainsString('-32603', $lines[0], 'what the tool said may be undone with its connection');
         self::assertSame(1, $tools->calls);
-        self::assertSame(['MCP request failed', 'MCP server ended'], array_column($talk->log->all, 'message'));
+        self::assertSame(['MCP server ended'], array_column($talk->log->all, 'message'));
+        self::assertSame($check === 'a no' ? null : RuntimeException::class, $talk->log->all[0]['context']['exception'] ?? null);
+        self::assertStringNotContainsString('hunter2', $talk->log->text());
     }
 
-    /** The client no longer waits for that answer, and the transaction is as open as before. */
+    #[Test]
+    public function itIsAskedAfterEachRequest(): void
+    {
+        $asked = 0;
+        $talk = new Talk(new Scripted(static fn(): JsonObject => Scripted::text('done')), healthy: static function () use (&$asked): bool {
+            return ++$asked < 3;
+        });
+
+        $lines = $talk->lines("not JSON\n" . Desk::request('server/discover') . "\n" . self::work(2) . "\n" . self::work(3) . "\n" . self::work(4) . "\n");
+
+        self::assertSame([null, 1, 2, 3], array_map(self::id(...), $lines));
+        self::assertSame(3, $asked);
+    }
+
+    /** The client no longer waits for that answer, and what is wrong is as wrong as before. */
     #[Test]
     public function itEndsForACallThatWasCancelledToo(): void
     {
         [$client, $server] = Talk::pair();
         $output = Talk::file();
         fwrite($client, self::work(1) . "\n");
-        $tools = new Scripted(static function (Call $call) use ($client): never {
+        $tools = new Scripted(static function (Call $call) use ($client): JsonObject {
             fwrite($client, self::cancel('1') . "\n" . self::work(2) . "\n");
             stream_socket_shutdown($client, STREAM_SHUT_WR);
 
-            throw TransactionLeftOpenException::afterAnEffect($call->isCancelled() ? new RuntimeException('cancelled') : null);
+            return Scripted::text($call->isCancelled() ? 'cancelled' : 'done');
         });
-        $talk = new Talk($tools);
+        $talk = new Talk($tools, healthy: static fn(): bool => false);
 
-        $talk->over($server, $output)->run();
+        $talk->over($server, $output)->run($talk->healthy);
         rewind($output);
 
         self::assertSame('', stream_get_contents($output));
         self::assertSame(1, $tools->calls);
-        self::assertSame(['MCP request failed', 'MCP server ended'], array_column($talk->log->all, 'message'));
+        self::assertSame(['MCP server ended'], array_column($talk->log->all, 'message'));
     }
 
     #[Test]
@@ -199,7 +217,7 @@ final class StdioServerTest extends TestCase
         $talk = self::echoes();
         $lines = $talk->lines(implode("\n", array_map(static fn(int $id): string => self::work($id), range(1, Inbox::MAX_LINES + 50))) . "\n");
 
-        self::assertCount(Inbox::MAX_LINES + 50, $lines);
+        self::assertSame(range(1, Inbox::MAX_LINES + 50), array_map(self::id(...), $lines), 'what was read ahead comes before what is still in the pipe');
         self::assertSame(['MCP lines waiting'], array_column($talk->log->all, 'message'));
     }
 
@@ -210,7 +228,8 @@ final class StdioServerTest extends TestCase
         fwrite($input, self::work(1) . "\n" . self::work(2) . "\n");
         rewind($input);
 
-        self::echoes()->over($input, $output)->run(new Pulse($pulse));
+        $talk = self::echoes();
+        $talk->over($input, $output)->run($talk->healthy, new Pulse($pulse));
 
         rewind($pulse);
         self::assertSame('010101', stream_get_contents($pulse), 'idle and busy, for two messages and the end');

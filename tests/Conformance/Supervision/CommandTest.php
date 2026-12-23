@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Conformance\Supervision;
 
+use Closure;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Program;
@@ -19,6 +20,7 @@ use PHPUnit\Framework\TestCase;
  */
 #[Group('fail-closed')]
 #[RequiresOperatingSystemFamily('Linux')]
+#[RequiresPhpExtension('pcntl')]
 #[RequiresPhpExtension('posix')]
 final class CommandTest extends TestCase
 {
@@ -83,8 +85,43 @@ final class CommandTest extends TestCase
         }
     }
 
+    /**
+     * Without them a SIGTERM would end the supervisor alone, and leave a server
+     * that hangs with its transaction open.
+     */
     #[Test]
-    #[RequiresPhpExtension('pcntl')]
+    #[TestWith(['pcntl_signal'])]
+    #[TestWith(['pcntl_async_signals'])]
+    public function itDoesNotStartWhereItCannotHearASignal(string $missing): void
+    {
+        $program = new Program([PHP_BINARY, '-d', "disable_functions={$missing}", __DIR__ . '/../../../bin/mcp-supervise', ...self::LIMITS, '--', PHP_BINARY, '-r', 'echo "started\n";']);
+
+        self::assertNull($program->line());
+        self::assertSame("mcp-supervise: [MCP_5680] The supervisor needs the PHP extension pcntl: without it, whoever ends the supervisor leaves the server running.\n", $program->end());
+        self::assertSame(1, $program->exitCode());
+    }
+
+    /** Nobody can hear a SIGKILL. Linux ends the server with its supervisor when the command of the server asks for it. */
+    #[Test]
+    public function aSupervisorThatIsKilledTakesTheServerWithIt(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'mcp-');
+        $server = 'file_put_contents($argv[1], getmypid()); while (true) { sleep(60); }';
+        $program = new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', ...self::LIMITS, '--', 'setpriv', '--pdeathsig', 'KILL', PHP_BINARY, '-r', $server, $file]);
+
+        try {
+            $runs = static fn(): bool => preg_match('/\) [^ZX] /', (string) @file_get_contents('/proc/' . (int) file_get_contents($file) . '/stat')) === 1;
+            self::assertTrue(self::soon($runs), 'the server runs');
+
+            $program->signal(SIGKILL);
+
+            self::assertTrue(self::soon(static fn(): bool => !$runs()));
+        } finally {
+            unlink($file);
+        }
+    }
+
+    #[Test]
     public function aHostThatStopsItStopsTheServerToo(): void
     {
         $program = self::supervised('misbehave.php');
@@ -121,6 +158,22 @@ final class CommandTest extends TestCase
 
         self::assertSame("mcp-supervise: [MCP_5602] callMilliseconds goes from 1 to 86400000.\n", $program->end());
         self::assertSame(1, $program->exitCode());
+    }
+
+    /**
+     * @param Closure(): bool $happened
+     */
+    private static function soon(Closure $happened): bool
+    {
+        for ($wait = 0; $wait < 500; ++$wait) {
+            if ($happened()) {
+                return true;
+            }
+
+            usleep(1_000);
+        }
+
+        return false;
     }
 
     /**

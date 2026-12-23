@@ -6,14 +6,16 @@ declare(strict_types=1);
 // Runs an MCP server under its supervisor (ADR-006). A client starts this
 // command in the place of the server:
 //
-//     mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- php server.php
+//     mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- setpriv --pdeathsig KILL php server.php
 //
 // Every limit is of the deployment, so all four have to be given. The exit code
 // is the one of the server, or 1 when the server was ended, and standard error
-// says why.
+// says why. With setpriv, of util-linux, the server also ends when the supervisor
+// is killed.
 
 use KaririCode\Mcp\Core\Supervision\Supervisor;
 use KaririCode\Mcp\Exception\McpException;
+use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
 
 require $_composer_autoload_path ?? __DIR__ . '/../vendor/autoload.php';
@@ -28,6 +30,10 @@ if ($command === [] || in_array(null, $given, true)) {
 }
 
 try {
+    if (!function_exists('pcntl_async_signals') || !function_exists('pcntl_signal')) {
+        throw SupervisionException::signalsNotSupported();
+    }
+
     [$seconds, $memory, $written, $processes] = $given;
     $supervisor = new Supervisor(new SupervisorLimits(
         callMilliseconds: $seconds * 1_000,
@@ -36,10 +42,8 @@ try {
         processes: $processes,
     ));
 
-    if (function_exists('pcntl_async_signals')) {
-        pcntl_async_signals(true);
-        array_map(static fn(int $signal): bool => pcntl_signal($signal, $supervisor->stop(...)), [SIGTERM, SIGINT, SIGHUP]);
-    }
+    pcntl_async_signals(true);
+    array_map(static fn(int $signal): bool => pcntl_signal($signal, $supervisor->stop(...)), [SIGTERM, SIGINT, SIGHUP]);
 
     $run = $supervisor->run($command, STDIN, STDOUT, STDERR);
 } catch (McpException $failure) {

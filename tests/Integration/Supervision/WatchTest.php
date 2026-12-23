@@ -27,6 +27,9 @@ final class WatchTest extends TestCase
     /** @var list<resource> */
     private array $processes = [];
 
+    /** @var array<int, resource> those of the last one that started */
+    private array $pipes = [];
+
     protected function tearDown(): void
     {
         foreach ($this->processes as $process) {
@@ -60,6 +63,20 @@ final class WatchTest extends TestCase
         $tree->kill();
         self::assertSame([], $tree->members());
         self::assertTrue(posix_kill($other, 0), 'and nobody else was ended');
+    }
+
+    /** A daemon whose environment was cleared still holds what it got from the server. */
+    #[Test]
+    public function whoHoldsThePulseIsInTheTree(): void
+    {
+        $root = $this->start(['sleep', '60'], [], [3 => ['pipe', 'w']]);
+        $pulse = $this->pipes[3];
+        $daemon = $this->start(['sleep', '60'], [], [3 => $pulse]);
+        $this->start(['sleep', '60'], [], [3 => ['pipe', 'w']]);
+        usleep(100_000);
+
+        self::assertSame([$root, $daemon], array_keys(new ProcessTree($root, 'none', fstat($pulse)['ino'] ?? null)->members()));
+        self::assertSame([$root], array_keys(new ProcessTree($root, 'none')->members()));
     }
 
     /** The name of a program is its own, and can look like the numbers behind it. */
@@ -193,12 +210,13 @@ final class WatchTest extends TestCase
     }
 
     /**
-     * @param list<string>          $command
-     * @param array<string, string> $environment
+     * @param list<string>                      $command
+     * @param array<string, string>             $environment
+     * @param array<int, list<string>|resource> $more        descriptors beside the three
      */
-    private function start(array $command, array $environment): int
+    private function start(array $command, array $environment, array $more = []): int
     {
-        $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w']], $pipes, env_vars: ['PATH' => (string) getenv('PATH'), ...$environment]);
+        $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w'], ...$more], $this->pipes, env_vars: ['PATH' => (string) getenv('PATH'), ...$environment]);
         self::assertIsResource($process);
         $this->processes[] = $process;
 

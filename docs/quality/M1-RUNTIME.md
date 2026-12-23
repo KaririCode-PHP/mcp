@@ -6,6 +6,8 @@
 - Evidence: the suites of the package, [`proof/m0`](../../proof/m0/README.md), [`proof/m1`](../../proof/m1/README.md) and
   the [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp), with the client of the
   official TypeScript SDK. CI repeats all of them on each change
+- Review: [one pass over commit `0989e11`](#the-review-of-the-slice), whose findings are corrected here. Its second pass,
+  over the corrections, is open
 
 No ARFA or ASVS level is declared, there is no release and no tag.
 
@@ -14,13 +16,13 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | Criterion | Evidence | Result |
 | --- | --- | --- |
 | C1. Undeclared names are refused, at every depth | `FailClosedTest`, `TypedObjectTest`, `ShapeTest`. For results, a property that a subclass adds | Pass |
-| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and some 220,000 values against Ajv 8.20.0, a quarter of them new in each run. 16 defects, all noticed | Pass, no disagreement |
-| C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased | Pass |
+| C2. Published schemas and executed validation accept the same values | `proof/m1`: 800 random types and some 220,000 values against Ajv 8.20.0, a quarter of them new in each run, and texts of up to 45,000 characters under each pattern. 19 defects, all noticed | Pass, no disagreement |
+| C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased. `OnceInTransactionTest`: after a transaction that ended under the tool | Pass |
 | C4. An `unknown` operation runs nothing until it is reconciled | `ToolCallTest`: before and after its lock ends, 400 days later, and after `recover()` | Pass |
 | C5. A death after the commit returns the stored result | `RestartTest` and the lab: a process that sends itself SIGKILL between the commit and the answer, and another one that hangs there until the supervisor ends it | Pass |
-| C6. The host ends a server that passes a limit | `SupervisorTest`: one test for each limit against a server that passes it, and none of its processes left | Pass |
+| C6. The host ends a server that passes a limit | `SupervisorTest`: one test for each limit against a server that passes it, and none of its processes left. `CommandTest`: a supervisor that is stopped, and one that is killed | Pass |
 | C7. `tools/list` shows only what the caller may call | `ToolCallTest`, with a right that is taken away in between | Pass |
-| C8. Authority is decided at each call and each replay | `ToolCallTest`: taken away before the call, before its repetition, and between the list and the input | Pass |
+| C8. Authority is decided at each call and each replay | `ToolCallTest`: taken away before the call, before its repetition, between the list and the input, and between two messages of one process | Pass |
 | C9. The levels stay undeclared | `spec:check` fails on `arfa.level` and `asvs.level`, and CI accepts these two failures and no other | Held |
 
 "Pass" is the result of an automated test. It is not an approval. The suites have to kill at least 80% of the mutants of
@@ -41,6 +43,28 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 | A rollback that failed left its transaction open | The next call of that server read an invoice that was never committed | The client reads an internal error, and the server ends with its connection |
 | The supervisor read the table of processes from the first parenthesis | A program named `a) Z 1 1 1 1` was in no tree, so no limit was for it | The name ends at the last one |
 
+## The review of the slice
+
+Another session reviewed commit `0989e11` with attacks of its own, on PostgreSQL, MariaDB and SQLite. It did not write
+the slice, but it is an assistant like the one that did, so its independence is partial. It found six defects, and the
+corrections were written against tests that failed first:
+
+| Finding | What it did | What it does now |
+| --- | --- | --- |
+| The database ends the transaction under a tool, which goes on (high) | What the tool still wrote was committed without its key, so the next call with it had a second effect | Nothing stays without its key: `PdoStore` of `kariricode/idempotency` 1.1.1 |
+| A host without `pcntl` stops the supervisor (high in containers) | The server stayed, with its transaction open and its key held | `mcp-supervise` does not start without `pcntl`. `setpriv` covers a supervisor that is killed |
+| A right is taken away while the server runs (medium) | The lab found the caller once, so the right stayed until another process started | `Access` takes a function that finds the caller, and the server asks it at each message |
+| The database restarts (medium) | The server of the lab answered every call with an error, and never ended | The host says whether the process can serve another message, and on a no the server ends |
+| A rollback fails, and so does the log (low) | The server went on, and the next call read what was never committed | The same check, whatever failed before it |
+| A long text under a pattern (low) | It was refused as one that does not match, and the schema accepts it | It is matched without the JIT of PCRE. A group that repeats is for 10,000 characters, and the schema says so |
+
+The attacks showed three more things, which are corrected too. A daemon that is started with an empty environment is now
+found by the pipe that it holds. A number under a bound of 10^18 is compared as a double, like in the schema. A type whose
+definition no JSON can hold stops the registration, and no longer the list.
+
+What held: one key in eight servers at once, 1,200 calls whose server was killed at a random instant, the connection cut
+at the commit, and 47,597 results stored and read again.
+
 ## What changed from the entry gate
 
 | The gate said | The slice has | Why |
@@ -48,6 +72,7 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
 | The log goes to the `Logger` of Contract | PSR-3, so the manifest has a fourth package, `psr/log` | No component implements the interface of Contract. `kariricode/logging` implements PSR-3, and 14 others use it |
 | One registered tool | Two classes, one that reads and one that changes | A tool that does not say whether it has an effect cannot be written |
 | A port for one effect under one key, with its adapter | The same. A use case that keeps its own key can implement it too | The use case of the lab serves HTTP as well, and already had the key in its transaction |
+| `ContextStorage` holds the identity | A function of the host finds it at each message | Over stdio nobody clears a context between two messages, so an identity in it keeps the rights that it had when the process started |
 | The supervisor comes with the lab | It is in the package, as `mcp-supervise` | Without one, the package cannot show C6 by itself, and an application would have to write it |
 
 ## What it does not show
@@ -57,7 +82,7 @@ repeated name and a message that was cut, and a transaction undoes what a dead p
    not declare it by itself, and with one only the tools that read can be called.
 2. **An effect outside the database.** It cannot be in the transaction. Its key has to be committed first, and the
    application has to reconcile it. No tool of this slice does that.
-3. **An independent review.** The one who wrote the slice wrote its tests.
+3. **A second pass of the review.** The one who wrote the corrections repeated its attacks. The reviewer has not.
 4. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
 5. **Two callers in one process.** The rate is of the subject of the identity. Before HTTP it has to be of its tenant too.
 

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Tests\Support;
 
 use Psr\Log\AbstractLogger;
+use RuntimeException;
 use Stringable;
 
 /**
@@ -15,11 +16,18 @@ final class Records extends AbstractLogger
     /** @var list<array{level: string, message: string, context: array<array-key, mixed>}> */
     public array $all = [];
 
+    /** The message whose record cannot be written. */
+    public string $fails = '';
+
     /**
      * @param array<array-key, mixed> $context
      */
     public function log(mixed $level, string|Stringable $message, array $context = []): void
     {
+        if ($this->fails === (string) $message) {
+            throw new RuntimeException('The disk of the log is full.');
+        }
+
         $this->all[] = ['level' => is_string($level) ? $level : get_debug_type($level), 'message' => (string) $message, 'context' => $context];
     }
 

@@ -10,7 +10,7 @@ that runs accept exactly the same values. This test shows it, with a validator t
 ```bash
 proof/m1/run.sh                 # with the php of the PATH
 PHP=php8.5 proof/m1/run.sh      # with another one
-python3 proof/m1/sabotage.py    # after run.sh: 16 defects that the comparison has to notice
+python3 proof/m1/sabotage.py    # after run.sh: 19 defects that the comparison has to notice
 ```
 
 It needs PHP 8.4, the packages of the root `composer.lock` and Node 22.
@@ -23,8 +23,15 @@ that is missing or that nobody declared. `TypedObject` reads each value, and wri
 `judge.mjs` asks the validator about both. One disagreement fails the run, and so does a run that saw almost only one of
 the two verdicts.
 
+Each pattern is also compared over texts of 10,000 characters, one more and 45,000. PCRE keeps something for each
+repetition of a group, so a schema with such a pattern says that its text has at most 10,000. There the JIT of PCRE is
+already out of stack, and the text is matched without it.
+
 A line that the strict reader refuses, such as one with a repeated name, never gets to a schema, so it is not compared.
 
 ## What it found
 
-The first run found that an enum of integers took `1e300`: PHP casts it to `0`, which was one of the values.
+The first run found that an enum of integers took `1e300`: PHP casts it to `0`, which was one of the values. An
+independent review found the long texts: the reading refused what the schema accepts, and no value here had more than 8
+characters. Its attacks also had a number under a bound of 10^18, which PHP compared as an integer and every other reader
+as a double.
