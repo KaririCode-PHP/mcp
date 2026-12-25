@@ -222,17 +222,46 @@ final class StdioServerTest extends TestCase
     }
 
     #[Test]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension("pcntl")]
     public function thePulseSaysWhenAMessageIsServed(): void
     {
-        [$input, $output, $pulse] = [Talk::file(), Talk::file(), Talk::file()];
+        [$input, $output] = [Talk::file(), Talk::file()];
+        [$events, $server] = Talk::pair();
+        [$acks, $host] = Talk::pair();
         fwrite($input, self::work(1) . "\n" . self::work(2) . "\n");
         rewind($input);
 
-        $talk = self::echoes();
-        $talk->over($input, $output)->run($talk->healthy, new Pulse($pulse));
+        $child = pcntl_fork();
+        self::assertGreaterThanOrEqual(0, $child);
 
-        rewind($pulse);
-        self::assertSame('010101', stream_get_contents($pulse), 'idle and busy, for two messages and the end');
+        if ($child === 0) {
+            fclose($server);
+            fclose($acks);
+            foreach (['1H0000000000', '1B0000000001', '1E0000000001', '1B0000000002', '1E0000000002'] as $record) {
+                if (fread($events, 12) !== $record) {
+                    exit(2);
+                }
+                fwrite($host, strtolower($record));
+            }
+            exit(0);
+        }
+
+        fclose($events);
+        fclose($host);
+        try {
+            $talk = self::echoes();
+            $talk->over($input, $output)->run($talk->healthy, new Pulse(stream: $server, ack: $acks));
+        } finally {
+            fclose($server);
+            fclose($acks);
+            $status = 0;
+            pcntl_waitpid($child, $status);
+        }
+
+        self::assertIsInt($status);
+        self::assertSame(0, pcntl_wexitstatus($status));
+        rewind($output);
+        self::assertSame(2, substr_count((string) stream_get_contents($output), '"id":'));
     }
 
     private static function echoes(): Talk

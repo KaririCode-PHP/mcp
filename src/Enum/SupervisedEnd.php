@@ -26,6 +26,7 @@ enum SupervisedEnd: string
     case Finished = 'finished';
     case ClientGone = 'client gone';
     case Stopped = 'stopped';
+    case Control = 'control';
     case Time = 'time';
     case Memory = 'memory';
     case Writing = 'writing';

@@ -121,16 +121,25 @@ final class SupervisorTest extends TestCase
     #[TestWith(['leave a daemon'])]
     #[TestWith(['leave a daemon without an environment'])]
     #[TestWith(['leave a child on the streams'])]
-    public function whatAToolLeavesBehindEndsWithTheServer(string $how): void
+    public function survivingSharedWritersPreventTheNextCall(string $how): void
     {
         $began = hrtime(true);
 
         $run = $this->supervise([$how, 'nap'], processes: 5);
 
+        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+        self::assertLessThanOrEqual(1, substr_count($this->output, '"done":true'));
+        self::assertSame(0, $this->left());
+        self::assertLessThan(4_000, intdiv(hrtime(true) - $began, 1_000_000));
+    }
+
+    #[Test]
+    public function aGenuinelyIsolatedChildAllowsTheNextCall(): void
+    {
+        $run = $this->supervise(['isolated child', 'nap'], processes: 1);
         self::assertSame([SupervisedEnd::Finished, 7], [$run->end, $run->exitCode]);
         self::assertSame(2, substr_count($this->output, '"done":true'));
         self::assertSame(0, $this->left());
-        self::assertLessThan(4_000, intdiv(hrtime(true) - $began, 1_000_000));
     }
 
     #[Test]

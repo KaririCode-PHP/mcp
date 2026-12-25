@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Unit\Core\Supervision;
 
+use KaririCode\Mcp\Core\Supervision\ControlPipe;
 use KaririCode\Mcp\Core\Supervision\Flow;
 use KaririCode\Mcp\Core\Supervision\Line;
 use KaririCode\Mcp\Tests\Support\Talk;
@@ -22,18 +23,18 @@ final class LineTest extends TestCase
         [$stdout, $answers] = Talk::pair();
         [$stderr, $log] = Talk::pair();
         $errors = Talk::file();
-        $line = new Line(new Flow($input, $stdin), new Flow($stdout, $output), new Flow($stderr, $errors), $pulse);
+        $line = new Line(input: new Flow($input, $stdin), output: new Flow($stdout, $output), errors: new Flow($stderr, $errors), control: new ControlPipe($pulse, Talk::file()));
 
         fwrite($client, 'question');
         fwrite($answers, 'answer');
         fwrite($log, 'log');
-        fwrite($beat, '01');
+        fwrite($beat, '1H0000000000');
         self::moved($line);
 
         self::assertSame(['question', 'answer'], [fread($server, 100), fread($reader, 100)]);
         rewind($errors);
         self::assertSame('log', stream_get_contents($errors));
-        self::assertSame(['01', ''], [$line->pulse(), $line->pulse()]);
+        self::assertSame(['1H0000000000', null], [$line->control()->take(), $line->control()->take()]);
         self::assertSame(9, $line->written(), 'the answer and the log, and not the question');
         $line->reset();
         self::assertSame(0, $line->written());
@@ -47,7 +48,7 @@ final class LineTest extends TestCase
         fwrite($answers, 'last words');
         fclose($answers);
         fclose($log);
-        $line->drain(1_000);
+        self::moved($line);
         self::assertSame('last words', fread($reader, 100));
 
         fclose($reader);
@@ -64,7 +65,7 @@ final class LineTest extends TestCase
 
         self::assertTrue($line->isBroken());
         $began = hrtime(true);
-        $line->drain(5_000);
+        self::moved($line);
         self::assertLessThan(1_000, intdiv(hrtime(true) - $began, 1_000_000), 'and nothing is waited for');
     }
 
@@ -74,9 +75,10 @@ final class LineTest extends TestCase
         [$line, $answers] = self::quiet();
         $began = hrtime(true);
 
-        $line->drain(50);
+        $line->move(50_000);
 
-        self::assertGreaterThanOrEqual(50, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertLessThan(100, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertFalse($line->isOver());
         self::assertTrue(is_resource($answers));
     }
 
@@ -89,13 +91,14 @@ final class LineTest extends TestCase
         [$stdout, $answers] = Talk::pair();
         [$pulse] = [$ours] = Talk::pair();
 
-        return [new Line(new Flow(Talk::file(), Talk::file()), new Flow($stdout, $output), new Flow(Talk::file(), Talk::file()), $ours), $answers, $reader];
+        return [new Line(input: new Flow(Talk::file(), Talk::file()), output: new Flow($stdout, $output), errors: new Flow(Talk::file(), Talk::file()), control: new ControlPipe($ours, Talk::file())), $answers, $reader];
     }
 
     private static function moved(Line $line): void
     {
         for ($turn = 0; $turn < 4; ++$turn) {
             $line->move(1_000);
+            $line->flush();
         }
     }
 }

@@ -4,54 +4,44 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
-/**
- * The streams between a client, a server and the log of the host, with the
- * pulse of the server beside them.
- *
- * Preconditions: none.
- *
- * Thread-safety: belongs to one supervisor.
- *
- * Side effects: moves bytes; closes the input of the server when the client
- * closed its own.
- *
- * Example:
- *
- *     $line->move(10_000);   // passes on what is there, or waits 10 ms for it
- *
- * References: ADR-006.
- *
- * @internal
- */
+/** Bounded nonblocking opaque data delivery and private control. @internal */
 final class Line
 {
-    private string $states = '';
-
     private bool $closed = false;
 
-    /**
-     * @param resource $pulse
-     */
+    /** @var list<Flow> */
+    private array $writable = [];
+
     public function __construct(
         private readonly Flow $input,
         private readonly Flow $output,
         private readonly Flow $errors,
-        private readonly mixed $pulse,
-    ) {
-        stream_set_blocking($pulse, false);
-    }
+        private readonly ControlPipe $control,
+    ) {}
 
-    /**
-     * Waits for the first stream that is ready, and no longer than this.
-     */
+    /** Read only; the supervisor checks limits before allowing any write. */
     public function move(int $microseconds): void
     {
+        $this->writable = [];
         $flows = ['input' => $this->input, 'output' => $this->output, 'errors' => $this->errors];
-        $read = ['pulse' => $this->pulse, ...array_filter(array_map(static fn(Flow $flow): mixed => $flow->source(), $flows))];
+        $read = array_filter(array_map(static fn(Flow $flow): mixed => $flow->source(), $flows));
+
+        $source = $this->control->source();
+
+        if ($source !== null) {
+            $read['control'] = $source;
+        }
+
         $write = array_filter(array_map(static fn(Flow $flow): mixed => $flow->sink(), $flows));
         $except = null;
 
-        if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: 0, microseconds: $microseconds) === 0) {
+        if ($read === [] && $write === []) {
+            usleep(min(10_000, $microseconds));
+
+            return;
+        }
+
+        if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: intdiv($microseconds, 1_000_000), microseconds: $microseconds % 1_000_000) === 0) {
             return;
         }
 
@@ -59,11 +49,11 @@ final class Line
             $flow->read();
         }
 
-        foreach (array_intersect_key($flows, $write) as $flow) {
-            $flow->write();
+        if (isset($read['control'])) {
+            $this->control->read();
         }
 
-        $this->states .= (string) fread($this->pulse, 8_192);
+        $this->writable = array_values(array_intersect_key($flows, $write));
 
         if ($this->input->isOver() && !$this->closed) {
             $this->closed = true;
@@ -71,15 +61,25 @@ final class Line
         }
     }
 
-    /** What the server said with its pulse since the last time. */
-    public function pulse(): string
+    public function flush(): void
     {
-        [$states, $this->states] = [$this->states, ''];
+        foreach ($this->writable as $flow) {
+            $flow->write();
+        }
 
-        return $states;
+        $this->writable = [];
     }
 
-    /** The bytes that the server wrote since the last reset(), to the client and to the log. */
+    public function control(): ControlPipe
+    {
+        return $this->control;
+    }
+
+    public function inputClosed(): bool
+    {
+        return $this->closed;
+    }
+
     public function written(): int
     {
         return $this->output->bytes() + $this->errors->bytes();
@@ -91,22 +91,28 @@ final class Line
         $this->errors->reset();
     }
 
-    /** Whether the client no longer reads. */
     public function isBroken(): bool
     {
-        return $this->output->isBroken();
+        return $this->output->isBroken() || $this->errors->isBroken();
     }
 
-    /**
-     * Passes on what a server that is over left in its streams, for no longer
-     * than this.
+    /** Check both output streams for actual nonblocking exhaustion.
+     * @phpstan-impure
      */
-    public function drain(int $milliseconds): void
+    public function quiescent(): bool
     {
-        $end = hrtime(true) + $milliseconds * 1_000_000;
-
-        while (!$this->isBroken() && !($this->output->isOver() && $this->errors->isOver()) && hrtime(true) < $end) {
-            $this->move(10_000);
+        foreach ([$this->output, $this->errors] as $flow) {
+            if ($flow->source() !== null) {
+                $flow->read();
+            }
         }
+
+        return $this->output->sink() === null && $this->errors->sink() === null;
     }
+
+    public function isOver(): bool
+    {
+        return $this->output->isOver() && $this->errors->isOver();
+    }
+
 }

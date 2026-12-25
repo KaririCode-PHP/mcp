@@ -1,0 +1,171 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Mcp\Tests\Conformance\Supervision;
+
+use KaririCode\Mcp\Core\Supervision\Supervisor;
+use KaririCode\Mcp\Enum\SupervisedEnd;
+use KaririCode\Mcp\Tests\Support\Talk;
+use KaririCode\Mcp\ValueObject\SupervisorLimits;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
+use PHPUnit\Framework\TestCase;
+
+#[Group('fail-closed')]
+#[RequiresOperatingSystemFamily('Linux')]
+#[RequiresPhpExtension('posix')]
+final class EpochTest extends TestCase
+{
+    /** @param list<array{int,int}> $epochs */
+    #[Test]
+    #[TestWith([[[96, 0], [96, 0]], 'normal', SupervisedEnd::Finished, 192, true])]
+    #[TestWith([[[160, 0], [32, 0]], 'normal', SupervisedEnd::Writing, 128, false])]
+    #[TestWith([[[64, 64]], 'normal', SupervisedEnd::Finished, 128, false])]
+    #[TestWith([[[64, 65]], 'normal', SupervisedEnd::Writing, 128, false])]
+    #[TestWith([[[4096, 0]], 'normal', SupervisedEnd::Writing, 128, false])]
+    #[TestWith([[[0, 4096]], 'normal', SupervisedEnd::Writing, 128, false])]
+    #[TestWith([[[96, 0], [64, 65]], 'normal', SupervisedEnd::Writing, 224, true])]
+    #[TestWith([[[32, 32]], 'active-eof', SupervisedEnd::Control, 64, false])]
+    #[TestWith([[[32, 32]], 'final-tail', SupervisedEnd::Writing, 192, false])]
+    #[TestWith([[[32, 32]], 'quiet-idle', SupervisedEnd::Finished, 64, false])]
+    public function bytesBelongToExactlyOneAcknowledgedEpoch(array $epochs, string $mode, SupervisedEnd $expected, int $max, bool $second): void
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'mcp-epoch-');
+        self::assertNotFalse($marker);
+        [$input, $output, $errors] = [Talk::file(), Talk::file(), Talk::file()];
+
+        try {
+            $run = self::supervisor()->run(command: self::command(epochs: $epochs, mode: $mode, marker: $marker), input: $input, output: $output, errors: $errors);
+            $out = ftell($output);
+            $err = ftell($errors);
+            self::assertNotFalse($out);
+            self::assertNotFalse($err);
+            $delivered = $out + $err;
+            self::assertSame($expected, $run->end);
+            self::assertLessThanOrEqual($max, $delivered);
+            self::assertSame($second, file_get_contents($marker) !== '');
+            if ($expected === SupervisedEnd::Finished) {
+                self::assertSame($max, $delivered);
+            }
+        } finally {
+            unlink($marker);
+            fclose($input);
+            fclose($output);
+            fclose($errors);
+        }
+    }
+
+    #[Test]
+    public function aBlockedClientPreventsASecondDispatch(): void
+    {
+        [$output, $peer] = Talk::pair();
+        stream_set_blocking($output, false);
+        $filled = 0;
+
+        while ($filled < 4_194_304) {
+            $written = @fwrite($output, str_repeat('x', 65_536));
+            if ($written === false || $written === 0) {
+                break;
+            }
+            $filled += $written;
+        }
+
+        self::assertGreaterThan(0, $filled);
+        self::assertLessThan(4_194_304, $filled);
+        $marker = tempnam(sys_get_temp_dir(), 'mcp-epoch-');
+        self::assertNotFalse($marker);
+
+        try {
+            $start = hrtime(true);
+            $run = self::supervisor()->run(command: self::command(epochs: [[96, 0], [32, 0]], mode: 'normal', marker: $marker), input: Talk::file(), output: $output, errors: Talk::file());
+            self::assertSame(SupervisedEnd::Time, $run->end);
+            self::assertSame('', file_get_contents($marker));
+            self::assertLessThan(3_000, intdiv(hrtime(true) - $start, 1_000_000));
+        } finally {
+            unlink($marker);
+            fclose($output);
+            fclose($peer);
+        }
+    }
+
+    #[Test]
+    #[TestWith(['exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"10"); exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"0"); fwrite(STDOUT,"x"); exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"invalid"); exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"2H0000000000"); exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"1H00000000001B0000000001"); exit(0);'])]
+    #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"1B0000000001"); exit(0);'])]
+    public function missingOrInvalidStartupFailsClosed(string $code): void
+    {
+        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: Talk::file(), errors: Talk::file());
+        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+    }
+
+    #[Test]
+    #[TestWith(['1H0000000000'])]
+    #[TestWith(['1B0000000002'])]
+    #[TestWith(['1E0000000001'])]
+    #[TestWith(['2B0000000001'])]
+    #[TestWith(['1B000000000'])]
+    #[TestWith(['1B00000000011E0000000001'])]
+    public function independentlyFramedInvalidTransitionsNeverSucceed(string $record): void
+    {
+        $prefix = '$events = fopen("php://fd/3", "wb"); $acks = fopen("php://fd/4", "rb");'
+            . 'fwrite($events, "1H0000000000"); if (fread($acks, 12) !== "1h0000000000") exit(70);';
+        $code = $prefix . 'fwrite($events, ' . var_export($record, true) . '); exit(0);';
+        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: Talk::file(), errors: Talk::file());
+
+        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+    }
+
+    #[Test]
+    #[RequiresPhpExtension('pcntl')]
+    public function theEndCannotBeAcknowledgedWhileAnIndependentWriterSurvives(): void
+    {
+        $code = <<<'PEER'
+            $events = fopen("php://fd/3", "wb");
+            $acks = fopen("php://fd/4", "rb");
+            fwrite($events, "1H0000000000");
+            if (fread($acks, 12) !== "1h0000000000") exit(70);
+            fwrite($events, "1B0000000001");
+            if (fread($acks, 12) !== "1b0000000001") exit(71);
+            $pid = pcntl_fork();
+            if ($pid < 0) exit(72);
+            if ($pid === 0) {
+                usleep(150000);
+                fwrite(STDOUT, "x");
+                exit(0);
+            }
+            fwrite(STDOUT, str_repeat("x", 128));
+            fwrite($events, "1E0000000001");
+            if (fread($acks, 12) === "1e0000000001") fwrite(STDERR, "wrongly acknowledged");
+            pcntl_waitpid($pid, $status);
+            PEER;
+        $supervisor = new Supervisor(new SupervisorLimits(callMilliseconds: 800, memoryBytes: 134_217_728, writtenBytes: 128, processes: 1));
+        $output = Talk::file();
+        $errors = Talk::file();
+        $run = $supervisor->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: $output, errors: $errors);
+
+        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+        self::assertSame(128, ftell($output));
+        self::assertSame(0, ftell($errors));
+    }
+
+    /** @param list<array{int,int}> $epochs
+     *  @return list<string>
+     */
+    private static function command(array $epochs, string $mode, string $marker): array
+    {
+        return [PHP_BINARY, __DIR__ . '/../../Support/epochs.php', $mode, json_encode($epochs, JSON_THROW_ON_ERROR), $marker];
+    }
+
+    private static function supervisor(): Supervisor
+    {
+        return new Supervisor(new SupervisorLimits(callMilliseconds: 300, memoryBytes: 134_217_728, writtenBytes: 128, processes: 0));
+    }
+}
