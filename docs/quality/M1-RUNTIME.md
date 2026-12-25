@@ -6,8 +6,8 @@
 - Evidence: the suites of the package, [`proof/m0`](../../proof/m0/README.md), [`proof/m1`](../../proof/m1/README.md) and
   the [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp), with the client of the
   official TypeScript SDK. CI repeats all of them on each change
-- Review: [one pass over commit `0989e11`](#the-review-of-the-slice), whose findings are corrected here. Its second pass,
-  over the corrections, is open
+- Review: [one pass over commit `0989e11`](#the-review-of-the-slice), whose findings are corrected here. A second adversarial pass found a blocking C6
+  defect; its correction and admission remain open
 
 No ARFA or ASVS level is declared, there is no release and no tag.
 
@@ -20,7 +20,7 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased. `OnceInTransactionTest`: after a transaction that ended under the tool | Pass |
 | C4. An `unknown` operation runs nothing until it is reconciled | `ToolCallTest`: before and after its lock ends, 400 days later, and after `recover()` | Pass |
 | C5. A death after the commit returns the stored result | `RestartTest` and the lab: a process that sends itself SIGKILL between the commit and the answer, and another one that hangs there until the supervisor ends it | Pass |
-| C6. The host ends a server that passes a limit | `SupervisorTest`: one test for each limit against a server that passes it, and none of its processes left. `CommandTest`: a supervisor that is stopped, and one that is killed | Pass |
+| C6. The host ends a server that passes a limit | Existing `SupervisorTest` and `CommandTest` passed; the second review exposed a final-drain writing bypass and ambiguous epoch accounting. See the [accepted refinement](../adr/ADR-006-supervised-process.md#accepted-refinement-acknowledged-writing-epochs) | FAIL (correction pending) |
 | C7. `tools/list` shows only what the caller may call | `ToolCallTest`, with a right that is taken away in between | Pass |
 | C8. Authority is decided at each call and each replay | `ToolCallTest`: taken away before the call, before its repetition, between the list and the input, and between two messages of one process | Pass |
 | C9. The levels stay undeclared | `spec:check` fails on `arfa.level` and `asvs.level`, and CI accepts these two failures and no other | Held |
@@ -65,6 +65,27 @@ definition no JSON can hold stops the registration, and no longer the list.
 What held: one key in eight servers at once, 1,200 calls whose server was killed at a random instant, the connection cut
 at the commit, and 47,597 results stored and read again.
 
+## Second review of supervision
+
+- Reviewed exact source: `34290d9101a16ad9e61cd44c7bcb24662feb2185` (tree
+  `ee97e23e8d0b4e50cb981acc27834c544918fa7c`); PHP 8.4.29, Linux, DevKit 1.12.1.
+- In a real child process, open the inherited control pipe `php://fd/3`, write a begin pulse
+  (`1`), write 4,096 identical bytes to stdout, write an end pulse (`0`), then exit.
+  Run the original `Supervisor` with a 128-byte writing limit, a 1,000 ms call limit,
+  134,217,728 bytes of memory and zero children. All eight runs reported Finished;
+  eight 64-byte positive controls finished normally. An exact-source rerun of the
+  negative control caught the race in seven of eight runs; the eighth reported Writing.
+- An experimental accounting patch caught oversized writes, but valid consecutive epochs
+  of 96 + 96 bytes were refused in 32/32 runs. The invalid 160 + 32 pair was refused in
+  32/32 runs, and 64 + 64 passed 32/32. The first two sequences have indistinguishable
+  observations with the original one-way pulse. The patch was not admitted.
+- A separate acknowledged-boundary research prototype passed 270/270 real process-pipe
+  controls, including three blocked downstream socket trials. A separate real forked-writer
+  witness reproduced a post-drain, pre-acknowledgement write in 16/16 trials.
+- The maintainer accepted the ADR-006 refinement on 2026-12-25. The new production control,
+  comparative performance, mutation, security and final review remain NOT_RUN. The
+  prior passing tests do not override this failure; C6 remains FAIL.
+
 ## What changed from the entry gate
 
 | The gate said | The slice has | Why |
@@ -82,7 +103,7 @@ at the commit, and 47,597 results stored and read again.
    not declare it by itself, and with one only the tools that read can be called.
 2. **An effect outside the database.** It cannot be in the transaction. Its key has to be committed first, and the
    application has to reconcile it. No tool of this slice does that.
-3. **A second pass of the review.** The one who wrote the corrections repeated its attacks. The reviewer has not.
+3. **Closure of the second review.** The C6 defect above is open; the new control has not been implemented or admitted.
 4. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
 5. **Two callers in one process.** The rate is of the subject of the identity. Before HTTP it has to be of its tenant too.
 

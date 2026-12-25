@@ -47,6 +47,10 @@ for released APIs and Conventional Commits.
 
 ### Changed
 
+- Refine ADR-006 to require acknowledged, bounded writing epochs and quiescent
+  writers. A second review reproduced a writing-limit bypass; C6 is not admitted.
+  This is a normative decision, not a runtime correction or release.
+
 - Move the codec from `proof/m0` to `src/Core/Codec`. The proof runs against it there.
 - Write the log to PSR-3 and require `psr/log`. No KaririCode component implements the
   logger interface of Contract.

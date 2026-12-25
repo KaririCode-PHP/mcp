@@ -46,7 +46,9 @@ jobs:
       - name: The Specification, with the two levels that nobody approved yet as its only failures
         run: tests/spec_check.sh
       - name: Requirements and their evidence
-        run: python3 tests/validate_traceability.py
+        run: |
+          python3 tests/test_validate_traceability.py
+          python3 tests/validate_traceability.py
       - name: Style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation and documents
         run: composer check
       - name: Known vulnerabilities and secrets
