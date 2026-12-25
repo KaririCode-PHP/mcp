@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Check that every requirement has a test, and that every test that passes names evidence that exists.
+"""Check the integrity of the requirement-to-evidence inventory.
 
-It does not run the evidence: the suites and the two proofs do, on each change.
+PASS and FAIL both require an existing evidence reference. NOT_RUN is not PASS.
+This is an inventory check, not an admission verdict or execution of the evidence.
+The suites and the two proofs run on each change.
 """
 import csv
 from pathlib import Path
@@ -18,12 +20,17 @@ def main():
     assert len(rows) == len({row["test"] for row in rows}), "a test is there twice"
     for row in rows:
         evidence = row["evidence"].split()
-        assert row["status"] in {"PASS", "NOT_RUN"}, row
-        assert bool(evidence) == (row["status"] == "PASS"), f"{row['test']}: only a test that passes has evidence"
+        assert row["status"] in {"PASS", "FAIL", "NOT_RUN"}, row
+        assert bool(evidence) == (row["status"] in {"PASS", "FAIL"}), (
+            f"{row['test']}: a recorded PASS or FAIL requires evidence"
+        )
         missing = [path for path in evidence if not (ROOT / path).is_file()]
         assert missing == [], f"{row['test']}: {missing} does not exist"
     passed = sum(row["status"] == "PASS" for row in rows)
-    print(f"{len(rows)} requirements: {passed} with evidence, {len(rows) - passed} not run.")
+    failed = sum(row["status"] == "FAIL" for row in rows)
+    print(f"{len(rows)} requirements: {passed} PASS, {failed} FAIL, {len(rows) - passed - failed} NOT_RUN.")
+    if failed:
+        print("Inventory is consistent; failed requirements are not admitted.")
 
 
 if __name__ == "__main__":

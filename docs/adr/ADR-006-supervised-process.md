@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Refinement accepted: 2026-12-25 (maintainer decision); implementation and admission are pending.
 
 ## Context
 
@@ -21,7 +22,7 @@ it writes, and a child process inherits the streams of the protocol.
    repeated with its key.
 4. A server without a supervisor is outside the supported use, and the documentation says so before the first example.
 
-## Settled in Slice M1
+## Original Slice M1 implementation (historical)
 
 - The reference supervisor is in the package: `Supervisor`, and the command `mcp-supervise` that a client starts in the
   place of the server. It has no default for a limit.
@@ -40,6 +41,69 @@ it writes, and a child process inherits the streams of the protocol.
   of util-linux can, in front of the command of the server, and the documentation shows it there. Without it, a server
   whose supervisor is killed ends after the call that it serves, and a call that never ends stays.
 
+## Accepted refinement: acknowledged writing epochs
+
+The second adversarial review of revision `34290d9101a16ad9e61cd44c7bcb24662feb2185` found
+that a fast-exiting writer of 4,096 bytes was reported as Finished in eight of eight runs
+against a 128-byte limit. The one-way pulse cannot identify when the two output pipes
+cross message boundaries: 96 + 96 valid bytes and 160 + 32 invalid bytes can produce
+the same 192 identical bytes and the pulse sequence `1010`. Reordering polls is not a
+solution. See the [review record](../quality/M1-RUNTIME.md#second-review-of-supervision).
+
+The following constraints supersede the original one-way pulse; R09 and the public MCP
+stdio wire format remain unchanged.
+
+1. The supervisor continues to forward opaque bytes. A private, versioned, bidirectional
+   control channel between the server and its supervisor identifies each writing epoch.
+   It is not an MCP transport or an authorization mechanism.
+2. The server starts no call or output for that call until it receives the corresponding
+   begin acknowledgement. It starts no following call until the corresponding end
+   acknowledgement. The host acknowledges the end only after synchronous writers have
+   quiesced, both output pipes have been drained to nonblocking exhaustion, every byte
+   has been accounted for, and any buffered delivery is within its bounded policy.
+3. Startup, idle, beginning, active, ending and closed are distinct control states.
+   Unexpected, duplicate, stale, truncated or out-of-order transitions, EOF in an active
+   epoch, protocol mismatch or missing acknowledgement terminate supervision as a failure.
+   A clean exit checks the final drain. Startup and idle output are bounded separately,
+   not charged by resetting an active epoch.
+4. A single monotonic call deadline includes active execution and end/drain. Startup
+   and acknowledgements are bounded. A quiet connected client does not consume a call
+   deadline. Idle memory, process and output limits remain enforced. Backpressure
+   must not grow unbounded memory, extend the deadline or cause false success.
+5. The cooperative call must have no undrained independent writer at the end boundary.
+   The reference supervisor rejects an ending boundary with a tracked surviving writer
+   sharing the server output streams unless its streams are independently isolated by
+   a governed adapter. No following call may be admitted under an ambiguous boundary.
+   The existing process-discovery limitations remain. Kernel isolation is required
+   against adversarial tools and escaped descendants; user-space polling is not a
+   security sandbox.
+6. The server and reference supervisor upgrade together. Version mismatches, including
+   the legacy pulse, fail closed; a legacy process is not R09-admitted by silently
+   switching accounting modes. The existing public MCP compatibility profile is preserved.
+7. Account both stdout and stderr against the configured per-epoch limit before forwarding
+   excess bytes. A failed epoch terminates the process tree with an accurate failure
+   cause and preserves ADR-005 reconciliation and idempotency semantics. It does not
+   permit automatic repetition of an uncertain external effect.
+
+The research prototype passed 270 process-pipe and backpressure controls. A separate
+16-run forked-process witness showed that a surviving writer can write after an empty
+pipe check and before acknowledgement. A handshake by itself is therefore insufficient.
+
+### Acceptance before C6 or M1 can be admitted
+
+- Distinguish 96 + 96 (success) from 160 + 32 (failure), 128 from 129, combined stdout
+  and stderr, repeated epochs, incomplete active EOF, and final idle output.
+- Exercise real blocked downstream delivery, bounded startup and end acknowledgement,
+  stale/mismatched/duplicate/missing control events and version incompatibility. Failure
+  must prevent further dispatch and terminate tracked processes.
+- Exercise surviving child writers before and after the boundary, isolated streams,
+  final tails, cancellation, health failures, quiet idle clients and restart/replay.
+- Run the official DevKit gates, positive/negative controls, fault injection and
+  differential tests in PHP 8.4 and 8.5. Measure latency and instruction cost against
+  the existing profile. Preserve existing limits and evidence requirements.
+- Keep C6 and M1 in review until the production implementation and independent
+  acceptance evidence satisfy the criteria. The standalone prototype is not admission.
+
 ## Consequences
 
 - The slice is not finished without a reference supervisor, and one test for each limit that makes it act.
@@ -49,6 +113,10 @@ it writes, and a child process inherits the streams of the protocol.
 ## Alternatives Considered
 
 - **Only the cooperative deadline.** Rejected: one tool that never asks would stop the server for good.
+- **Keep the one-way pulse or count the entire session.** Rejected: the first loses writing
+  boundaries and the second rejects valid multi-message sessions.
+- **Parse MCP replies in the host.** Rejected: it changes the opaque transport boundary
+  and cannot attribute stderr or child output.
 - **An alarm signal inside the process.** Not enough: it covers neither memory nor writing nor child processes. A host can use it in addition.
 - **One process for each call.** Rejected for this slice: the deployment would pay a start for every call. The server
   keeps no state between calls, so nothing here prevents it later.
