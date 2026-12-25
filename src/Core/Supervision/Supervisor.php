@@ -16,8 +16,8 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  * memory, what it writes, or its child processes. PHP cannot do that from
  * inside the server.
  *
- * It passes the bytes on and reads none of them. The server says on a pipe of
- * its own when it serves a message. The client sees the end of the output, and
+ * It forwards opaque data. The server exchanges versioned acknowledgements
+ * on private control pipes before and after each output epoch. The client sees the end of the output, and
  * starts the server again when it needs it.
  *
  * This stops accidents, not attacks: a process that leaves its parent, clears
@@ -69,27 +69,36 @@ final class Supervisor
     public function run(array $command, mixed $input, mixed $output, mixed $errors): SupervisedRun
     {
         $mark = bin2hex(random_bytes(16));
-        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ProcessTree::PULSE => ['pipe', 'w']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => (string) ProcessTree::PULSE, ProcessTree::VARIABLE => $mark]);
+        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ProcessTree::PULSE => ['pipe', 'w'], 4 => ['pipe', 'r']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => (string) ProcessTree::PULSE, Pulse::ACK => '4', Pulse::LIMIT => (string) $this->limits->callMilliseconds, ProcessTree::VARIABLE => $mark]);
 
         if (!is_resource($process)) {
             throw SupervisionException::serverNotStarted();
         }
 
-        $tree = new ProcessTree(root: proc_get_status($process)['pid'], mark: $mark, pulse: fstat($pipes[ProcessTree::PULSE])['ino'] ?? null);
-        $line = new Line(input: new Flow($input, $pipes[0]), output: new Flow($pipes[1], $output), errors: new Flow($pipes[2], $errors), pulse: $pipes[ProcessTree::PULSE]);
-        $end = $this->watch(process: $process, line: $line, watch: new Watch($this->limits, $tree));
+        $tree = new ProcessTree(root: proc_get_status($process)['pid'], mark: $mark, pulse: fstat($pipes[ProcessTree::PULSE])['ino'] ?? null, outputInodes: [fstat($pipes[1])['ino'] ?? 0, fstat($pipes[2])['ino'] ?? 0]);
+        $streams = [$input, $output, $errors];
+        $blocking = array_map(static fn($stream): bool => stream_get_meta_data($stream)['blocked'], $streams);
+        $line = new Line(input: new Flow($input, $pipes[0]), output: new Flow($pipes[1], $output), errors: new Flow($pipes[2], $errors), control: new ControlPipe($pipes[ProcessTree::PULSE], $pipes[4]));
 
-        // What a tool left behind holds the streams, so it goes before the last bytes are passed on.
-        $tree->kill();
-        $status = proc_get_status($process);
+        try {
+            return $this->watch(process: $process, line: $line, watch: new Watch($this->limits, $tree), tree: $tree);
+        } finally {
+            $tree->kill();
 
-        if ($end === SupervisedEnd::Finished) {
-            $line->drain($this->limits->callMilliseconds);
+            if ($line->inputClosed()) {
+                unset($pipes[0]);
+            }
+
+            foreach ($pipes as $pipe) {
+                fclose($pipe);
+            }
+
+            proc_close($process);
+
+            foreach ($streams as $index => $stream) {
+                stream_set_blocking($stream, $blocking[$index]);
+            }
         }
-
-        proc_close($process);
-
-        return new SupervisedRun($end, $end === SupervisedEnd::Finished ? $status['exitcode'] : null);
     }
 
     /** Ends the server as soon as it can, for a host that was told to stop. */
@@ -101,26 +110,122 @@ final class Supervisor
     /**
      * @param resource $process
      */
-    private function watch(mixed $process, Line $line, Watch $watch): SupervisedEnd
+    private function watch(mixed $process, Line $line, Watch $watch, ProcessTree $tree): SupervisedRun
     {
-        while (proc_get_status($process)['running']) {
-            $line->move($watch->pause());
+        $boundary = new EpochBoundary();
+        $exit = null;
 
-            if ($watch->pulse($line->pulse())) {
-                $line->reset();
+        while (true) {
+            $status = proc_get_status($process);
+
+            if (!$status['running'] && $exit === null) {
+                $exit = $status['exitcode'];
+                $watch->begin();
+                $tree->kill();
             }
 
-            $end = match (true) {
-                $this->stopped => SupervisedEnd::Stopped,
-                $line->isBroken() => SupervisedEnd::ClientGone,
-                default => $watch->passed($line->written()),
-            };
+            $end = $this->cycle(line: $line, watch: $watch, boundary: $boundary, tree: $tree);
 
             if ($end !== null) {
-                return $end;
+                return new SupervisedRun($end, null);
+            }
+
+            if ($line->control()->closed() || $exit !== null) {
+                $watch->begin();
+            }
+
+            if ($exit !== null && $this->drained($line)) {
+                return $boundary->isClosed()
+                    ? new SupervisedRun(SupervisedEnd::Finished, $exit)
+                    : new SupervisedRun(SupervisedEnd::Control, null);
             }
         }
+    }
 
-        return SupervisedEnd::Finished;
+    private function drained(Line $line): bool
+    {
+        return $line->isOver() && $line->control()->closed();
+    }
+
+    private function cycle(Line $line, Watch $watch, EpochBoundary $boundary, ProcessTree $tree): ?SupervisedEnd
+    {
+        $line->move($watch->pause());
+        $end = $this->check($line, $watch);
+
+        if ($end !== null) {
+            return $end;
+        }
+
+        $record = $line->control()->take();
+
+        if ($record !== null) {
+            if (!$boundary->accept($record)) {
+                return SupervisedEnd::Control;
+            }
+            $watch->begin();
+        }
+
+        if ($line->control()->broken()) {
+            return SupervisedEnd::Control;
+        }
+
+        if ($line->control()->closed() && !$boundary->close()) {
+            return SupervisedEnd::Control;
+        }
+
+        $line->flush();
+        $end = $this->check($line, $watch);
+
+        return $end ?? ($boundary->pending() === '' ? null : $this->acknowledge(line: $line, watch: $watch, boundary: $boundary, tree: $tree));
+    }
+
+    private function acknowledge(Line $line, Watch $watch, EpochBoundary $boundary, ProcessTree $tree): ?SupervisedEnd
+    {
+        if (!$line->quiescent()) {
+            return $this->check($line, $watch);
+        }
+
+        $members = $tree->members();
+        $end = $watch->inspect($members);
+
+        if ($end !== null) {
+            return $end;
+        }
+
+        if ($tree->hasOutputWriter($members)) {
+            return $this->check($line, $watch) ?? SupervisedEnd::Control;
+        }
+
+        if (!$line->quiescent()) {
+            return $this->check($line, $watch);
+        }
+
+        $end = $this->check($line, $watch);
+
+        if ($end !== null) {
+            return $end;
+        }
+
+        if (!$line->control()->acknowledge($boundary->pending())) {
+            return SupervisedEnd::Control;
+        }
+
+        $boundary->acknowledged();
+        $line->reset();
+
+        if ($boundary->isIdle()) {
+            $watch->idle();
+        }
+
+        return null;
+    }
+
+    private function check(Line $line, Watch $watch): ?SupervisedEnd
+    {
+        return match (true) {
+            $this->stopped => SupervisedEnd::Stopped,
+            $line->isBroken() => SupervisedEnd::ClientGone,
+            default => $watch->passed($line->written()),
+        };
     }
 }

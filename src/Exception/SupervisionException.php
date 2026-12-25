@@ -44,6 +44,11 @@ final class SupervisionException extends RuntimeException implements McpExceptio
         return new self('The supervisor needs the PHP extension pcntl: without it, whoever ends the supervisor leaves the server running.');
     }
 
+    public static function invalidControl(): self
+    {
+        return new self('The private supervision channel failed its acknowledged epoch protocol.');
+    }
+
     public static function serverNotStarted(): self
     {
         return new self('The command of the server could not be started.');

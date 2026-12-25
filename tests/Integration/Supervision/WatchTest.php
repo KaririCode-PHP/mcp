@@ -106,19 +106,18 @@ final class WatchTest extends TestCase
         usleep(70_000);
         self::assertSame(SupervisedEnd::Time, $watch->passed(0), 'before its first pulse it is starting');
 
-        self::assertFalse($watch->pulse('0'));
+        $watch->idle();
         self::assertNull($watch->passed(0), 'nothing is served');
-        self::assertTrue($watch->pulse('1'));
+        $watch->begin();
         self::assertNull($watch->passed(0));
         usleep(40_000);
-        self::assertTrue($watch->pulse('01'), 'another message');
-        usleep(40_000);
-        self::assertNull($watch->passed(0));
-        self::assertFalse($watch->pulse(''));
+        $watch->begin();
         usleep(30_000);
-        self::assertSame(SupervisedEnd::Time, $watch->passed(0));
-        self::assertTrue($watch->pulse('010'));
+        self::assertSame(SupervisedEnd::Time, $watch->passed(0), 'end/drain does not reset the call deadline');
+        $watch->idle();
         self::assertNull($watch->passed(0));
+        $watch->begin();
+        self::assertNull($watch->passed(0), 'a subsequent acknowledged call has its own deadline');
     }
 
     #[Test]
@@ -143,14 +142,14 @@ final class WatchTest extends TestCase
     public function aWatchPausesBetweenTwoLooks(): void
     {
         $watch = $this->watch(processes: 1);
-        $watch->pulse('0');
+        $watch->idle();
         self::assertNull($watch->passed(0));
         self::assertGreaterThan(500_000, $watch->pause());
         self::assertLessThanOrEqual(1_000_000, $watch->pause());
 
-        $watch->pulse('1');
+        $watch->begin();
         self::assertSame(10_000, $watch->pause());
-        $watch->pulse('0');
+        $watch->idle();
         self::assertLessThanOrEqual(50_000, $watch->pause(), 'what a message left behind is looked for soon');
     }
 
@@ -161,7 +160,8 @@ final class WatchTest extends TestCase
         fwrite($input, "hello\n");
         rewind($input);
 
-        $run = new Supervisor(self::limits())->run(['sh', '-c', 'read line; echo "$line back"; echo log >&2; exit 3'], $input, $output, $errors);
+        $code = 'require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . '; $pulse=\KaririCode\Mcp\Core\Codec\Pulse::toSupervisor(); $pulse->idle(); $pulse->busy(); echo trim(fgets(STDIN)) . " back\n"; fwrite(STDERR, "log\n"); $pulse->idle(); exit(3);';
+        $run = new Supervisor(self::limits())->run([PHP_BINARY, '-r', $code], $input, $output, $errors);
 
         rewind($output);
         rewind($errors);

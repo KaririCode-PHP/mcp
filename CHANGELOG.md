@@ -5,6 +5,12 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Correct supervised writing-limit accounting using private acknowledged epochs (ADR-006).
+  Both output pipes are bounded before delivery, including final drain; incompatible or
+  malformed private controls and surviving shared writers fail closed. The server and
+  supervisor must upgrade together. Public MCP framing and durable idempotency are unchanged.
+
+
 ### Added
 
 - Serve the registered tools of an application over stdio, in the revision

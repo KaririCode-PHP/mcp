@@ -55,12 +55,17 @@ final class StdioServer implements Connection
      */
     public function run(Closure $healthy, Pulse $pulse = new Pulse()): void
     {
-        while (!$this->abandoned && !$this->ended && ($line = $this->next($pulse)) !== null) {
+        $pulse->idle();
+
+        while (!$this->abandoned && !$this->ended && ($line = $this->next()) !== null) {
+            $pulse->busy();
             $message = $this->read($line);
 
             if ($message !== null) {
                 $this->serve($message, $healthy);
             }
+
+            $pulse->idle();
         }
 
         if ($this->abandoned) {
@@ -93,13 +98,9 @@ final class StdioServer implements Connection
      * The next line, from those that wait or from the input. The supervisor
      * counts the time of a message from here, its reading included.
      */
-    private function next(Pulse $pulse): ?Frame
+    private function next(): ?Frame
     {
-        $pulse->idle();
-        $line = $this->inbox->take() ?? $this->frames->wait();
-        $pulse->busy();
-
-        return $line;
+        return $this->inbox->take() ?? $this->frames->wait();
     }
 
     /**

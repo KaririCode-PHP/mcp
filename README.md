@@ -227,8 +227,11 @@ and there `setpriv` helps, of util-linux: Linux then ends the server with its su
 | `--written-mib` | What they write to standard output and standard error while one message is served |
 | `--processes` | The child processes that live at once |
 
-The server tells the supervisor when it serves a message. A server that is not of this package never does, so it would
-have the time of one message for its whole life.
+The private, versioned control channel acknowledges startup and the beginning and end of each writing epoch. The
+server cannot start the next call until both output streams have drained and the current epoch has been accounted
+for. Startup, idle and final drain are bounded separately. A blocked client retains the active deadline; an
+incompatible legacy supervisor or server is rejected. A tracked surviving child that shares a writable output
+descriptor prevents acknowledgement. These controls do not change the public MCP wire format.
 
 A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
 output and starts the server again. An effect either committed with its key or did not happen, so the call can be
