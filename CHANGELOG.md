@@ -82,6 +82,10 @@ for released APIs and Conventional Commits.
 
 ### Changed
 
+- Adopt the signed, admitted DevKit 1.14.0 and its first-party E-099
+  cognitive complexity checks without weakening the existing thresholds.
+  Remove the abandoned cognitive complexity tool from the engineering lock.
+
 - Refine ADR-006 to require acknowledged, bounded writing epochs and quiescent
   writers. A second review reproduced a writing-limit bypass; C6 is not admitted.
   This is a normative decision, not a runtime correction or release.
