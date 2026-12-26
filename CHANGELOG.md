@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Recheck the invocation deadline around the transactional idempotency claim.
+  A request that becomes late while waiting for the database neither dispatches nor
+  replays a result; a newly acquired claim is rolled back, not left unknown.
+
 - Bound pending idle output delivery by the configured supervision deadline. A quiet
   connection remains unlimited and delivered idle bytes retain their separate epoch accounting.
 

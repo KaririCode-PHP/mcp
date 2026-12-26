@@ -38,6 +38,7 @@ enum McpCode: int implements ErrorCode
     case InvalidResult = 5621;
     case StreamsTaken = 5640;
     case KeyNotKept = 5660;
+    case DispatchDeadline = 5661;
     case Supervision = 5680;
 
     #[Override]

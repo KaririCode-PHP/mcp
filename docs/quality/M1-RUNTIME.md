@@ -117,6 +117,24 @@ It does not charge a quiet idle interval or reset the writing-limit accounting. 
 conformance tests exercise stdout and stderr backpressure as well as successful idle
 delivery followed by a quiet interval and another admitted epoch. C6 remains in review.
 
+## Deadline after a transactional claim (additional adversarial review)
+
+At revision `c0a7529`, a SQLite writer held its transaction for 750 ms while a
+second MCP caller had a 100 ms invocation limit. The second call returned a
+successful result after waiting on the idempotency claim. Independent acquired
+and replayed claim controls failed too. ADR-006 says the package starts nothing
+after the cooperative deadline, and checking it before the adapter alone did
+not enforce this rule.
+
+The adapter checks time before opening a transaction, before claiming, and
+after the database returns the claim. A late acquired claim is rolled back;
+existing stored results are not materialized after the deadline. The internal
+abort uses the official DeadlineExceeded exception family and is converted to
+a normal late result only after rollback. A rollback failure propagates instead
+of masquerading as a refusal. A timely repetition can use the same key; it runs
+the effect once if the earlier late claim was rolled back. These are runtime
+development controls, not independent C6/R09 admission.
+
 ## What changed from the entry gate
 
 | The gate said | The slice has | Why |

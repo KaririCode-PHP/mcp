@@ -6,8 +6,10 @@ namespace KaririCode\Mcp\Tests\Unit\Exception;
 
 use Closure;
 use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\DeadlineExceeded;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Exception\Validation;
+use KaririCode\Mcp\Exception\DispatchDeadlineException;
 use KaririCode\Mcp\Exception\InvalidLimitException;
 use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\Exception\InvalidToolException;
@@ -61,6 +63,7 @@ final class McpCodeTest extends TestCase
         yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Runtime::class];
         yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Runtime::class];
         yield 'a supervisor without signals' => [static fn(): McpException => SupervisionException::signalsNotSupported(), McpCode::Supervision, Runtime::class];
+        yield 'a late claim' => [static fn(): McpException => DispatchDeadlineException::beforeDispatch(), McpCode::DispatchDeadline, DeadlineExceeded::class];
         yield 'a claim' => [static fn(): McpException => KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
     }
 

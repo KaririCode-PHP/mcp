@@ -7,8 +7,9 @@ namespace KaririCode\Mcp\ValueObject;
 use KaririCode\Mcp\Enum\CallOutcome;
 
 /**
- * What an EffectHandler found under the key of an operation. Four answers, as
- * ADR-005 lists them, and only the first one has a result.
+ * What an EffectHandler found under the key of an operation. Only an answered
+ * claim carries a result; a late invocation returns no information about the
+ * key and does not leave a newly acquired claim behind.
  *
  * Preconditions: none.
  *
@@ -21,7 +22,7 @@ use KaririCode\Mcp\Enum\CallOutcome;
  *     Recorded::stored($result);   // it ran now, or before with the same request
  *     Recorded::unknown();         // it was cut off, and nobody settled it yet
  *
- * References: ADR-005.
+ * References: ADR-005, ADR-006.
  *
  * @api
  */
@@ -48,6 +49,12 @@ final readonly class Recorded
     public static function unknown(): self
     {
         return new self(CallOutcome::Unknown);
+    }
+
+    /** The invocation expired before its effect or stored result was used. */
+    public static function late(): self
+    {
+        return new self(CallOutcome::Late);
     }
 
     /** The key belongs to another request. */

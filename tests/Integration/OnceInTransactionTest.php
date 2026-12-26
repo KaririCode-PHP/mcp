@@ -8,6 +8,9 @@ use Closure;
 use KaririCode\Idempotency\Contract\TransactionalStore;
 use KaririCode\Idempotency\Core\Idempotency;
 use KaririCode\Idempotency\Core\Store\InMemoryStore;
+use KaririCode\Idempotency\Exception\StoreUnavailableException;
+use KaririCode\Idempotency\ValueObject\Entry;
+use KaririCode\Mcp\Enum\CallOutcome;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
 use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
@@ -16,9 +19,11 @@ use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Invoice;
 use KaririCode\Mcp\Tests\Support\InvoiceMissing;
 use KaririCode\Mcp\Tests\Support\NewInvoice;
+use KaririCode\Mcp\Tests\Support\Program;
 use KaririCode\Mcp\Tests\Support\StuckTransaction;
 use KaririCode\Mcp\ValueObject\Budget;
 use KaririCode\Mcp\ValueObject\Invocation;
+use KaririCode\Mcp\ValueObject\Limits;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Mcp\ValueObject\Recorded;
 use PHPUnit\Framework\Attributes\Group;
@@ -63,6 +68,121 @@ final class OnceInTransactionTest extends TestCase
         }
 
         self::assertSame([1, 0], [$desk->openInvoice->runs, $desk->rows('invoices')]);
+    }
+
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function nothingIsClaimedAfterTheDeadline(bool $waitForTransaction): void
+    {
+        $desk = new Desk();
+        $store = self::createMock(TransactionalStore::class);
+        $store->expects(self::never())->method('claim');
+        $budget = Budget::of($waitForTransaction ? 100 : 0, 1_000);
+        $entered = false;
+        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), static function (Closure $work) use ($desk, $budget, &$entered): Recorded {
+            $entered = true;
+            while (!$budget->isOver()) {
+                usleep(1_000);
+            }
+
+            return $desk->store->transactional($work);
+        });
+
+        $result = $handler->handle(new NewInvoice('Bia', 2500), self::operation(Caller::of(), budget: $budget));
+        self::assertSame(CallOutcome::Late, $result->outcome);
+        self::assertSame($waitForTransaction, $entered);
+        self::assertSame([0, 0, 0], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+        self::assertFalse($desk->pdo->inTransaction());
+    }
+
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function aClaimThatReturnsAfterTheDeadlineDoesNotDispatchOrReplay(bool $replay): void
+    {
+        $desk = new Desk();
+        $input = new NewInvoice('Bia', 2500);
+        $caller = Caller::of();
+        $normal = new OnceInTransaction($desk->openInvoice, $desk->idempotency, $desk->store->transactional(...));
+
+        if ($replay) {
+            self::assertSame(CallOutcome::Answered, $normal->handle($input, self::operation($caller))->outcome);
+        }
+
+        $budget = Budget::of(100, 1_000);
+        $store = self::createMock(TransactionalStore::class);
+        $store->expects(self::once())->method('claim')->willReturnCallback(static function (string $key, Entry $pending, int $lockSeconds) use ($desk, $budget): ?Entry {
+            while (!$budget->isOver()) {
+                usleep(1_000);
+            }
+
+            return $desk->store->claim($key, $pending, $lockSeconds);
+        });
+        $store->method('complete')->willReturnCallback($desk->store->complete(...));
+        $slow = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...));
+
+        $result = $slow->handle($input, self::operation($caller, budget: $budget));
+
+        self::assertSame(CallOutcome::Late, $result->outcome);
+        self::assertNull($result->result);
+        self::assertSame([$replay ? 1 : 0, $replay ? 1 : 0, $replay ? 1 : 0], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+        self::assertFalse($desk->pdo->inTransaction());
+
+        self::assertSame(CallOutcome::Answered, $normal->handle($input, self::operation($caller))->outcome);
+        self::assertSame([1, 1, 1], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+    }
+
+    #[Test]
+    public function aDeadlineAbortWithFailedRollbackDoesNotReportARefusal(): void
+    {
+        $desk = new Desk(connection: StuckTransaction::class);
+        $budget = Budget::of(100, 1_000);
+        $store = self::createMock(TransactionalStore::class);
+        $store->expects(self::once())->method('claim')->willReturnCallback(static function (string $key, Entry $pending, int $lockSeconds) use ($desk, $budget): ?Entry {
+            while (!$budget->isOver()) {
+                usleep(1_000);
+            }
+
+            return $desk->store->claim($key, $pending, $lockSeconds);
+        });
+        $handler = new OnceInTransaction($desk->openInvoice, new Idempotency($store), $desk->store->transactional(...));
+
+        try {
+            $handler->handle(new NewInvoice('Bia', 2500), self::operation(Caller::of(), budget: $budget));
+            self::fail('A failed rollback must not be translated into a late result.');
+        } catch (StoreUnavailableException) {
+            self::assertTrue($desk->pdo->inTransaction(), 'the host must stop serving requests');
+            self::assertSame([0, 0], [$desk->openInvoice->runs, $desk->rows('invoices')]);
+        }
+    }
+
+    #[Test]
+    public function aRealSqliteWriterCanDelayAnOperationPastItsDeadline(): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'mcp-lock-');
+        $desk = new Desk(database: 'sqlite:' . $file, limits: new Limits(callMilliseconds: 100));
+        $peer = new Program([PHP_BINARY, '-r', <<<'PHP'
+            $pdo = new PDO("sqlite:" . $argv[1]);
+            $pdo->exec("BEGIN IMMEDIATE");
+            fwrite(STDOUT, "locked\n");
+            usleep(750000);
+            $pdo->exec("COMMIT");
+            PHP, $file]);
+
+        try {
+            self::assertSame('locked', $peer->line());
+            $answer = $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
+            self::assertTrue($answer->isRefusal());
+            self::assertSame(CallOutcome::Late->text(), $answer->text());
+            self::assertSame([0, 0, 0], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+            self::assertSame(['late'], $desk->log->outcomes());
+            self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
+            self::assertSame([1, 1, 1], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+        } finally {
+            $peer->end();
+            unlink($file);
+        }
     }
 
     /**
@@ -150,8 +270,8 @@ final class OnceInTransactionTest extends TestCase
         self::assertNull(self::operation(Caller::of(), resultBytes: 10)->stored('{"id":1,"customer":"Bia","total":2500}'));
     }
 
-    private static function operation(Caller $caller, int $resultBytes = 1_000): Operation
+    private static function operation(Caller $caller, int $resultBytes = 1_000, ?Budget $budget = null): Operation
     {
-        return new Operation('open_invoice', Desk::KEY, str_repeat('0', 64), new Invocation($caller, Budget::of(5_000, $resultBytes)), TypedObject::of(Invoice::class));
+        return new Operation('open_invoice', Desk::KEY, str_repeat('0', 64), new Invocation($caller, $budget ?? Budget::of(5_000, $resultBytes)), TypedObject::of(Invoice::class));
     }
 }
