@@ -11,6 +11,7 @@ use KaririCode\Mcp\Core\Codec\Protocol;
 use KaririCode\Mcp\Core\Codec\StdioServer;
 use KaririCode\Mcp\Core\Codec\ToolSet;
 use LogicException;
+use PHPUnit\Framework\Assert;
 
 /**
  * The codec alone, over any set of tools.
@@ -67,6 +68,26 @@ final readonly class Talk
         $file = tmpfile();
 
         return $file === false ? throw new LogicException('There is no temporary file.') : $file;
+    }
+
+    /**
+     * Read synchronous fixture output only after a bounded readiness assertion.
+     * A missing output is a failed assertion, not an unbounded fixture wait.
+     * The production stream's blocking mode and deadline are unchanged.
+     *
+     * @param resource $stream
+     * @param positive-int $length
+     */
+    public static function readExpected(mixed $stream, int $length): string
+    {
+        $read = [$stream];
+        $write = null;
+        $except = null;
+        Assert::assertSame(1, stream_select(read: $read, write: $write, except: $except, seconds: 1), 'The expected fixture output was not ready.');
+        $bytes = fread($stream, $length);
+        Assert::assertIsString($bytes);
+
+        return $bytes;
     }
 
     /**

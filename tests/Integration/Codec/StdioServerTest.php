@@ -109,7 +109,7 @@ final class StdioServerTest extends TestCase
         self::assertGreaterThanOrEqual(200, $milliseconds);
         self::assertLessThan(5_000, $milliseconds);
         self::assertSame(['MCP client gone'], array_column($talk->log->all, 'message'));
-        self::assertGreaterThan(0, strlen((string) fread($client, 8_192)), 'what fitted was written');
+        self::assertGreaterThan(0, strlen(Talk::readExpected($client, 8_192)), 'what fitted was written');
     }
 
     #[Test]

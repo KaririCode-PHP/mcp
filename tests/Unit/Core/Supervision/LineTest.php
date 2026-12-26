@@ -31,7 +31,7 @@ final class LineTest extends TestCase
         fwrite($beat, '1H0000000000');
         self::moved($line);
 
-        self::assertSame(['question', 'answer'], [fread($server, 100), fread($reader, 100)]);
+        self::assertSame(['question', 'answer'], [Talk::readExpected($server, 100), Talk::readExpected($reader, 100)]);
         rewind($errors);
         self::assertSame('log', stream_get_contents($errors));
         self::assertSame(['1H0000000000', null], [$line->control()->take(), $line->control()->take()]);
@@ -41,7 +41,7 @@ final class LineTest extends TestCase
 
         fclose($client);
         self::moved($line);
-        self::assertSame('', fread($server, 1), 'the end of the input reaches the server');
+        self::assertSame('', Talk::readExpected($server, 1), 'the end of the input reaches the server');
         self::assertTrue(feof($server));
         self::assertFalse($line->isBroken());
 
@@ -49,7 +49,7 @@ final class LineTest extends TestCase
         fclose($answers);
         fclose($log);
         self::moved($line);
-        self::assertSame('last words', fread($reader, 100));
+        self::assertSame('last words', Talk::readExpected($reader, 100));
 
         fclose($reader);
     }

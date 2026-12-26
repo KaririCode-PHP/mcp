@@ -25,7 +25,7 @@ final class ControlPipeTest extends TestCase
         $control->read();
         self::assertSame('1H0000000000', $control->take());
         self::assertTrue($control->acknowledge('1h0000000000'));
-        self::assertSame('1h0000000000', fread($peer, 12));
+        self::assertSame('1h0000000000', Talk::readExpected($peer, 12));
         fclose($writer);
         $control->read();
         self::assertTrue($control->closed());

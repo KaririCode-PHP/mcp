@@ -65,15 +65,15 @@ final class PulseTest extends TestCase
         $pulse->idle();
 
         self::assertTrue($pulse->isWatched());
-        self::assertSame('1H0000000000', fread($sent, 12));
+        self::assertSame('1H0000000000', Talk::readExpected($sent, 12));
 
         fwrite($answers, '1b0000000001');
         $pulse->busy();
-        self::assertSame('1B0000000001', fread($sent, 12));
+        self::assertSame('1B0000000001', Talk::readExpected($sent, 12));
 
         fwrite($answers, '1e0000000001');
         $pulse->idle();
-        self::assertSame('1E0000000001', fread($sent, 12));
+        self::assertSame('1E0000000001', Talk::readExpected($sent, 12));
     }
 
     #[Test]

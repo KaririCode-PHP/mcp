@@ -127,6 +127,16 @@ final class ShapeTest extends TestCase
         self::assertSame("in does not match {$pattern}", $shape->broken(substr($text, 1) . '!', 'in'));
     }
 
+    #[Test]
+    public function theFallbackPatternStaysAnchored(): void
+    {
+        $pattern = '^(?:(?:(?:(?:a|b)|c)|d)|e)+$';
+        $shape = Shape::text(pattern: $pattern);
+        $text = str_repeat('a', 4_000) . '!' . str_repeat('a', 5_999);
+
+        self::assertSame("in does not match {$pattern}", $shape->broken($text, 'in'));
+    }
+
     /**
      * PCRE keeps something for each repetition of a group, and gives up on a
      * text that is too long for that. So the schema says how long it can be.

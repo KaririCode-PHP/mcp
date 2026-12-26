@@ -5,6 +5,11 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Bound expected synchronous fixture reads and exercise multi-piece writes through
+  real socket backpressure, with a regular-file positive control. Missing output
+  becomes an assertion failure rather than a fixture wait. Verify that PCRE
+  fallback retains the original anchored pattern. Runtime and gate limits are unchanged.
+
 - Adopt the signed and attested DevKit 1.13.0 and the Specification 4.10.0
   development baseline, without advancing the declared conformity or weakening any gate.
 
