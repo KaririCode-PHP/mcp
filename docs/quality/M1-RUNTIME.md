@@ -106,6 +106,17 @@ The previous failure and the candidate's local tests do not constitute
 independent acceptance. C6/R09 stays FAIL until the complete candidate evidence
 and review are admitted.
 
+## Idle delivery correction (additional adversarial review)
+
+A separately framed, acknowledged idle peer wrote four bytes to a blocked downstream
+socket and remained alive for 1.2 seconds. On source `14fe02e` a supervisor with a
+300 ms call limit reported Time only after 1,513 ms (the peer exited before the host
+started its final-drain deadline). The correction begins a bounded delivery period when
+idle output becomes pending and clears it only after delivery and deadline checking.
+It does not charge a quiet idle interval or reset the writing-limit accounting. The
+conformance tests exercise stdout and stderr backpressure as well as successful idle
+delivery followed by a quiet interval and another admitted epoch. C6 remains in review.
+
 ## What changed from the entry gate
 
 | The gate said | The slice has | Why |

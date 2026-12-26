@@ -62,20 +62,7 @@ final class EpochTest extends TestCase
     #[Test]
     public function aBlockedClientPreventsASecondDispatch(): void
     {
-        [$output, $peer] = Talk::pair();
-        stream_set_blocking($output, false);
-        $filled = 0;
-
-        while ($filled < 4_194_304) {
-            $written = @fwrite($output, str_repeat('x', 65_536));
-            if ($written === false || $written === 0) {
-                break;
-            }
-            $filled += $written;
-        }
-
-        self::assertGreaterThan(0, $filled);
-        self::assertLessThan(4_194_304, $filled);
+        [$output, $peer] = self::blockedOutput();
         $marker = tempnam(sys_get_temp_dir(), 'mcp-epoch-');
         self::assertNotFalse($marker);
 
@@ -90,6 +77,79 @@ final class EpochTest extends TestCase
             fclose($output);
             fclose($peer);
         }
+    }
+
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function blockedIdleOutputCannotWaitForTheServerToExit(bool $stderr): void
+    {
+        [$output, $peer] = self::blockedOutput();
+        $marker = tempnam(sys_get_temp_dir(), 'mcp-idle-');
+        self::assertNotFalse($marker);
+        $code = <<<'PEER'
+            $events = fopen("php://fd/3", "wb");
+            $acks = fopen("php://fd/4", "rb");
+            fwrite($events, "1H0000000000");
+            if (fread($acks, 12) !== "1h0000000000") exit(70);
+            fwrite($argv[2] === "stderr" ? STDERR : STDOUT, "idle");
+            usleep(1200000);
+            file_put_contents($argv[1], "survived");
+            PEER;
+
+        try {
+            $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code, $marker, $stderr ? 'stderr' : 'stdout'], input: Talk::file(), output: $stderr ? Talk::file() : $output, errors: $stderr ? $output : Talk::file());
+            self::assertSame(SupervisedEnd::Time, $run->end);
+            self::assertSame('', file_get_contents($marker), 'the idle delivery has its own deadline');
+        } finally {
+            unlink($marker);
+            fclose($output);
+            fclose($peer);
+        }
+    }
+
+    #[Test]
+    public function deliveredIdleOutputDoesNotConsumeAQuietIdlePeriod(): void
+    {
+        $code = <<<'PEER'
+            $events = fopen("php://fd/3", "wb");
+            $acks = fopen("php://fd/4", "rb");
+            fwrite($events, "1H0000000000");
+            if (fread($acks, 12) !== "1h0000000000") exit(70);
+            fwrite(STDOUT, str_repeat("i", 96));
+            usleep(600000);
+            fwrite($events, "1B0000000001");
+            if (fread($acks, 12) !== "1b0000000001") exit(71);
+            fwrite(STDOUT, str_repeat("a", 96));
+            fwrite($events, "1E0000000001");
+            if (fread($acks, 12) !== "1e0000000001") exit(72);
+            PEER;
+        $output = Talk::file();
+        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: $output, errors: Talk::file());
+        rewind($output);
+        self::assertSame([SupervisedEnd::Finished, 0], [$run->end, $run->exitCode]);
+        self::assertSame(str_repeat('i', 96) . str_repeat('a', 96), stream_get_contents($output));
+    }
+
+    /** @return array{resource, resource} */
+    private static function blockedOutput(): array
+    {
+        [$output, $peer] = Talk::pair();
+        stream_set_blocking($output, false);
+        $filled = 0;
+
+        while ($filled < 4_194_304) {
+            $written = @fwrite($output, str_repeat('x', 65_536));
+            if ($written === false || $written === 0) {
+                break;
+            }
+            $filled += $written;
+        }
+
+        self::assertGreaterThan(0, $filled);
+        self::assertLessThan(4_194_304, $filled);
+
+        return [$output, $peer];
     }
 
     #[Test]

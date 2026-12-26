@@ -107,7 +107,13 @@ final class Line
             }
         }
 
-        return $this->output->sink() === null && $this->errors->sink() === null;
+        return !$this->hasPendingOutput();
+    }
+
+    /** Whether downstream delivery still holds bytes. */
+    public function hasPendingOutput(): bool
+    {
+        return $this->output->sink() !== null || $this->errors->sink() !== null;
     }
 
     public function isOver(): bool

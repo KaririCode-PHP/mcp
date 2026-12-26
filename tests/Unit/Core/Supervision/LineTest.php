@@ -55,6 +55,32 @@ final class LineTest extends TestCase
     }
 
     #[Test]
+    public function pendingOutputIsSeparateFromPendingClientInput(): void
+    {
+        [$client, $input] = Talk::pair();
+        [$stdin, $server] = Talk::pair();
+        [$stdout, $answers] = Talk::pair();
+        [$stderr, $log] = Talk::pair();
+        [$pulse, $beat] = Talk::pair();
+        $line = new Line(input: new Flow($input, $stdin), output: new Flow($stdout, Talk::file()), errors: new Flow($stderr, Talk::file()), control: new ControlPipe($pulse, Talk::file()));
+
+        self::assertTrue(is_resource($server));
+        self::assertTrue(is_resource($beat));
+        self::assertFalse($line->hasPendingOutput());
+        fwrite($client, 'request');
+        $line->move(1_000);
+        self::assertFalse($line->hasPendingOutput());
+
+        foreach ([$answers, $log] as $source) {
+            fwrite($source, 'response');
+            $line->move(1_000);
+            self::assertTrue($line->hasPendingOutput());
+            self::moved($line);
+            self::assertFalse($line->hasPendingOutput());
+        }
+    }
+
+    #[Test]
     public function aClientThatIsGoneBreaksIt(): void
     {
         [$line, $answers, $reader] = self::quiet();

@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Bound pending idle output delivery by the configured supervision deadline. A quiet
+  connection remains unlimited and delivered idle bytes retain their separate epoch accounting.
+
 - Verify that early and duplicate control records preserve the pending acknowledgment across consecutive epochs.
 
 - Ignore unsolicited acknowledgments in the internal epoch state machine.
