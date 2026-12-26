@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
+
 - Recheck the invocation deadline around the transactional idempotency claim.
   A request that becomes late while waiting for the database neither dispatches nor
   replays a result; a newly acquired claim is rolled back, not left unknown.

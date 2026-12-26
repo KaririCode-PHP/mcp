@@ -11,7 +11,25 @@ state, not a release quality record. Slice M1 is in review, and nothing here adm
 | Performance | Algorithmic audit; measured lanes when a claim needs them | The audit runs in CI. There is no measurement and no claim |
 | Security | Audit of the dependencies, secret scan and applicable ASVS evidence | The first two run in CI. The [threat model](../../SECURITY.md#threat-model) names a test for each control. No ASVS review |
 | Architecture | ARFA level with its reviewer and its evidence | NOT_RUN. No level is declared |
-| Supply chain | Pinned tools and locks, verified PHAR, read-only CI, pinned actions, audit, SBOM, provenance and signed tag | All but the last two, which belong to a release |
+| Supply chain | Pinned tools and locks, verified PHAR, read-only CI, pinned actions, audit, SBOM, provenance and signed tag | Development tool provenance and existing gates; signed release admission NOT_RUN |
+
+## Development CI provenance
+
+Both DevKit-using development jobs verify the admitted DevKit 1.12.1 PHAR
+before executing it: the versioned signed tag object, exact source commit,
+PHAR and bundle digests, and the build attestation restricted to the official
+DevKit main-branch CI workflow and GitHub-hosted runners. They use a GitHub
+CLI 2.108.0 Linux amd64 archive pinned to the SHA-256 published in the official
+release asset metadata, not an ambient verifier. The archive digest is the
+reviewed bootstrap trust input, not a separate affirmation of CLI artifact
+attestation. The [official DevKit release documentation](https://github.com/KaririCode-PHP/devkit/blob/c75a510b96f5e487deff481584792ab7a89f9ca4/docs/RELEASES.md)
+explains the consumer verification process. Existing package and proof locks
+and gates remain unchanged.
+
+This change verifies engineering-tool provenance only. It does not establish
+component admission, declare ARFA or ASVS levels, supply an independent G6
+owner policy, or resolve the declared Specification 4.9.0 versus the released
+DevKit's embedded 4.8.1 mismatch.
 
 For a release, record each command, its budget, the measured values and the raw evidence in
 `docs/quality/QD-V490-COMPLIANCE.md`, with the manual reviews G2 and G3. No gate, baseline or threshold is relaxed to
