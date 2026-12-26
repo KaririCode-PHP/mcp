@@ -12,6 +12,25 @@ use PHPUnit\Framework\TestCase;
 final class EpochBoundaryTest extends TestCase
 {
     #[Test]
+    public function anAcknowledgmentWithoutAPendingRecordCannotAdvanceTheBoundary(): void
+    {
+        $boundary = new EpochBoundary();
+        $boundary->acknowledged();
+        self::assertFalse($boundary->close());
+        self::assertTrue($boundary->accept('1H0000000000'));
+        $boundary->acknowledged();
+        self::assertTrue($boundary->accept('1B0000000001'));
+        $boundary->acknowledged();
+        $boundary->acknowledged();
+        self::assertFalse($boundary->close());
+        self::assertTrue($boundary->accept('1E0000000001'));
+        $boundary->acknowledged();
+        self::assertTrue($boundary->close());
+        $boundary->acknowledged();
+        self::assertTrue($boundary->isClosed());
+    }
+
+    #[Test]
     public function onlyAcknowledgedOrderedEpochsReachCleanClose(): void
     {
         $boundary = new EpochBoundary();

@@ -53,6 +53,10 @@ final class EpochBoundary
 
     public function acknowledged(): void
     {
+        if ($this->pending === '') {
+            return;
+        }
+
         $this->state = $this->state === EpochPhase::Beginning ? EpochPhase::Active : EpochPhase::Idle;
         $this->pending = '';
     }
