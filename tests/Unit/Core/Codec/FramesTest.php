@@ -56,14 +56,22 @@ final class FramesTest extends TestCase
     #[Test]
     public function aLineIsWrittenWhole(): void
     {
-        $output = Talk::file();
+        [$reader, $output] = Talk::pair();
         $text = str_repeat('0123456789', 2_000);
+        // A mutant that does not advance its cursor must meet real backpressure
+        // instead of writing unlimited bytes to a temporary file.
+        $frames = new Frames(Talk::file(), $output, writeMilliseconds: 150);
 
-        self::assertTrue(new Frames(Talk::file(), $output)->write($text));
-        self::assertTrue(new Frames(Talk::file(), $output)->write('next'));
+        self::assertTrue($frames->write($text));
+        self::assertTrue($frames->write('next'));
 
-        rewind($output);
-        self::assertSame("{$text}\nnext\n", stream_get_contents($output));
+        fclose($output);
+        self::assertSame("{$text}\nnext\n", stream_get_contents($reader));
+
+        $file = Talk::file();
+        self::assertTrue(new Frames(Talk::file(), $file)->write('file'));
+        rewind($file);
+        self::assertSame("file\n", stream_get_contents($file));
     }
 
     #[Test]
@@ -88,6 +96,6 @@ final class FramesTest extends TestCase
         $milliseconds = intdiv(hrtime(true) - $began, 1_000_000);
         self::assertGreaterThanOrEqual(150, $milliseconds);
         self::assertLessThan(1_000, $milliseconds);
-        self::assertSame('x', fread($client, 1));
+        self::assertSame('x', Talk::readExpected($client, 1));
     }
 }

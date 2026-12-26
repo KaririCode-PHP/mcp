@@ -21,6 +21,10 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
+// The oracle's stdout is JSON lines only, including when an injected defect
+// produces a PHP diagnostic (for example fractional-to-integer coercion).
+ini_set('display_errors', 'stderr');
+
 enum Currency: string
 {
     case Real = 'BRL';
@@ -245,4 +249,19 @@ foreach (PATTERNS as $index => $pattern) {
             compare($types + $index, $type, '{"text":' . text(str_repeat($part, intdiv($length, mb_strlen($part)))) . '}');
         }
     }
+}
+
+// A fixed integer type distinguishes non-integral numbers from integral JSON
+// representations independently of the random property combinations.
+final readonly class IntegerControl
+{
+    public function __construct(public int $quantity) {}
+}
+
+$number = $types + count(PATTERNS);
+$type = TypedObject::of(IntegerControl::class);
+say(type: $number, schema: CanonicalJson::of($type->schema));
+
+foreach (['0', '1', '1.0', '1e0', '1.5', '-0.5', '0.1', '"1"', 'null'] as $value) {
+    compare(number: $number, type: $type, json: '{"quantity":' . $value . '}');
 }

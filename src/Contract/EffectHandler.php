@@ -17,7 +17,10 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * A use case that already keeps its key can implement the port itself.
  *
  * Preconditions: $input is of the type that the tool was registered with; the
- * authority said yes to this very call, a repeated one included.
+ * authority said yes to this very call, a repeated one included. After any
+ * potentially blocking claim, check the invocation deadline before dispatch
+ * or replay; a late invocation must roll back any new claim and return
+ * Recorded::late() only after a successful rollback.
  *
  * Thread-safety: two processes may handle the same key at once, and one of them
  * runs the effect.
@@ -32,7 +35,7 @@ use KaririCode\Mcp\ValueObject\Recorded;
  *         return $this->database->transactional(fn(): Recorded => $this->once($input, $operation));
  *     }
  *
- * References: KC-AI-007-R08; ADR-005; ASVS 5.0 V2.3.3, V2.3.4.
+ * References: KC-AI-007-R08, R09; ADR-005, ADR-006; ASVS 5.0 V2.3.3, V2.3.4.
  *
  * @template I of object
  *

@@ -46,11 +46,13 @@ final class ProcessTree
 
     /**
      * @param int|null $pulse the inode of the pipe of the pulse
+     * @param list<int> $outputInodes
      */
     public function __construct(
         private readonly int $root,
         private readonly string $mark,
         private readonly ?int $pulse = null,
+        private readonly array $outputInodes = [],
     ) {
         $this->page = posix_sysconf(POSIX_SC_PAGESIZE);
     }
@@ -78,6 +80,62 @@ final class ProcessTree
         $this->known = $known;
 
         return array_map(fn(array $process): int => $process['pages'] * $this->page, $inside);
+    }
+
+    /**
+     * Whether a tracked surviving child can write to either output pipe.
+     * Unknown descriptor state of a still live member is not isolation.
+     *
+     * @param array<int,int> $members
+     */
+    public function hasOutputWriter(array $members): bool
+    {
+        foreach (array_keys($members) as $pid) {
+            if ($pid !== $this->root && $this->sharesOutput($pid, $this->outputInodes)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param list<int> $inodes */
+    private function sharesOutput(int $pid, array $inodes): bool
+    {
+        $directory = "/proc/{$pid}/fd";
+        $descriptors = @scandir($directory);
+
+        if ($descriptors === false) {
+            return array_key_exists($pid, $this->members());
+        }
+
+        foreach ($descriptors as $descriptor) {
+            if (ctype_digit($descriptor) && $this->writer(pid: $pid, descriptor: $descriptor, inodes: $inodes)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** @param list<int> $inodes */
+    private function writer(int $pid, string $descriptor, array $inodes): bool
+    {
+        $target = @readlink("/proc/{$pid}/fd/{$descriptor}");
+
+        if ($target === false) {
+            $entries = @scandir("/proc/{$pid}/fd");
+
+            return $entries === false ? array_key_exists($pid, $this->members()) : in_array(needle: $descriptor, haystack: $entries, strict: true);
+        }
+
+        if (preg_match(pattern: '/\Apipe:\[(\d+)\]\z/', subject: $target, matches: $found) !== 1 || !in_array(needle: (int) $found[1], haystack: $inodes, strict: true)) {
+            return false;
+        }
+
+        $info = @file_get_contents("/proc/{$pid}/fdinfo/{$descriptor}");
+
+        return $info === false || preg_match(pattern: '/^flags:\s+([0-7]+)$/m', subject: $info, matches: $flags) !== 1 || ((int) substr($flags[1], -1) & 3) !== 0;
     }
 
     /**

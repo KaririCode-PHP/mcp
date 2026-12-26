@@ -45,7 +45,10 @@ final class Flow
     public function __construct(
         private readonly mixed $from,
         private readonly mixed $to,
-    ) {}
+    ) {
+        stream_set_blocking($from, false);
+        stream_set_blocking($to, false);
+    }
 
     /**
      * @return resource|null the stream to read next, when there is room for more
@@ -65,7 +68,13 @@ final class Flow
 
     public function read(): void
     {
-        $chunk = (string) fread($this->from, self::CHUNK);
+        $chunk = @fread($this->from, self::CHUNK);
+
+        if ($chunk === false) {
+            $this->broken = true;
+
+            return;
+        }
         $this->ended = $chunk === '' && feof($this->from);
         $this->pending .= $chunk;
         $this->bytes += strlen($chunk);
@@ -74,7 +83,8 @@ final class Flow
     public function write(): void
     {
         $written = @fwrite($this->to, substr(string: $this->pending, offset: 0, length: self::PIECE));
-        $this->broken = $written === false || $written === 0;
+        $closed = $written === 0 && feof($this->to);
+        $this->broken = $written === false || $closed;
         $this->pending = $this->broken ? '' : substr($this->pending, (int) $written);
     }
 

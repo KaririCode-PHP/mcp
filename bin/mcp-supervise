@@ -55,4 +55,8 @@ if ($run->end->isLimit()) {
     fwrite(STDERR, "mcp-supervise: the server passed its limit of {$run->end->value}, so it was ended with all that it started\n");
 }
 
+if ($run->end === \KaririCode\Mcp\Enum\SupervisedEnd::Control) {
+    fwrite(STDERR, "mcp-supervise: the private supervision protocol failed; the server was ended\n");
+}
+
 exit($run->exitCode ?? 1);

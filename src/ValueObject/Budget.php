@@ -36,12 +36,15 @@ final readonly class Budget
         return new self(deadline: hrtime(true) + $milliseconds * 1_000_000, resultBytes: $resultBytes);
     }
 
+    /** @phpstan-impure Reads the monotonic clock, not an immutable value. */
     public function isOver(): bool
     {
         return hrtime(true) >= $this->deadline;
     }
 
-    /** The milliseconds that are left, for the timeout of what the tool waits for; 0 when it is over. */
+    /** The milliseconds that are left, for the timeout of what the tool waits for; 0 when it is over.
+     * @phpstan-impure
+     */
     public function milliseconds(): int
     {
         return max(0, intdiv($this->deadline - hrtime(true), 1_000_000));

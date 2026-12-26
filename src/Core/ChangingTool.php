@@ -84,8 +84,17 @@ final readonly class ChangingTool implements Tool
         return match (true) {
             !$authority->allows(caller: $invocation->caller, tool: $this->name, input: $input) => CallResult::refused(CallOutcome::NotAllowed),
             $invocation->budget->isOver() => CallResult::refused(CallOutcome::Late),
-            default => CallResult::recorded($this->handler->handle($input, $this->operation(arguments: $arguments, invocation: $invocation, key: (string) $key))),
+            default => $this->dispatch($input, $this->operation(arguments: $arguments, invocation: $invocation, key: (string) $key)),
         };
+    }
+
+    /** @param I $input */
+    private function dispatch(object $input, Operation $operation): CallResult
+    {
+        // Canonical digest construction can consume the remaining invocation time.
+        return $operation->invocation->budget->isOver()
+            ? CallResult::refused(CallOutcome::Late)
+            : CallResult::recorded($this->handler->handle($input, $operation));
     }
 
     private function operation(JsonObject $arguments, Invocation $invocation, string $key): Operation

@@ -9,8 +9,8 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
 
 /**
  * Compares a server with its limits. The time and the bytes are of the message
- * that is served, which the server tells with its pulse. Before its first pulse
- * it is starting, and that has the same time.
+ * that is served, including the acknowledged output drain. Startup has
+ * the same deadline; quiet idle has only resource and output limits.
  *
  * Preconditions: none.
  *
@@ -20,7 +20,7 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  *
  * Example:
  *
- *     $watch->pulse('0');            // the server waits for a message
+ *     $watch->idle();            // the server waits for a message
  *     $watch->passed(written: 0);    // null
  *
  * References: ADR-006.
@@ -47,23 +47,24 @@ final class Watch
         $this->since = self::now();
     }
 
-    /**
-     * Takes what the server said since the last time.
-     *
-     * @return bool whether another message began, so that its bytes are counted from here
-     *
-     * @phpstan-impure
-     */
-    public function pulse(string $states): bool
+    /** Starts a bounded transition from idle, or retains the existing deadline. */
+    public function begin(): void
     {
-        $began = str_contains($states, '1');
+        $this->since ??= self::now();
+        $this->next = min($this->next, self::now() + self::BUSY);
+    }
 
-        if ($states !== '') {
-            $this->since = str_ends_with($states, '1') ? self::now() : null;
-            $this->next = min($this->next, self::now() + self::BUSY);
-        }
+    public function idle(): void
+    {
+        $this->since = null;
+    }
 
-        return $began;
+    /** @param array<int,int> $members */
+    public function inspect(array $members): ?SupervisedEnd
+    {
+        $this->next = self::now() + ($this->since === null ? self::IDLE : self::BUSY);
+
+        return $this->resources($members);
     }
 
     /**
@@ -74,7 +75,7 @@ final class Watch
     public function passed(int $written): ?SupervisedEnd
     {
         return match (true) {
-            $this->since !== null && self::now() - $this->since > $this->limits->callMilliseconds * 1_000_000 => SupervisedEnd::Time,
+            $this->since !== null && self::now() - $this->since >= $this->limits->callMilliseconds * 1_000_000 => SupervisedEnd::Time,
             $written > $this->limits->writtenBytes => SupervisedEnd::Writing,
             default => $this->crowded(),
         };
@@ -87,7 +88,9 @@ final class Watch
      */
     public function pause(): int
     {
-        return $this->since === null ? max(0, intdiv($this->next - self::now(), 1_000)) : 10_000;
+        return $this->since === null
+            ? max(0, intdiv($this->next - self::now(), 1_000))
+            : max(0, min(10_000, intdiv($this->since + $this->limits->callMilliseconds * 1_000_000 - self::now(), 1_000)));
     }
 
     private static function now(): int
@@ -104,8 +107,12 @@ final class Watch
         }
 
         $this->next = $now + ($this->since === null ? self::IDLE : self::BUSY);
-        $members = $this->tree->members();
+        return $this->resources($this->tree->members());
+    }
 
+    /** @param array<int,int> $members */
+    private function resources(array $members): ?SupervisedEnd
+    {
         return match (true) {
             count($members) - 1 > $this->limits->processes => SupervisedEnd::Processes,
             array_sum($members) > $this->limits->memoryBytes => SupervisedEnd::Memory,

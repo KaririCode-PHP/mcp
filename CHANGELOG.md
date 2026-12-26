@@ -5,6 +5,41 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Recheck the invocation deadline after constructing the canonical request digest,
+  before entering an effect handler. The original pre-digest deadline check still
+  refuses an invocation that is already late.
+
+- Bound expected synchronous fixture reads and exercise multi-piece writes through
+  real socket backpressure, with a regular-file positive control. Missing output
+  becomes an assertion failure rather than a fixture wait. Verify that PCRE
+  fallback retains the original anchored pattern. Runtime and gate limits are unchanged.
+
+- Adopt the signed and attested DevKit 1.13.0 and the Specification 4.10.0
+  development baseline, without advancing the declared conformity or weakening any gate.
+
+- Check the optional Idempotency key format against MCP wire acceptance at both length boundaries and across all byte values.
+
+- Cover the final writable epoch, rejected rollover and clean shutdown after exhaustion.
+
+- Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
+
+- Recheck the invocation deadline around the transactional idempotency claim.
+  A request that becomes late while waiting for the database neither dispatches nor
+  replays a result; a newly acquired claim is rolled back, not left unknown.
+
+- Bound pending idle output delivery by the configured supervision deadline. A quiet
+  connection remains unlimited and delivered idle bytes retain their separate epoch accounting.
+
+- Verify that early and duplicate control records preserve the pending acknowledgment across consecutive epochs.
+
+- Ignore unsolicited acknowledgments in the internal epoch state machine.
+
+- Correct supervised writing-limit accounting using private acknowledged epochs (ADR-006).
+  Both output pipes are bounded before delivery, including final drain; incompatible or
+  malformed private controls and surviving shared writers fail closed. The server and
+  supervisor must upgrade together. Public MCP framing and durable idempotency are unchanged.
+
+
 ### Added
 
 - Serve the registered tools of an application over stdio, in the revision

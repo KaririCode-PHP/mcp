@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Tests\Unit\Core\Codec;
 
 use KaririCode\Mcp\Core\Codec\Pulse;
+use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Talk;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -15,29 +16,17 @@ final class PulseTest extends TestCase
     protected function tearDown(): void
     {
         putenv(Pulse::VARIABLE);
+        putenv(Pulse::ACK);
+        putenv(Pulse::LIMIT);
     }
 
     #[Test]
-    public function aSupervisorThatReadsNothingHoldsNobody(): void
-    {
-        [$supervisor, $server] = Talk::pair();
-        $pulse = new Pulse($server);
-
-        for ($beat = 0; $beat < 200_000; ++$beat) {
-            $pulse->busy();
-        }
-
-        $pulse->idle();
-
-        self::assertTrue($pulse->isWatched());
-        self::assertStringStartsWith('111', (string) fread($supervisor, 1_000));
-    }
-
-    #[Test]
-    public function withoutASupervisorItSaysNothing(): void
+    public function withoutASupervisorTheCodecFixtureSaysNothing(): void
     {
         $pulse = Pulse::toSupervisor();
+        $pulse->idle();
         $pulse->busy();
+        $pulse->idle();
 
         self::assertFalse($pulse->isWatched());
     }
@@ -47,18 +36,61 @@ final class PulseTest extends TestCase
     #[TestWith(['-1'])]
     #[TestWith([''])]
     #[TestWith(['99999'])]
-    public function aVariableThatNamesNoDescriptorIsNoSupervisor(string $value): void
+    #[TestWith(['2'])]
+    #[TestWith(['3'])]
+    public function anAdvertisedButIncompatibleSupervisorIsRefused(string $value): void
     {
         putenv(Pulse::VARIABLE . '=' . $value);
-
-        self::assertFalse(Pulse::toSupervisor()->isWatched());
+        $this->expectException(SupervisionException::class);
+        Pulse::toSupervisor();
     }
 
     #[Test]
-    public function theVariableNamesTheDescriptor(): void
+    #[TestWith([Pulse::ACK . '=4'])]
+    #[TestWith([Pulse::LIMIT . '=100'])]
+    public function partialAdvertisementIsNotAnUnsupervisedFixture(string $assignment): void
     {
-        putenv(Pulse::VARIABLE . '=2');
+        putenv($assignment);
+        $this->expectException(SupervisionException::class);
+        Pulse::toSupervisor();
+    }
 
-        self::assertTrue(Pulse::toSupervisor()->isWatched());
+    #[Test]
+    public function helloRequiresItsOwnAcknowledgement(): void
+    {
+        [$sent, $events] = Talk::pair();
+        [$ack, $answers] = Talk::pair();
+        fwrite($answers, '1h0000000000');
+        $pulse = new Pulse(stream: $events, ack: $ack, milliseconds: 100);
+        $pulse->idle();
+
+        self::assertTrue($pulse->isWatched());
+        self::assertSame('1H0000000000', Talk::readExpected($sent, 12));
+
+        fwrite($answers, '1b0000000001');
+        $pulse->busy();
+        self::assertSame('1B0000000001', Talk::readExpected($sent, 12));
+
+        fwrite($answers, '1e0000000001');
+        $pulse->idle();
+        self::assertSame('1E0000000001', Talk::readExpected($sent, 12));
+    }
+
+    #[Test]
+    #[TestWith(['1b0000000000'])]
+    #[TestWith(['2h0000000000'])]
+    #[TestWith(['1h0000000001'])]
+    #[TestWith(['1h0000000000x'])]
+    #[TestWith(['1h00000'])]
+    #[TestWith([''])]
+    public function untrustedOrMissingAcknowledgementStopsTheServer(string $record): void
+    {
+        [$sent, $events] = Talk::pair();
+        [$ack, $answers] = Talk::pair();
+        fwrite($answers, $record);
+        $pulse = new Pulse(stream: $events, ack: $ack, milliseconds: 50);
+
+        $this->expectException(SupervisionException::class);
+        $pulse->idle();
     }
 }

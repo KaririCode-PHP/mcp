@@ -1,6 +1,6 @@
-# The gates of KaririCode Specification 4.9.0 through DevKit, and the two proofs.
-# Actions are pinned by commit, kcode by version and SHA-256, and devkit.lock pins
-# the tools that it installs. No ARFA or ASVS level is declared (criterion C9).
+# Development gates through the admitted DevKit embedding Specification 4.10.0, and the two proofs.
+# Actions are pinned by commit, kcode by signed tag, attested source and SHA-256,
+# and devkit.lock pins the tools that it installs. No ARFA or ASVS level is declared (criterion C9).
 name: CI
 
 on:
@@ -16,8 +16,13 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  KCODE_VERSION: '1.12.1'
-  KCODE_SHA256: 'e7c564952a0228fef8ac0a44e822c047ee2dce76ae76c5fa28a7df16475c42b2'
+  GH_CLI_VERSION: '2.108.0'
+  GH_CLI_SHA256: '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e'
+  KCODE_TAG_OBJECT: 'dc82b211ad8c33d96e0dd60007defe4b4eb35d28'
+  KCODE_SOURCE_COMMIT: 'bc3bd674e5ec4aa685ead489cbe4174bf8d12015'
+  KCODE_BUNDLE_SHA256: '4ee022d1959399a0f6d206849b8ce113d790d77498372920b8a5a97d7d5b1c4e'
+  KCODE_VERSION: '1.13.0'
+  KCODE_SHA256: '5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed'
 
 jobs:
   gates:
@@ -36,11 +41,8 @@ jobs:
           tools: composer:2.11.4
       - name: Install the packages of composer.lock
         run: composer install --no-interaction --no-progress --no-plugins --no-scripts
-      - name: Install kcode, checksum verified
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo "$RUNNER_TEMP/kcode" "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode" | sha256sum -c -
-          sudo install -m 0755 "$RUNNER_TEMP/kcode" /usr/local/bin/kcode
+      - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        run: bash tools/ci/install-admitted-devkit.sh
       - name: Install the tools of devkit.lock
         run: kcode init
       - name: The Specification, with the two levels that nobody approved yet as its only failures
@@ -75,11 +77,8 @@ jobs:
           coverage: none
           tools: composer:2.11.4
       - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
-      - name: Install kcode, checksum verified
-        run: |
-          curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 --max-time 30 -fsSLo "$RUNNER_TEMP/kcode" "https://github.com/KaririCode-PHP/devkit/releases/download/v${KCODE_VERSION}/kcode.phar"
-          echo "${KCODE_SHA256}  $RUNNER_TEMP/kcode" | sha256sum -c -
-          sudo install -m 0755 "$RUNNER_TEMP/kcode" /usr/local/bin/kcode
+      - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        run: bash tools/ci/install-admitted-devkit.sh
       - run: kcode init
       - name: The three suites
         run: kcode test

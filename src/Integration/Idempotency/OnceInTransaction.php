@@ -12,6 +12,7 @@ use KaririCode\Idempotency\ValueObject\Claim;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Contract\EffectHandler;
 use KaririCode\Mcp\Contract\ToolHandler;
+use KaririCode\Mcp\Exception\DispatchDeadlineException;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Mcp\ValueObject\Recorded;
@@ -75,9 +76,17 @@ final readonly class OnceInTransaction implements EffectHandler
     #[Override]
     public function handle(object $input, Operation $operation): Recorded
     {
+        if ($operation->invocation->budget->isOver()) {
+            return Recorded::late();
+        }
+
         $scope = $this->scope($operation->invocation->caller);
 
-        return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
+        try {
+            return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
+        } catch (DispatchDeadlineException) {
+            return Recorded::late();
+        }
     }
 
     /**
@@ -85,7 +94,17 @@ final readonly class OnceInTransaction implements EffectHandler
      */
     private function once(object $input, Operation $operation, string $scope): Recorded
     {
+        if ($operation->invocation->budget->isOver()) {
+            return Recorded::late();
+        }
+
         $claim = $this->idempotency->begin(key: new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
+
+        // The database may have waited for another transaction. Do not commit
+        // a newly acquired key for an effect that never started.
+        if ($operation->invocation->budget->isOver()) {
+            throw DispatchDeadlineException::beforeDispatch();
+        }
 
         return match ($claim->outcome) {
             Outcome::Acquired => $this->run(input: $input, operation: $operation, claim: $claim),
