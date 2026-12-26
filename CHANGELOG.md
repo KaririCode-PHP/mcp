@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Adopt the signed and attested DevKit 1.13.0 and the Specification 4.10.0
+  development baseline, without advancing the declared conformity or weakening any gate.
+
 - Check the optional Idempotency key format against MCP wire acceptance at both length boundaries and across all byte values.
 
 - Cover the final writable epoch, rejected rollover and clean shutdown after exhaustion.

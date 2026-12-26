@@ -6,7 +6,7 @@
 [![Status](https://img.shields.io/badge/status-slice%20M1%20in%20review-orange)](#limits)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.9.0-blue)](https://github.com/KaririCode-PHP/specification/tree/d65c082fabee0f950452ce92a07cff472a04cc9e)
+[![Spec target](https://img.shields.io/badge/Spec%20target-4.10.0-blue)](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e)
 
 
 A Model Context Protocol server for the tools of a PHP application, over stdio: closed schemas from your own types, authorization on every call, and one effect for each key.
@@ -306,7 +306,7 @@ is `ClientSafe`, or `Internal error.`
 
 | Standard | Status |
 | --- | --- |
-| KaririCode Specification 4.9.0 | The gates of DevKit run in CI. `spec:check` fails on the two levels below, on purpose |
+| KaririCode Specification 4.10.0 target | The development gates use the admitted DevKit 1.13.0. The declared Specification remains 4.9.0 pending full review; `spec:check` reports that version difference and fails on the two undeclared levels below |
 | ARFA 1.3 | No level declared |
 | ASVS 5.0 | No level declared |
 | MCP 2026-07-28 | The [proof](proof/m0/README.md) runs the official schema, the official conformance framework and the official PHP SDK against the codec |
@@ -330,7 +330,7 @@ proof/m0/run.sh      # the codec against the official schema, framework and SDK
 proof/m1/run.sh      # the schemas against an independent validator
 ```
 
-`kcode` is [DevKit](https://github.com/KaririCode-PHP/devkit) 1.12.1. The two proofs also need Node 22, and the first one
+`kcode` is the [admitted DevKit 1.13.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.13.0). The two proofs also need Node 22, and the first one
 Python 3.10.
 
 ## Documentation

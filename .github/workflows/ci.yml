@@ -1,4 +1,4 @@
-# The gates of KaririCode Specification 4.9.0 through DevKit, and the two proofs.
+# Development gates through the admitted DevKit embedding Specification 4.10.0, and the two proofs.
 # Actions are pinned by commit, kcode by signed tag, attested source and SHA-256,
 # and devkit.lock pins the tools that it installs. No ARFA or ASVS level is declared (criterion C9).
 name: CI
@@ -18,11 +18,11 @@ concurrency:
 env:
   GH_CLI_VERSION: '2.108.0'
   GH_CLI_SHA256: '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e'
-  KCODE_TAG_OBJECT: '3cd056744d6cd06b6498ebbc518e43fb0170eb87'
-  KCODE_SOURCE_COMMIT: 'c75a510b96f5e487deff481584792ab7a89f9ca4'
-  KCODE_BUNDLE_SHA256: '8dc7e2679de1a78543bc85c398021f93846ca2a6ebbf4941b6ad40e0a8bb23b9'
-  KCODE_VERSION: '1.12.1'
-  KCODE_SHA256: 'e7c564952a0228fef8ac0a44e822c047ee2dce76ae76c5fa28a7df16475c42b2'
+  KCODE_TAG_OBJECT: 'dc82b211ad8c33d96e0dd60007defe4b4eb35d28'
+  KCODE_SOURCE_COMMIT: 'bc3bd674e5ec4aa685ead489cbe4174bf8d12015'
+  KCODE_BUNDLE_SHA256: '4ee022d1959399a0f6d206849b8ce113d790d77498372920b8a5a97d7d5b1c4e'
+  KCODE_VERSION: '1.13.0'
+  KCODE_SHA256: '5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed'
 
 jobs:
   gates:
