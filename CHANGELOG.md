@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Recheck the invocation deadline after constructing the canonical request digest,
+  before entering an effect handler. The original pre-digest deadline check still
+  refuses an invocation that is already late.
+
 - Bound expected synchronous fixture reads and exercise multi-piece writes through
   real socket backpressure, with a regular-file positive control. Missing output
   becomes an assertion failure rather than a fixture wait. Verify that PCRE
