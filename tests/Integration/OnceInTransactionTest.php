@@ -10,6 +10,7 @@ use KaririCode\Idempotency\Core\Idempotency;
 use KaririCode\Idempotency\Core\Store\InMemoryStore;
 use KaririCode\Idempotency\Exception\StoreUnavailableException;
 use KaririCode\Idempotency\ValueObject\Entry;
+use KaririCode\Idempotency\ValueObject\KeyFormat;
 use KaririCode\Mcp\Enum\CallOutcome;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
 use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
@@ -39,6 +40,23 @@ use PHPUnit\Framework\TestCase;
 final class OnceInTransactionTest extends TestCase
 {
     private const string ARGUMENTS = '{"customer":"Bia","total":2500}';
+
+    #[Test]
+    public function theWireKeyMatchesTheDefaultIdempotencyFormat(): void
+    {
+        $format = new KeyFormat();
+
+        foreach ([15, 16, 255, 256] as $length) {
+            $key = str_repeat('a', $length);
+            self::assertSame($format->accepts($key) ? $key : null, Operation::key($key));
+        }
+
+        $prefix = str_repeat('a', 15);
+        for ($byte = 0; $byte <= 255; ++$byte) {
+            $key = $prefix . chr($byte);
+            self::assertSame($format->accepts($key) ? $key : null, Operation::key($key));
+        }
+    }
 
     #[Test]
     public function aStoreThatCommitsByItselfIsRefused(): void

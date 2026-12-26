@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Check the optional Idempotency key format against MCP wire acceptance at both length boundaries and across all byte values.
+
 - Cover the final writable epoch, rejected rollover and clean shutdown after exhaustion.
 
 - Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
