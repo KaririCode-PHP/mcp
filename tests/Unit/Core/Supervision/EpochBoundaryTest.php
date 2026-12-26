@@ -12,6 +12,29 @@ use PHPUnit\Framework\TestCase;
 final class EpochBoundaryTest extends TestCase
 {
     #[Test]
+    public function aPendingAcknowledgmentSurvivesPipelinedAndRepeatedRecords(): void
+    {
+        $boundary = new EpochBoundary();
+
+        foreach (['1H0000000000', '1B0000000001', '1E0000000001', '1B0000000002', '1E0000000002'] as $record) {
+            self::assertTrue($boundary->accept($record));
+            $expected = strtolower($record);
+            self::assertSame($expected, $boundary->pending());
+            self::assertFalse($boundary->close());
+
+            foreach (['1H0000000000', '1B0000000001', '1E0000000001', '1B0000000002', '1E0000000002', '1B0000000003'] as $early) {
+                self::assertFalse($boundary->accept($early));
+                self::assertSame($expected, $boundary->pending());
+            }
+
+            $boundary->acknowledged();
+            self::assertSame('', $boundary->pending());
+        }
+
+        self::assertTrue($boundary->close());
+    }
+
+    #[Test]
     public function anAcknowledgmentWithoutAPendingRecordCannotAdvanceTheBoundary(): void
     {
         $boundary = new EpochBoundary();

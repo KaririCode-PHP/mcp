@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Verify that early and duplicate control records preserve the pending acknowledgment across consecutive epochs.
+
 - Ignore unsolicited acknowledgments in the internal epoch state machine.
 
 - Correct supervised writing-limit accounting using private acknowledged epochs (ADR-006).
