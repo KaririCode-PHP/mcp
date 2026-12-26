@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Cover the final writable epoch, rejected rollover and clean shutdown after exhaustion.
+
 - Verify the signed DevKit tag and build provenance with a SHA-256-pinned independent CLI before development gates.
 
 - Recheck the invocation deadline around the transactional idempotency claim.

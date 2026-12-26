@@ -119,4 +119,31 @@ final class EpochBoundaryTest extends TestCase
         self::assertFalse($boundary->accept($record));
         self::assertFalse($boundary->close());
     }
+
+    #[Test]
+    public function theLastEpochDrainsWithoutAllowingCounterRollover(): void
+    {
+        $boundary = new EpochBoundary();
+        self::assertTrue($boundary->accept('1H0000000000'));
+        $boundary->acknowledged();
+        // Reach the wire limit without replaying ten billion requests.
+        $epoch = new \ReflectionProperty(EpochBoundary::class, 'epoch');
+        $epoch->setValue($boundary, 9_999_999_998);
+
+        self::assertTrue($boundary->accept('1B9999999999'));
+        self::assertSame('1b9999999999', $boundary->pending());
+        $boundary->acknowledged();
+        self::assertTrue($boundary->accept('1E9999999999'));
+        self::assertSame('1e9999999999', $boundary->pending());
+        self::assertFalse($boundary->close());
+        $boundary->acknowledged();
+
+        foreach (['1B10000000000', '1B0000000000', '1B0000000001', '1B9999999999'] as $record) {
+            self::assertFalse($boundary->accept($record));
+            self::assertSame('', $boundary->pending());
+            self::assertTrue($boundary->isIdle());
+        }
+
+        self::assertTrue($boundary->close());
+    }
 }
