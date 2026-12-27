@@ -6,16 +6,24 @@
 [![Status](https://img.shields.io/badge/status-slice%20M1%20in%20review-orange)](#limits)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec target](https://img.shields.io/badge/Spec%20target-4.10.1-blue)](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e)
+[![Spec target](https://img.shields.io/badge/Spec%20review%20target-4.10.3-blue)](https://github.com/KaririCode-PHP/specification/tree/v4.10.3)
 
 
-A Model Context Protocol server for the tools of a PHP application, over stdio: closed schemas from your own types, authorization on every call, and one effect for each key.
+A Model Context Protocol server candidate for a PHP application over stdio:
+closed schemas from host-defined types, host-owned authorization and
+transaction-bound replay control.
 
-A model calls tools, and it repeats them: a server over stdio is restarted, and the calls in flight are sent again.
-With this package a tool gets only arguments that fit its type, only for a caller that may make this very call, and a
-tool with an effect runs once for its key, whatever happened to the first answer.
+A server may restart while a call is in flight. The M1 candidate validates
+arguments and asks the application's authority before a call or replay.
+The durable key, result and any cooperating database change share the same
+transaction; an unknown outcome is not evidence that an external effect did
+not occur.
 
-**Status: slice M1, in review.** There is no release, no ARFA or ASVS level is declared, and the API can still change.
+**Status: M0 codec and M1 runtime development candidate, in review.**
+[PR #12](https://github.com/KaririCode-PHP/mcp/pull/12) contains the development
+runtime and evidence. No admitted release, ARFA level or ASVS level exists;
+the API can still change. No claim of exactly-once external effects or
+production readiness is made.
 
 ## Contents
 
@@ -40,41 +48,58 @@ tool with an effect runs once for its key, whatever happened to the first answer
 
 ## Overview
 
-- It speaks the revision `2026-07-28` over stdio, with `server/discover`, `tools/list` and `tools/call`.
+- It implements the reviewed subset of revision `2026-07-28` over stdio, with `server/discover`, `tools/list` and `tools/call`.
 - The two types of a tool are PHP classes. The schemas that it publishes come from them, are closed at every depth, and
   accept the same values as the reading that runs.
 - The authority of the application decides which tools a caller sees, each call and each repeated call.
-- A tool says whether it has an effect. One that has needs a key, and the key, the effect and the result commit together.
+- A changing tool needs a key; the cooperating database change, durable key and result share its transaction.
 - A supervisor outside the process ends a server that passes its time, its memory, its writing or its child processes.
 
-It is not a client, and it has no resources, prompts or HTTP. The MCP server of
+It is not an MCP client, and has no resources, prompts, Streamable HTTP or OAuth transport profile. Those are outside this candidate. The MCP server of
 [DevKit](https://github.com/KaririCode-PHP/devkit) is for engineering work and has nothing to do with this one.
 
 ## Requirements
 
-- PHP 8.4 or later. The supervisor needs Linux and the extensions `posix` and `pcntl`. The official PHP images for
-  Docker come without `pcntl`.
-- An `Identity` that the host finds and checks at each message, and a `RateLimiter`, both of
-  [kariricode/contract](https://github.com/KaririCode-PHP/contract). A PSR-3 logger.
-- For the adapters: `kariricode/openapi` (schemas), `kariricode/authorization` (decisions) and `kariricode/idempotency`
-  1.1.1 or later (keys).
+- PHP ^8.4; `kariricode/contract` ^2.17, `kariricode/exception` ^2.2,
+  `kariricode/serializer` ^4.0.0 and `psr/log` ^3.0, as declared in
+  [composer.json](composer.json).
+- The host supplies authenticated `Identity` resolution, authorization,
+  a contract `RateLimiter` and a PSR-3 logger. No model-generated data
+  establishes identity or authority.
+- Optional integration adapters use `kariricode/openapi` (development
+  constraint ^3.1.5), `kariricode/authorization` (^5.2.1) and
+  `kariricode/idempotency` (development lock: `dev-main as 1.1.1`).
+  These are not mandatory core dependencies.
+- The optional supervisor is Linux-specific and needs `posix` and
+  `pcntl`. The first local schema example below does not need supervision.
 
 ## Installation
 
-There is no release. Until the first one, a project takes a commit of the repository:
+There is no admitted published package. To examine the development runtime
+and its locked optional adapters from the source branch:
 
 ```bash
-composer config repositories.kariricode-mcp vcs https://github.com/KaririCode-PHP/mcp
-composer require kariricode/mcp:dev-main kariricode/openapi
+git clone --branch work/ai-integration https://github.com/KaririCode-PHP/mcp.git
+cd mcp
+composer install --no-interaction --no-plugins --no-scripts
 ```
+
+For a reproducible review, check out the exact candidate commit in PR #12.
+The default branch and a moving development dependency are not substitutes
+for a reviewed candidate lock. The example below uses the development
+checkout's optional OpenAPI adapter.
 
 ## Usage
 
-A type is a class whose constructor takes every public property. `#[Property]` gives a property its description, its
-bounds and its pattern. What does not fit is refused by its rule, and a name that the type does not have is not ignored:
+Start with a local data-validation example. It creates a closed schema
+from a host-defined PHP type, reads a valid value and checks rejected values.
+It does not start a server, contact a service, invoke any tool or perform
+an external effect. Save the following as `example.php` in the source
+checkout and run `php -d zend.assertions=1 -d assert.exception=1 example.php`.
 
 ```php
 <?php
+require_once getcwd() . '/vendor/autoload.php';
 
 use KaririCode\Mcp\Exception\RefusedValueException;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
@@ -82,29 +107,38 @@ use KaririCode\OpenApi\Attribute\Property;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\ValueObject\JsonObject;
 
-final readonly class InvoiceNumber
+final readonly class DisplayNumber
 {
-    public function __construct(#[Property(description: 'As printed.', minimum: 1)] public int $number) {}
+    public function __construct(#[Property(description: 'A positive display number.', minimum: 1)] public int $number) {}
 }
 
-$type = TypedObject::of(InvoiceNumber::class);
+$type = TypedObject::of(DisplayNumber::class);
+$schema = CanonicalJson::of($type->schema);
+assert($schema === '{"additionalProperties":false,"properties":{"number":{"description":"A positive display number.","maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["number"],"type":"object"}');
 
-echo CanonicalJson::of($type->schema), "\n";
-// {"additionalProperties":false,"properties":{"number":{"description":"As printed.","maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["number"],"type":"object"}
+$value = $type->read(new JsonObject(['number' => 42]));
+assert($value instanceof DisplayNumber && $value->number === 42);
+assert(CanonicalJson::of($type->write($value)) === '{"number":42}');
 
-echo $type->read(new JsonObject(['number' => 42]))->number, "\n";   // 42
-
-foreach ([['number' => '42'], ['number' => 0], ['number' => 1, 'tenant' => 'exu']] as $arguments) {
+$cases = [
+    [['number' => '42'], 'arguments.number is not an integer'],
+    [['number' => 0], 'arguments.number is less than 1'],
+    [['number' => 1, 'extra' => 'not declared'], 'arguments has a name that is not declared; it takes: number'],
+];
+foreach ($cases as [$arguments, $expectedRule]) {
     try {
         $type->read(new JsonObject($arguments));
+        throw new LogicException('An invalid value was accepted.');
     } catch (RefusedValueException $refused) {
-        echo $refused->rule, "\n";
+        assert($refused->rule === $expectedRule);
     }
 }
-// arguments.number is not an integer
-// arguments.number is less than 1
-// arguments has a name that is not declared; it takes: number
 ```
+
+The schema's allowed names and value constraints are checked by the same
+adapter that reads the application type. The host remains responsible for
+authorization and application semantics. See [ADR-004](docs/adr/ADR-004-closed-tool-schemas.md)
+and the [M1 runtime evidence](docs/quality/M1-RUNTIME.md).
 
 What a tool does is a class too. It runs after the arguments fitted and the authority said yes, and it can be tested
 without any client:
@@ -195,7 +229,7 @@ first in every case. Then what is under the key decides:
 | The same request, claimed and without a result | `unknown`, until the application settles it |
 | Another request | `conflict` |
 
-Only the first one runs anything, however much time passed. The last three are results with `isError`, and the word is
+Only a new admitted operation may enter its cooperating transaction. Replay, expired-result, unknown and conflicting states do not dispatch it again. The last three are results with `isError`, and the word is
 in `_meta`, under the name of the extension.
 
 A database can end the transaction under the handler, as MySQL does on a deadlock, and the handler can go on. What it
@@ -234,8 +268,7 @@ incompatible legacy supervisor or server is rejected. A tracked surviving child 
 descriptor prevents acknowledgement. These controls do not change the public MCP wire format.
 
 A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
-output and starts the server again. An effect either committed with its key or did not happen, so the call can be
-repeated. A server that runs without a supervisor says so in its log, and is outside the supported use
+output and starts the server again. A cooperating database change that committed with its key can be replayed without performing it again. Uncertain outcomes remain unknown and require host reconciliation; this does not establish exactly-once delivery to external systems. A server that runs without a supervisor says so in its log, and is outside the supported use
 ([ADR-006](docs/adr/ADR-006-supervised-process.md)).
 
 ## Limits
@@ -306,18 +339,27 @@ is `ClientSafe`, or `Internal error.`
 
 | Standard | Status |
 | --- | --- |
-| KaririCode Specification 4.10.1 target | The development gates use the admitted DevKit 1.14.0. The declared Specification remains 4.9.0 pending full review; `spec:check` reports that version difference and fails on the two undeclared levels below |
+| KaririCode Specification 4.10.3 review target | The current development workflow pins admitted DevKit 1.14.0 (bundled Specification 4.10.1). The declared Specification remains 4.9.0 pending full review; `spec:check` reports that version difference and fails on the two undeclared levels below |
 | ARFA 1.3 | No level declared |
 | ASVS 5.0 | No level declared |
-| MCP 2026-07-28 | The [proof](proof/m0/README.md) runs the official schema, the official conformance framework and the official PHP SDK against the codec |
+| MCP 2026-07-28 | The [M0 proof](proof/m0/README.md) describes the codec compatibility checks; the [M1 record](docs/quality/M1-RUNTIME.md) records internal development evidence, not full protocol or production admission |
 
-The levels are declared after the maintainer approves their evidence. The [record of slice M1](docs/quality/M1-RUNTIME.md)
-has the evidence of each criterion, and what is left.
+The levels are declared after the maintainer approves their evidence.
+The [M0 codec record](docs/quality/M0-CODEC-PROOF.md), [M1 entry gate](docs/quality/M1-ENTRY-GATE.md),
+[M1 runtime record](docs/quality/M1-RUNTIME.md) and [admission plan](docs/quality/ADMISSION.md)
+identify development measurements and outstanding requirements. Historical
+results are bound to their recorded revision; they do not automatically
+admit the current dependency successor. Owner-controlled security evidence,
+independent reviews and signed release requirements remain applicable.
 
 ## Compatibility
 
-PHP 8.4 and 8.5. The package follows Semantic Versioning from its first release on: the types marked `@api` keep their
-signatures within a major version, and those marked `@internal` may change.
+PHP 8.4 and 8.5 are development test targets. Current types marked `@api`
+are available in the source candidate but are not a stable release promise.
+Once an admitted release exists, Semantic Versioning and Specification §32.3
+govern the public API within its major version. Types marked `@internal`
+are implementation details. The currently reviewed protocol subset is not
+a promise of compatibility with other MCP revisions or transports.
 
 ## Development
 
