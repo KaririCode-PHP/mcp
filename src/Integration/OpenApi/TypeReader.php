@@ -80,7 +80,9 @@ final readonly class TypeReader
             throw UnsupportedTypeException::because($class, 'it contains itself, so its schema would have no end');
         }
 
-        $fields = $this->fields(class: $reflection, schema: $schema, inside: [...$inside, $class]);
+        // A by-value path keeps siblings independent without unpacking every ancestor.
+        $inside[] = $class;
+        $fields = $this->fields(class: $reflection, schema: $schema, inside: $inside);
 
         return new Binding(
             shape: Shape::closed(array_map(static fn(Field $field): Shape => $field->type->shape, $fields), $schema->keywords['required'] ?? [])->described(self::annotations($schema)),

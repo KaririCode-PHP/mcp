@@ -12,6 +12,21 @@ use PHPUnit\Framework\TestCase;
 final class ControlPipeTest extends TestCase
 {
     #[Test]
+    public function oneExtraByteSuspendsReadingUntilTheInvalidRecordIsTaken(): void
+    {
+        [$reader, $writer] = Talk::pair();
+        $control = new ControlPipe($reader, Talk::file());
+        fwrite($writer, '1H0000000000x');
+        $control->read();
+        self::assertNull($control->source());
+        $control->read();
+        self::assertSame('1H0000000000x', $control->take());
+        self::assertSame($reader, $control->source());
+        self::assertNull($control->take());
+        self::assertFalse($control->broken());
+    }
+
+    #[Test]
     public function aPartialRecordIsNotAcknowledgedUntilComplete(): void
     {
         [$reader, $writer] = Talk::pair();

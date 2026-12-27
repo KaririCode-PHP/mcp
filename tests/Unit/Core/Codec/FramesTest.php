@@ -13,6 +13,45 @@ use PHPUnit\Framework\TestCase;
 final class FramesTest extends TestCase
 {
     #[Test]
+    public function fragmentedOversizeLineIsReportedOnceAndResynchronizes(): void
+    {
+        [$client, $server] = Talk::pair();
+        $frames = new Frames(input: $server, output: $server, limit: 4);
+        fwrite($client, "ok\n1234");
+        self::assertSame('ok', $frames->poll()?->text);
+        self::assertNull($frames->poll());
+        fwrite($client, '5');
+        $refused = $frames->poll();
+        self::assertNotNull($refused);
+        self::assertNull($refused->text);
+        fwrite($client, 'more');
+        self::assertNull($frames->poll());
+        fwrite($client, "end\n\n1234\nxy");
+        fclose($client);
+        self::assertSame('', $frames->wait()?->text);
+        self::assertSame('1234', $frames->wait()?->text);
+        self::assertSame('xy', $frames->wait()?->text);
+        self::assertNull($frames->wait());
+        fclose($server);
+    }
+
+    #[Test]
+    public function eofDuringDiscardNeverYieldsATruncatedSecondFrame(): void
+    {
+        [$client, $server] = Talk::pair();
+        $frames = new Frames(input: $server, output: $server, limit: 3);
+        fwrite($client, 'four');
+        $refused = $frames->poll();
+        self::assertNotNull($refused);
+        self::assertNull($refused->text);
+        fwrite($client, 'xy');
+        fclose($client);
+        self::assertNull($frames->wait());
+        self::assertNull($frames->poll());
+        fclose($server);
+    }
+
+    #[Test]
     public function aLineMayArriveInPiecesAndManyAtOnce(): void
     {
         [$client, $server] = Talk::pair();

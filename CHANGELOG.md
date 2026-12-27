@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Verify fragmented oversize frames, resynchronization and EOF during discard. Test out-of-order supervision, successive epochs and surplus control bytes. Preserve ancestor paths by value during schema expansion. Report mutation locations in CI.
+
 - Recheck the invocation deadline after constructing the canonical request digest,
   before entering an effect handler. The original pre-digest deadline check still
   refuses an invocation that is already late.

@@ -56,6 +56,42 @@ final class PulseTest extends TestCase
     }
 
     #[Test]
+    public function busyBeforeHelloIsRefusedWithoutSendingAnEvent(): void
+    {
+        [$sent, $events] = Talk::pair();
+        [$ack, $answers] = Talk::pair();
+        stream_set_blocking($sent, false);
+        $pulse = new Pulse(stream: $events, ack: $ack, milliseconds: 50);
+        try {
+            $pulse->busy();
+            self::fail('Uninitialized epoch accepted.');
+        } catch (SupervisionException) {
+            self::assertSame('', fread($sent, 12));
+        }
+        fclose($answers);
+    }
+
+    #[Test]
+    public function repeatedIdleEmitsNothingAndTheNextEpochAdvances(): void
+    {
+        [$sent, $events] = Talk::pair();
+        [$ack, $answers] = Talk::pair();
+        $pulse = new Pulse(stream: $events, ack: $ack, milliseconds: 100);
+        fwrite($answers, '1h0000000000');
+        $pulse->idle();
+        self::assertSame('1H0000000000', Talk::readExpected($sent, 12));
+        foreach (['0000000001', '0000000002'] as $epoch) {
+            $pulse->idle();
+            fwrite($answers, '1b' . $epoch);
+            $pulse->busy();
+            self::assertSame('1B' . $epoch, Talk::readExpected($sent, 12));
+            fwrite($answers, '1e' . $epoch);
+            $pulse->idle();
+            self::assertSame('1E' . $epoch, Talk::readExpected($sent, 12));
+        }
+    }
+
+    #[Test]
     public function helloRequiresItsOwnAcknowledgement(): void
     {
         [$sent, $events] = Talk::pair();
