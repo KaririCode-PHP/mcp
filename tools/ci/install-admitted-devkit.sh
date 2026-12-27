@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the exact admitted PHAR, including its signed tag and build provenance.
 set -euo pipefail
+export -n DEVKIT_TAG_TOKEN
 
 : "${GH_CLI_VERSION:?pin the GitHub CLI verifier version}"
 : "${GH_CLI_SHA256:?pin the GitHub CLI archive digest}"
@@ -44,16 +45,22 @@ fetch "https://github.com/cli/cli/releases/download/v${GH_CLI_VERSION}/$cli.tar.
 verifier="$directory/$cli/bin/gh"
 "$verifier" --version | grep -F "gh version $GH_CLI_VERSION " >/dev/null
 
-api="https://api.github.com/repos/$repository"
-fetch "$api/git/ref/tags/$tag" "$directory/tag-ref.json"
+# Only the two fixed GitHub API tag lookups need the read-only job token.
+fetch_tag() {
+    curl --retry 3 --retry-all-errors --retry-max-time 60 --connect-timeout 10 \
+        --max-time 30 -fsS -o "$2" -H @- \
+        "https://api.github.com/repos/$repository/git/$1" <<< "Authorization: Bearer ${DEVKIT_TAG_TOKEN:?missing read token}"
+}
+fetch_tag "ref/tags/$tag" "$directory/tag-ref.json"
 jq -e --arg sha "$KCODE_TAG_OBJECT" --arg ref "refs/tags/$tag" \
     '.ref == $ref and .object.type == "tag" and .object.sha == $sha' \
     "$directory/tag-ref.json" >/dev/null
-fetch "$api/git/tags/$KCODE_TAG_OBJECT" "$directory/tag.json"
+fetch_tag "tags/$KCODE_TAG_OBJECT" "$directory/tag.json"
 jq -e --arg sha "$KCODE_SOURCE_COMMIT" \
     '.object.type == "commit" and .object.sha == $sha and .verification.verified == true and .verification.reason == "valid"' \
     "$directory/tag.json" >/dev/null
 
+unset DEVKIT_TAG_TOKEN
 release="https://github.com/$repository/releases/download/$tag"
 fetch "$release/kcode.phar" "$directory/kcode.phar"
 fetch "$release/kcode.phar.sha256" "$directory/kcode.phar.sha256"

@@ -42,6 +42,8 @@ jobs:
       - name: Install the packages of composer.lock
         run: composer install --no-interaction --no-progress --no-plugins --no-scripts
       - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        env:
+          DEVKIT_TAG_TOKEN: ${{ github.token }}
         run: bash tools/ci/install-admitted-devkit.sh
       - name: Install the tools of devkit.lock
         run: kcode init
@@ -78,6 +80,8 @@ jobs:
           tools: composer:2.11.4
       - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
       - name: Install admitted kcode ${{ env.KCODE_VERSION }}
+        env:
+          DEVKIT_TAG_TOKEN: ${{ github.token }}
         run: bash tools/ci/install-admitted-devkit.sh
       - run: kcode init
       - name: The three suites
