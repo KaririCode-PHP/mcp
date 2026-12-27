@@ -55,6 +55,12 @@ jobs:
           python3 tests/validate_traceability.py
       - name: Style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation and documents
         run: composer check
+      - name: Identify surviving, timed out and errored mutants
+        if: always()
+        run: |
+          if test -f build/infection/infection.log; then
+            awk '/^[A-Za-z ]+[Mm]utants/ || /src\/.*\.php:[0-9]+/ { print substr($0,1,240) }' build/infection/infection.log
+          fi
       - name: Known vulnerabilities and secrets
         run: composer security
       - name: SBOM (CycloneDX 1.5)
