@@ -38,3 +38,20 @@ security controls and thresholds remain in force.
 For a release, record each command, its budget, the measured values and the raw evidence in
 `docs/quality/QD-V490-COMPLIANCE.md`, with the manual reviews G2 and G3. No gate, baseline or threshold is relaxed to
 make a check pass.
+
+## Serializer dependency refresh — 2026-12-27
+
+The signed [Serializer 4.0.0 release](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.0)
+replaces 3.3.0 in the lock. Its exact source is
+`79e23991f282210ec2df4ce9e0bc408f0bdffc75`; all other locked packages are
+unchanged. This component uses `StrictJsonReader`, `CanonicalJson` and
+`JsonObject`, including the previously established read/write exception
+families. It does not construct the removed legacy exception constructors
+or consume the changed Serializer engine result snapshot contract.
+
+Local PHP 8.4.29 with admitted DevKit 1.14.1 passed style, PHPStan, Psalm
+and all 471 tests (2,676 assertions); the §13 complexity audit found 320
+methods and zero breaches, algorithmic audit found zero findings. The
+Composer partial update reported no advisories. Historical M0/M1 evidence
+remains tied to the original version, not relabelled as evidence for this
+lock. CI and full applicable admission remain separate requirements.
