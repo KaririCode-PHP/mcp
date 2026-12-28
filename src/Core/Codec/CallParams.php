@@ -9,6 +9,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 
 /**
  * What a tools/call asks for.
+ *
+ * @internal
  */
 final readonly class CallParams
 {

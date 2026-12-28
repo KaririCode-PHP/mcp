@@ -13,6 +13,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * could read as two messages: a repeated name, and a number that PHP would
  * change. A line that it refuses is not read again by a laxer parser, not
  * even for its id: what that parser finds can be the id of another request.
+ *
+ * @internal
  */
 final class MessageReader
 {

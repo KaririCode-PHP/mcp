@@ -13,6 +13,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * CanonicalJson keeps {} apart from [], escapes every line break, and
  * refuses what another reader would change: an integer that a double does
  * not keep, INF, NAN and text that is not UTF-8.
+ *
+ * @internal
  */
 final class MessageWriter
 {

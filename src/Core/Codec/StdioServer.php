@@ -20,6 +20,8 @@ use Throwable;
  * starts and is answered. It comes too late for a tool that never asks, and
  * for an answer that is being written. It is not seen in time either behind
  * more lines than Inbox holds, which the server reports once.
+ *
+ * @internal
  */
 final class StdioServer implements Connection
 {

@@ -11,6 +11,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 /**
  * What every request of 2026-07-28 says about itself in params._meta. There
  * is no handshake, so nothing is taken from an earlier request.
+ *
+ * @internal
  */
 final readonly class RequestMeta
 {

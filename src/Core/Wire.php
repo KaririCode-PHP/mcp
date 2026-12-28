@@ -15,6 +15,8 @@ use KaririCode\Mcp\Exception\StreamsTakenException;
  *
  * This stops accidents, not attacks: a child process still inherits the
  * copies, under other numbers. What goes to standard error is not redacted.
+ *
+ * @api
  */
 final class Wire
 {

@@ -9,6 +9,8 @@ namespace KaririCode\Mcp\Core\Codec;
  * line may arrive in pieces, or many lines at once. No more than the limit
  * and one read is ever buffered, and each byte is searched for a line break
  * once, however the client splits its writes.
+ *
+ * @internal
  */
 final class Frames
 {

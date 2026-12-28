@@ -12,6 +12,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * outcome, so it is returned, not thrown. The id is null when it could not
  * be read for certain, and the answer then has no id at all: MCP does not
  * allow the null of JSON-RPC 2.0.
+ *
+ * @internal
  */
 final readonly class Failure
 {
