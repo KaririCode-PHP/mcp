@@ -68,7 +68,7 @@ It is not an MCP client, and has no resources, prompts, Streamable HTTP or OAuth
   establishes identity or authority.
 - Optional integration adapters use `kariricode/openapi` (development
   constraint ^3.1.5), `kariricode/authorization` (^5.2.1) and
-  `kariricode/idempotency` (development lock: `dev-main as 1.1.1`).
+  `kariricode/idempotency` (development lock: `v1.1.2`).
   These are not mandatory core dependencies.
 - The optional supervisor is Linux-specific and needs `posix` and
   `pcntl`. The first local schema example below does not need supervision.
