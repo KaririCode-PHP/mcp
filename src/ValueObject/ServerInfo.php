@@ -16,7 +16,13 @@ namespace KaririCode\Mcp\ValueObject;
  *
  * Example:
  *
- *     new ServerInfo(name: 'invoices', version: '1.4.0');
+ * ```php
+ * use KaririCode\Mcp\ValueObject\ServerInfo;
+ *
+ * $info = new ServerInfo(name: 'invoices', version: '1.4.0');
+ *
+ * assert($info->name === 'invoices' && $info->version === '1.4.0');
+ * ```
  *
  * References: MCP 2026-07-28, Implementation.
  *

@@ -31,12 +31,26 @@ use Override;
  *
  * Example:
  *
- *     final readonly class InvoiceNumber
- *     {
- *         public function __construct(#[Property(description: 'As printed.', minimum: 1)] public int $number) {}
- *     }
+ * ```php
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
  *
- *     TypedObject::of(InvoiceNumber::class)->read(new JsonObject(['number' => 42]));   // InvoiceNumber
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(
+ *         #[Property(description: 'As printed.', minimum: 1)]
+ *         public int $number,
+ *     ) {}
+ * }
+ * $type = TypedObject::of(InvoiceNumber::class);
+ * $invoice = $type->read(new JsonObject(['number' => 42]));
+ *
+ * assert($invoice instanceof InvoiceNumber && $invoice->number === 42);
+ * assert(CanonicalJson::of($type->write($invoice)) === '{"number":42}');
+ * assert(str_contains(CanonicalJson::of($type->schema), '"additionalProperties":false'));
+ * ```
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *

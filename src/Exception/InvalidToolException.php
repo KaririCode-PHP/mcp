@@ -23,7 +23,18 @@ use Throwable;
  *
  * Example:
  *
- *     new ToolRegistry($openInvoice, $openInvoice);   // MCP_5600
+ * ```php
+ * use KaririCode\Mcp\Exception\InvalidToolException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ *
+ * try {
+ *     new ToolInfo('open invoice', 'Opens an invoice.');   // a name holds no space
+ * } catch (InvalidToolException $refused) {
+ *     assert($refused->errorCode === McpCode::InvalidTool);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R02; MCP 2026-07-28, tool names.
  *

@@ -19,8 +19,15 @@ use KaririCode\Mcp\Enum\CallOutcome;
  *
  * Example:
  *
- *     Recorded::stored($result);   // it ran now, or before with the same request
- *     Recorded::unknown();         // it was cut off, and nobody settled it yet
+ * ```php
+ * use KaririCode\Mcp\Enum\CallOutcome;
+ * use KaririCode\Mcp\ValueObject\Recorded;
+ *
+ * $recorded = Recorded::unknown();   // it was cut off, and nobody settled it yet
+ *
+ * assert($recorded->outcome === CallOutcome::Unknown && $recorded->result === null);
+ * assert(Recorded::conflict()->outcome === CallOutcome::Conflict);
+ * ```
  *
  * References: ADR-005, ADR-006.
  *

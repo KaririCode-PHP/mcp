@@ -15,7 +15,14 @@ namespace KaririCode\Mcp\Integration\Authorization;
  *
  * Example:
  *
- *     new Permission(action: 'invoice.open', resource: 'invoice');
+ * ```php
+ * use KaririCode\Mcp\Integration\Authorization\Permission;
+ *
+ * $permissions = ['open_invoice' => new Permission(action: 'invoice.open', resource: 'invoice')];
+ *
+ * assert($permissions['open_invoice']->action === 'invoice.open');
+ * assert($permissions['open_invoice']->resource === 'invoice');
+ * ```
  *
  * References: KC-AI-007-R04.
  *

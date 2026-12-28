@@ -22,8 +22,19 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * Example:
  *
- *     $result = $operation->check($invoice);   // inside the transaction, so that a result that fails undoes the effect
- *     $result->json;                           // {"id":7,"total":2500}
+ * ```php
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\CheckedResult;
+ *
+ * final readonly class Invoice
+ * {
+ *     public function __construct(public int $id, public int $total) {}
+ * }
+ * $result = CheckedResult::of(new Invoice(7, 2_500), TypedObject::of(Invoice::class), bytes: 4_096);
+ *
+ * assert($result->json === '{"id":7,"total":2500}');
+ * assert($result->value->members['total'] === 2_500);
+ * ```
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *

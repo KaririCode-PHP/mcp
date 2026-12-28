@@ -21,7 +21,22 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     new Supervisor($limits);   // MCP_5680 on a system without /proc
+ * ```php
+ * use KaririCode\Mcp\Core\Supervision\Supervisor;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Exception\SupervisionException;
+ * use KaririCode\Mcp\ValueObject\SupervisorLimits;
+ *
+ * $limits = new SupervisorLimits(5_000, 268_435_456, 1_048_576, processes: 0);
+ * [$input, $output, $errors] = [tmpfile(), tmpfile(), tmpfile()];
+ *
+ * try {
+ *     (new Supervisor($limits))->run(['/opt/invoices/missing-server'], $input, $output, $errors);
+ * } catch (SupervisionException $refused) {
+ *     assert($refused->errorCode === McpCode::Supervision);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *

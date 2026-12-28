@@ -30,12 +30,53 @@ use Override;
  *
  * Example:
  *
- *     new ReadingTool(
- *         new ToolInfo('find_invoice', 'Finds one invoice by its number.'),
- *         input: TypedObject::of(InvoiceNumber::class),
- *         output: TypedObject::of(Invoice::class),
- *         handler: new FindInvoice($invoices),
- *     );
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Contract\Authority;
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\Core\ReadingTool;
+ * use KaririCode\Mcp\Enum\CallOutcome;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ * $find = new class implements ToolHandler {
+ *     public function handle(object $input, Invocation $invocation): object { return $input; }
+ * };
+ * $tool = new ReadingTool(
+ *     new ToolInfo('find_invoice', 'Finds one invoice by its number.'),
+ *     TypedObject::of(InvoiceNumber::class), TypedObject::of(InvoiceNumber::class), $find);
+ * $authority = new class implements Authority {
+ *     public function allows(Identity $caller, string $tool, ?object $input = null): bool
+ *     {
+ *         return true;
+ *     }
+ * };
+ *
+ * $result = $tool->serve(new JsonObject(['number' => 42]),
+ *     new Invocation($ana, Budget::of(1_000, 4_096)), $authority, key: null);
+ * assert($result->outcome === CallOutcome::Answered);
+ * ```
  *
  * References: KC-AI-007-R02 to R04; ADR-003, ADR-004.
  *

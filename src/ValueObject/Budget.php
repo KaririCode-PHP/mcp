@@ -18,7 +18,15 @@ namespace KaririCode\Mcp\ValueObject;
  *
  * Example:
  *
- *     while (!$invocation->budget->isOver() && $this->readNextPage()) { … }
+ * ```php
+ * use KaririCode\Mcp\ValueObject\Budget;
+ *
+ * $budget = Budget::of(milliseconds: 60_000, resultBytes: 65_536);
+ * assert(!$budget->isOver() && $budget->milliseconds() <= 60_000);
+ *
+ * $spent = Budget::of(milliseconds: 0, resultBytes: 65_536);
+ * assert($spent->isOver() && $spent->milliseconds() === 0);   // start nothing more
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *

@@ -19,7 +19,31 @@ use KaririCode\Mcp\Contract\Channel;
  *
  * Example:
  *
- *     new Invocation($caller, Budget::of(milliseconds: 1_000, resultBytes: 65_536));   // in a test of a handler
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * // in the test of a handler: a caller, a budget and no client behind the call
+ * $invocation = new Invocation($ana, Budget::of(milliseconds: 1_000, resultBytes: 65_536));
+ * $invocation->progress(1, 2);   // nobody listens
+ *
+ * assert($invocation->caller->claim('tenant_id') === 'crato');
+ * assert(!$invocation->isCancelled());
+ * ```
  *
  * References: KC-AI-007-R04, R05, R09.
  *

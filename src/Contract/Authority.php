@@ -23,8 +23,34 @@ use KaririCode\Contract\Security\Identity;
  *
  * Example:
  *
- *     $authority->allows($caller, 'find_invoice');          // is the tool listed
- *     $authority->allows($caller, 'find_invoice', $input);  // may this call run
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Contract\Authority;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * // cashiers may look, only up to 10 000 cents may be opened
+ * $authority = new class implements Authority {
+ *     public function allows(Identity $caller, string $tool, ?object $input = null): bool
+ *     {
+ *         return $input === null || $tool !== 'open_invoice' || $input->total <= 10_000;
+ *     }
+ * };
+ *
+ * assert($authority->allows($ana, 'open_invoice'));   // is the tool listed
+ * assert(!$authority->allows($ana, 'open_invoice', (object) ['total' => 25_000]));   // may it run
+ * ```
  *
  * References: KC-AI-007-R02, R04, R07; ASVS 5.0 V8.2.1, V8.3.1.
  *

@@ -24,7 +24,43 @@ use Throwable;
  *
  * Example:
  *
- *     $operation->check($invoice);   // MCP_5621: result.total is less than 0
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Exception\InvalidResultException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\Operation;
+ * use KaririCode\OpenApi\Attribute\Property;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final readonly class Total
+ * {
+ *     public function __construct(#[Property(minimum: 0)] public int $cents) {}
+ * }
+ * $operation = new Operation('invoice_total', 'order-2026-000042', str_repeat('0', 64),
+ *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(Total::class));
+ *
+ * try {
+ *     $operation->check(new Total(-1));   // a defect of the tool: the result breaks its schema
+ * } catch (InvalidResultException $refused) {
+ *     assert($refused->errorCode === McpCode::InvalidResult);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *

@@ -22,10 +22,38 @@ use KaririCode\Mcp\ValueObject\Invocation;
  *
  * Example:
  *
- *     final readonly class FindInvoice implements ToolHandler
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
  *     {
- *         public function handle(object $input, Invocation $invocation): Invoice { … }
+ *         return $this->claims[$key] ?? $default;
  *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final readonly class FindInvoice implements ToolHandler
+ * {
+ *     public function __construct(private array $totals) {}
+ *     public function handle(object $input, Invocation $invocation): object
+ *     {
+ *         return (object) ['number' => $input->number, 'total' => $this->totals[$input->number]];
+ *     }
+ * }
+ *
+ * $invocation = new Invocation($ana, Budget::of(milliseconds: 1_000, resultBytes: 4_096));
+ * $invoice = (new FindInvoice([42 => 2_500]))->handle((object) ['number' => 42], $invocation);
+ * assert($invoice->total === 2_500);
+ * ```
  *
  * References: KC-AI-007-R02, R03; ADR-004.
  *

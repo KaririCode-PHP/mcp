@@ -16,7 +16,16 @@ namespace KaririCode\Mcp\Enum;
  *
  * Example:
  *
- *     CallOutcome::Unknown->value;   // 'unknown'
+ * ```php
+ * use KaririCode\Mcp\Enum\CallOutcome;
+ *
+ * $outcome = CallOutcome::Unknown;
+ *
+ * assert($outcome->value === 'unknown');          // the label in the log
+ * assert($outcome->state() === 'unknown');        // sent to the client in _meta
+ * assert(str_contains($outcome->text(), 'Do not send it under another key'));
+ * assert(CallOutcome::NotAllowed->state() === null);
+ * ```
  *
  * References: KC-AI-007-R12; ADR-005.
  *

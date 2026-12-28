@@ -34,12 +34,36 @@ use Override;
  *
  * Example:
  *
- *     new ChangingTool(
- *         new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
- *         input: TypedObject::of(NewInvoice::class),
- *         output: TypedObject::of(Invoice::class),
- *         handler: new OnceInTransaction(new OpenInvoice($invoices), $idempotency, $store->transactional(...), $pdo->inTransaction(...)),
- *     );
+ * ```php
+ * use KaririCode\Mcp\Contract\EffectHandler;
+ * use KaririCode\Mcp\Core\ChangingTool;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Operation;
+ * use KaririCode\Mcp\ValueObject\Recorded;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ *
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ * $handler = new class implements EffectHandler {
+ *     public function handle(object $input, Operation $operation): Recorded
+ *     {
+ *         return Recorded::stored($operation->check($input));
+ *     }
+ * };
+ * $tool = new ChangingTool(
+ *     new ToolInfo('open_invoice', 'Opens an invoice with the next number.'),
+ *     input: TypedObject::of(InvoiceNumber::class),
+ *     output: TypedObject::of(InvoiceNumber::class),
+ *     handler: $handler,   // OnceInTransaction in an application
+ * );
+ *
+ * assert($tool->changes);   // so a call needs a key
+ * assert(str_contains(CanonicalJson::of($tool->definition), '"readOnlyHint":false'));
+ * ```
  *
  * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005.
  *

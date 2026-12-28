@@ -30,10 +30,49 @@ use KaririCode\Mcp\ValueObject\Recorded;
  *
  * Example:
  *
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Contract\EffectHandler;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\Operation;
+ * use KaririCode\Mcp\ValueObject\Recorded;
+ * use KaririCode\OpenApi\Attribute\Property;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final class OnePerKey implements EffectHandler
+ * {
+ *     private array $results = [];
  *     public function handle(object $input, Operation $operation): Recorded
  *     {
- *         return $this->database->transactional(fn(): Recorded => $this->once($input, $operation));
+ *         // in production the key, the effect and the result share one transaction
+ *         $this->results[$operation->key] ??= $operation->check($input);
+ *         return Recorded::stored($this->results[$operation->key]);
  *     }
+ * }
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ * $operation = new Operation('open_invoice', 'order-2026-000042', hash('sha256', '{"number":42}'),
+ *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(InvoiceNumber::class));
+ *
+ * $recorded = (new OnePerKey())->handle(new InvoiceNumber(42), $operation);
+ * assert($recorded->result?->json === '{"number":42}');
+ * ```
  *
  * References: KC-AI-007-R08, R09; ADR-005, ADR-006; ASVS 5.0 V2.3.3, V2.3.4.
  *

@@ -34,8 +34,21 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  *
  * Example:
  *
- *     $run = new Supervisor($limits)->run([PHP_BINARY, 'server.php'], STDIN, STDOUT, STDERR);
- *     $run->end;   // SupervisedEnd::Finished
+ * ```php
+ * use KaririCode\Mcp\Core\Supervision\Supervisor;
+ * use KaririCode\Mcp\Enum\SupervisedEnd;
+ * use KaririCode\Mcp\ValueObject\SupervisorLimits;
+ *
+ * $limits = new SupervisorLimits(callMilliseconds: 5_000, memoryBytes: 268_435_456,
+ *     writtenBytes: 1_048_576, processes: 0);
+ * [$input, $output, $errors] = [tmpfile(), tmpfile(), tmpfile()];
+ *
+ * // a script that returns at once stands where bin/server.php of an application would
+ * $run = (new Supervisor($limits))->run([PHP_BINARY, '-r', ''], $input, $output, $errors);
+ *
+ * assert(!$run->end->isLimit());
+ * assert($run->end === SupervisedEnd::Finished || $run->end === SupervisedEnd::Control);
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *

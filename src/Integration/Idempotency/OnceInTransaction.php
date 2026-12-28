@@ -43,7 +43,56 @@ use Override;
  *
  * Example:
  *
- *     new OnceInTransaction(new OpenInvoice($pdo), $idempotency, $store->transactional(...));
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Idempotency\Core\Idempotency;
+ * use KaririCode\Idempotency\Core\Store\PdoStore;
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\Operation;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final readonly class Receipt
+ * {
+ *     public function __construct(public int $total) {}
+ * }
+ * final class OpenInvoice implements ToolHandler
+ * {
+ *     public int $runs = 0;
+ *     public function handle(object $input, Invocation $invocation): object
+ *     {
+ *         ++$this->runs;
+ *         return new Receipt($input->total);
+ *     }
+ * }
+ * $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+ * $pdo->exec(PdoStore::createTable('sqlite'));
+ * $store = new PdoStore($pdo);
+ * $open = new OpenInvoice();
+ * $once = new OnceInTransaction($open, new Idempotency($store), $store->transactional(...));
+ *
+ * $operation = new Operation('open_invoice', 'order-2026-000042', hash('sha256', 'total=2500'),
+ *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(Receipt::class));
+ * $once->handle(new Receipt(2_500), $operation);
+ * $repeated = $once->handle(new Receipt(2_500), $operation);
+ *
+ * assert($open->runs === 1 && $repeated->result?->json === '{"total":2500}');
+ * ```
  *
  * References: KC-AI-007-R08; ADR-005; ASVS 5.0 V2.3.3, V2.3.4.
  *

@@ -15,7 +15,15 @@ namespace KaririCode\Mcp\Enum;
  *
  * Example:
  *
- *     $run->end === SupervisedEnd::Memory;   // the supervisor ended it
+ * ```php
+ * use KaririCode\Mcp\Enum\SupervisedEnd;
+ * use KaririCode\Mcp\ValueObject\SupervisedRun;
+ *
+ * $run = new SupervisedRun(SupervisedEnd::Memory);
+ *
+ * assert($run->end->isLimit());   // alert: the server was ended for passing a limit
+ * assert(!SupervisedEnd::ClientGone->isLimit());
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *

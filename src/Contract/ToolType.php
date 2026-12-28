@@ -21,9 +21,32 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * Example:
  *
- *     $type->schema;                                      // {"type": "object", "properties": …, "additionalProperties": false}
- *     $type->read(new JsonObject(['number' => 42]));      // InvoiceNumber
- *     $type->read(new JsonObject(['number' => '42']));    // RefusedValueException: arguments.number is not an integer
+ * ```php
+ * use KaririCode\Mcp\Contract\ToolType;
+ * use KaririCode\Mcp\Exception\RefusedValueException;
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ *
+ * $type = new class implements ToolType {
+ *     public JsonObject $schema;
+ *     public function __construct()
+ *     {
+ *         $this->schema = new JsonObject(['type' => 'object',
+ *             'properties' => new JsonObject(['sku' => new JsonObject(['type' => 'string'])]),
+ *             'required' => ['sku'], 'additionalProperties' => false]);
+ *     }
+ *     public function read(JsonObject $value): object
+ *     {
+ *         $members = $value->members;
+ *         return array_keys($members) === ['sku'] && is_string($members['sku'])
+ *             ? (object) $members : throw RefusedValueException::because('arguments is {sku}');
+ *     }
+ *     public function write(object $value): JsonObject { return new JsonObject((array) $value); }
+ * };
+ *
+ * assert($type->read(new JsonObject(['sku' => 'A-1']))->sku === 'A-1');
+ * assert(CanonicalJson::of($type->write((object) ['sku' => 'A-1'])) === '{"sku":"A-1"}');
+ * ```
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *

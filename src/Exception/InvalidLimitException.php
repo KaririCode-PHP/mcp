@@ -22,7 +22,18 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new Limits(callMilliseconds: 0);   // MCP_5602
+ * ```php
+ * use KaririCode\Mcp\Exception\InvalidLimitException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\ValueObject\Limits;
+ *
+ * try {
+ *     new Limits(callMilliseconds: 0);
+ * } catch (InvalidLimitException $refused) {
+ *     assert($refused->errorCode === McpCode::InvalidLimit);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R09.
  *

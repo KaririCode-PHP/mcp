@@ -19,7 +19,15 @@ use KaririCode\Mcp\Exception\InvalidLimitException;
  *
  * Example:
  *
- *     new Limits(callMilliseconds: 5_000, resultBytes: 262_144);
+ * ```php
+ * use KaririCode\Mcp\ValueObject\Limits;
+ *
+ * $limits = new Limits(callMilliseconds: 5_000, resultBytes: 262_144);
+ * $budget = $limits->budget();   // one for each call
+ *
+ * assert($budget->resultBytes === 262_144);
+ * assert($budget->milliseconds() <= 5_000 && !$budget->isOver());
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *

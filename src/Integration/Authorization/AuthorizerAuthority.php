@@ -28,7 +28,50 @@ use Override;
  *
  * Example:
  *
- *     new AuthorizerAuthority($authorizer, ['open_invoice' => new Permission('invoice.open', 'invoice')]);
+ * ```php
+ * use KaririCode\Authorization\Core\LayeredAuthorizer;
+ * use KaririCode\Authorization\Core\Policy\AbstractPolicy;
+ * use KaririCode\Authorization\Core\PolicyRegistry;
+ * use KaririCode\Authorization\Integration\LoggingBridge;
+ * use KaririCode\Authorization\ValueObject\AuthorizationContext;
+ * use KaririCode\Authorization\ValueObject\AuthorizationResult;
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Integration\Authorization\AuthorizerAuthority;
+ * use KaririCode\Mcp\Integration\Authorization\Permission;
+ *
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final class SmallInvoices extends AbstractPolicy
+ * {
+ *     public function appliesTo(AuthorizationContext $context): bool { return true; }
+ *     public function policyName(): string { return 'small-invoices'; }
+ *     protected function evaluateAction(AuthorizationContext $context): AuthorizationResult
+ *     {
+ *         $input = $context->attribute(AuthorizerAuthority::INPUT);   // null when only listing
+ *         return $input === null || $input->total <= 10_000
+ *             ? $this->granted('small enough', $context) : $this->denied('too large', $context);
+ *     }
+ * }
+ * $audit = new LoggingBridge(static fn () => null, static fn () => null);
+ * $authorizer = new LayeredAuthorizer(new PolicyRegistry(global: [new SmallInvoices()]), $audit);
+ * $authority = new AuthorizerAuthority($authorizer,
+ *     ['open_invoice' => new Permission('invoice.open', 'invoice')]);
+ *
+ * assert($authority->allows($ana, 'open_invoice', (object) ['total' => 2_500]));
+ * assert(!$authority->allows($ana, 'open_invoice', (object) ['total' => 25_000]));
+ * assert(!$authority->allows($ana, 'delete_invoice'));   // a tool without a permission
+ * ```
  *
  * References: KC-AI-007-R04, R12; kariricode/authorization, Authorizer.
  *

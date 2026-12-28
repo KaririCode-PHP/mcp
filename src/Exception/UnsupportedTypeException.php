@@ -22,7 +22,23 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     TypedObject::of(WithADate::class);   // MCP_5601: WithADate::$at …
+ * ```php
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Exception\UnsupportedTypeException;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ *
+ * final readonly class Booking
+ * {
+ *     public function __construct(public DateTimeImmutable $at) {}
+ * }
+ *
+ * try {
+ *     TypedObject::of(Booking::class);   // no schema and reader can agree on this type
+ * } catch (UnsupportedTypeException $refused) {
+ *     assert($refused->errorCode === McpCode::UnsupportedType);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R03; ADR-004.
  *

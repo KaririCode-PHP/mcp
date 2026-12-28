@@ -25,7 +25,25 @@ use Override;
  *
  * Example:
  *
- *     $type->read(new JsonObject(['number' => '42']));   // MCP_5620: arguments.number is not an integer
+ * ```php
+ * use KaririCode\Mcp\Exception\RefusedValueException;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ *
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ *
+ * try {
+ *     TypedObject::of(InvoiceNumber::class)->read(new JsonObject(['number' => '42']));
+ * } catch (RefusedValueException $refused) {
+ *     assert($refused->rule === 'arguments.number is not an integer');
+ *     assert($refused->clientMessage() === "Invalid arguments: {$refused->rule}.");
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R03; ADR-004.
  *

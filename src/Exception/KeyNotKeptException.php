@@ -22,7 +22,28 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new OnceInTransaction($handler, $overRedis, $transaction);   // MCP_5660
+ * ```php
+ * use KaririCode\Idempotency\Core\Idempotency;
+ * use KaririCode\Idempotency\Core\Store\InMemoryStore;
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\Exception\KeyNotKeptException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ *
+ * $handler = new class implements ToolHandler {
+ *     public function handle(object $input, Invocation $invocation): object { return $input; }
+ * };
+ *
+ * try {
+ *     // the in-memory store commits by itself, apart from the effect of the tool
+ *     $idempotency = new Idempotency(new InMemoryStore());
+ *     new OnceInTransaction($handler, $idempotency, static fn (Closure $work) => $work());
+ * } catch (KeyNotKeptException $refused) {
+ *     assert($refused->errorCode === McpCode::KeyNotKept);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R08; ADR-005.
  *
