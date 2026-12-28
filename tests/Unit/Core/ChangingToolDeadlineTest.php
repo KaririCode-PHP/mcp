@@ -48,7 +48,7 @@ final class ChangingToolDeadlineTest extends TestCase
         $caller = Caller::of();
         $authority = self::createStub(Authority::class);
         $authority->method('allows')->willReturn(true);
-        $key = 'key-probe-0123456789';
+        $key = 'write-one-batch-for-ana';
 
         $live = $tool->serve($arguments, new Invocation($caller, Budget::of(5_000, 1_024)), $authority, $key);
         self::assertSame(CallOutcome::Unknown, $live->outcome);

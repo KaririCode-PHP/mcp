@@ -30,7 +30,7 @@ use PDO;
  */
 final class Desk
 {
-    public const string KEY = '7c1f1b1e-6a0e-4f0b-9b57-2a5f0d1c9e44';
+    public const string KEY = 'open-one-invoice-for-bia';
 
     public readonly PDO $pdo;
 

@@ -39,7 +39,7 @@ in `params._meta`, as `org.kariricode/idempotencyKey`:
       "io.modelcontextprotocol/clientCapabilities": {
         "extensions": { "org.kariricode/idempotency": {} }
       },
-      "org.kariricode/idempotencyKey": "7c1f1b1e-6a0e-4f0b-9b57-2a5f0d1c9e44"
+      "org.kariricode/idempotencyKey": "invoice-for-customer-102"
     }
   }
 }
