@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "72eaca703631efa22064f0b765e5e22d",
+    "content-hash": "405da4d7d056cc9679533faa34183e82",
     "packages": [
         {
             "name": "kariricode/contract",
@@ -145,16 +145,16 @@
         },
         {
             "name": "kariricode/serializer",
-            "version": "v4.0.0",
+            "version": "v4.0.1",
             "source": {
                 "type": "git",
                 "url": "https://github.com/KaririCode-PHP/serializer.git",
-                "reference": "79e23991f282210ec2df4ce9e0bc408f0bdffc75"
+                "reference": "ea9933f7cb4df7059df6058733715f198a2798ad"
             },
             "dist": {
                 "type": "zip",
-                "url": "https://api.github.com/repos/KaririCode-PHP/serializer/zipball/79e23991f282210ec2df4ce9e0bc408f0bdffc75",
-                "reference": "79e23991f282210ec2df4ce9e0bc408f0bdffc75",
+                "url": "https://api.github.com/repos/KaririCode-PHP/serializer/zipball/ea9933f7cb4df7059df6058733715f198a2798ad",
+                "reference": "ea9933f7cb4df7059df6058733715f198a2798ad",
                 "shasum": ""
             },
             "require": {
@@ -224,8 +224,8 @@
                 "security": "https://github.com/KaririCode-PHP/serializer/security/policy",
                 "source": "https://github.com/KaririCode-PHP/serializer"
             },
-            "time": "2026-12-27T13:50:34+00:00",
-            "published-time": "2026-12-27T13:54:25+00:00"
+            "time": "2026-12-28T03:17:44+00:00",
+            "published-time": "2026-12-28T03:20:53+00:00"
         },
         {
             "name": "psr/log",

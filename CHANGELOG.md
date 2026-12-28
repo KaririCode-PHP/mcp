@@ -5,6 +5,8 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Refresh the locked strict JSON and canonicalization dependency to signed Serializer 4.0.1 without altering MCP protocol behavior or admission status.
+
 - Verify fragmented oversize frames, resynchronization and EOF during discard. Test out-of-order supervision, successive epochs and surplus control bytes. Preserve ancestor paths by value during schema expansion. Report mutation locations in CI.
 
 - Recheck the invocation deadline after constructing the canonical request digest,

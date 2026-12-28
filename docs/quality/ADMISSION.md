@@ -55,3 +55,16 @@ methods and zero breaches, algorithmic audit found zero findings. The
 Composer partial update reported no advisories. Historical M0/M1 evidence
 remains tied to the original version, not relabelled as evidence for this
 lock. CI and full applicable admission remain separate requirements.
+
+## Serializer 4.0.1 dependency refresh
+
+Composer 2.11.4 resolved and installed signed Serializer v4.0.1 at source
+`ea9933f7cb4df7059df6058733715f198a2798ad` without changing other package
+versions. At the PR #12 working tree based on `e9f5796`, PHP 8.4.29 and
+admitted DevKit 1.14.2 passed 471 tests / 2,676 assertions, PHPStan maximum,
+Psalm level 1, style, 320 methods within complexity budgets, performance
+audit (75 files, no findings), documentation (one executable, three
+illustrative examples) and secret scan. No protocol or runtime source was
+changed. The dependency refresh is development evidence, not admission.
+Fresh hosted CI and exact-candidate gates remain required. The published
+Serializer still requires Exception 2.x pending its compatibility candidate.

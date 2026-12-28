@@ -61,7 +61,7 @@ It is not an MCP client, and has no resources, prompts, Streamable HTTP or OAuth
 ## Requirements
 
 - PHP ^8.4; `kariricode/contract` ^2.17, `kariricode/exception` ^2.2,
-  `kariricode/serializer` ^4.0.0 and `psr/log` ^3.0, as declared in
+  `kariricode/serializer` ^4.0.1 and `psr/log` ^3.0, as declared in
   [composer.json](composer.json).
 - The host supplies authenticated `Identity` resolution, authorization,
   a contract `RateLimiter` and a PSR-3 logger. No model-generated data
