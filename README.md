@@ -539,6 +539,9 @@ and one line on standard error says why:
 | `the client is gone` | It closed the output of the server |
 | `told to stop` | The supervisor got SIGTERM, SIGINT or SIGHUP |
 
+That line is the last one. Before it the supervisor passes on what the server had already written to standard error,
+within the limit of writing and for a second at most.
+
 ## The log
 
 The server writes to your PSR-3 logger. A call has two records, at the level `info`:

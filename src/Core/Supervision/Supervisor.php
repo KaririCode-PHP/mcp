@@ -17,8 +17,9 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  * inside the server.
  *
  * It forwards opaque data. The server exchanges versioned acknowledgements
- * on private control pipes before and after each output epoch. The client sees the end of the output, and
- * starts the server again when it needs it.
+ * on private control pipes before and after each output epoch. What the server
+ * wrote to its log before its end still goes on. The client sees the end of the
+ * output, and starts the server again when it needs it.
  *
  * This stops accidents, not attacks: a process that leaves its parent, clears
  * its environment and closes what it got is not found, and memory is looked at
@@ -139,6 +140,10 @@ final class Supervisor
             $end = $this->cycle(line: $line, watch: $watch, boundary: $boundary, tree: $tree);
 
             if ($end !== null) {
+                // With nobody left to write, what is still in the pipes is the last of it.
+                $tree->kill();
+                $line->finish($end, $this->limits->writtenBytes);
+
                 return new SupervisedRun($end, null);
             }
 

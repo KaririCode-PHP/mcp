@@ -68,7 +68,7 @@ time.
   one answer have one deadline, however slowly the client reads. A message that is not complete MUST NOT start a tool.
   The host that starts the process MUST limit its time, its memory, its writing and its child processes, and MUST say
   why it ended one: the limit that was passed, a server that ended by itself in the middle of its work, or an order to
-  stop.
+  stop. What the server had written to its log until then MUST still reach the host, within the limit of its writing.
 - **KC-AI-007-R10, results.** A result MUST fit its schema before it leaves, and a schema MUST NOT refer to another
   document. What a tool sends to a client, a result or the text of a refusal, has one limit of bytes, and over it the
   client MUST read an internal error. An error MUST NOT give the client a text that was not written for it.
@@ -144,7 +144,7 @@ test checks that every test named there exists.
 | KC-AI-007-T06 | A request needs no handshake; one without its metadata, or of another revision, is refused |
 | KC-AI-007-T07 | A tenant in the arguments is refused or gives no right; one subject in two tenants has two rates and two sets of keys |
 | KC-AI-007-T08 | The same request reads the stored result; another one is refused; an expired result, an unknown outcome, a dead process and a transaction that ended early lead to no second effect |
-| KC-AI-007-T09 | Nothing starts after a deadline or from a message that was cut; one slow reader has one deadline; the supervisor ends a server at each of its four limits and says which it was |
+| KC-AI-007-T09 | Nothing starts after a deadline or from a message that was cut; one slow reader has one deadline; the supervisor ends a server at each of its four limits, says which it was, and passes on what was in the log until then |
 | KC-AI-007-T10 | A result that does not fit or is too large does not leave, and undoes its effect; a failure of the server reads the same for every cause |
 | KC-AI-007-T11 | Nothing in the library opens a network connection |
 | KC-AI-007-T12 | A call has its two records, a cut one has the first, a refused one has the second; no record has an argument, a result or a message of an exception |

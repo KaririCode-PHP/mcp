@@ -7,8 +7,10 @@ namespace KaririCode\Mcp\Tests\Unit\Core\Supervision;
 use KaririCode\Mcp\Core\Supervision\ControlPipe;
 use KaririCode\Mcp\Core\Supervision\Flow;
 use KaririCode\Mcp\Core\Supervision\Line;
+use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Tests\Support\Talk;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class LineTest extends TestCase
@@ -106,6 +108,44 @@ final class LineTest extends TestCase
         self::assertLessThan(100, intdiv(hrtime(true) - $began, 1_000_000));
         self::assertFalse($line->isOver());
         self::assertTrue(is_resource($answers));
+    }
+
+    /** A client that sees the end asks again. What the server did until then is only in the log. */
+    #[Test]
+    #[TestWith([SupervisedEnd::Crashed, 20_000])]
+    #[TestWith([SupervisedEnd::Time, 0])]
+    #[TestWith([SupervisedEnd::Leftover, 0])]
+    #[TestWith([SupervisedEnd::Control, 0])]
+    public function theLogGetsTheRestAndTheClientOnlyOfAServerThatEndedByItself(SupervisedEnd $end, int $answered): void
+    {
+        self::assertSame([$answered, 20_000], self::finished(end: $end, bytes: 20_000, limit: 40_000));
+    }
+
+    #[Test]
+    #[TestWith([8_192, 8_192, 8_192])]
+    #[TestWith([8_192, 8_191, 0])]
+    #[TestWith([20_000, 10_000, 8_192])]
+    public function nothingOverTheLimitIsDelivered(int $bytes, int $limit, int $delivered): void
+    {
+        self::assertSame([0, $delivered], self::finished(end: SupervisedEnd::Memory, bytes: $bytes, limit: $limit));
+    }
+
+    /**
+     * A process that is not found can still hold the streams of the server, so
+     * they are not at their end.
+     *
+     * @return array{int|false, int|false} what the client and the log got, when the server wrote so many bytes for each
+     */
+    private static function finished(SupervisedEnd $end, int $bytes, int $limit): array
+    {
+        [$client, $log] = [Talk::file(), Talk::file()];
+        [[$stdout, $answers], [$stderr, $records]] = [Talk::pair(), Talk::pair()];
+        fwrite($answers, str_repeat('a', $bytes));
+        fwrite($records, str_repeat('r', $bytes));
+
+        new Line(input: new Flow(Talk::file(), Talk::file()), output: new Flow($stdout, $client), errors: new Flow($stderr, $log), control: new ControlPipe(Talk::file(), Talk::file()))->finish($end, $limit);
+
+        return [ftell($client), ftell($log)];
     }
 
     /**

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
+use KaririCode\Mcp\Enum\SupervisedEnd;
+
 /**
  * Bounded nonblocking opaque data delivery and private control.
  *
@@ -11,6 +13,9 @@ namespace KaririCode\Mcp\Core\Supervision;
  */
 final class Line
 {
+    /** How long the last bytes of a server wait for a reader that takes none: 1 s. */
+    private const int PATIENCE = 1_000_000_000;
+
     private bool $closed = false;
 
     /** @var list<Flow> */
@@ -105,13 +110,22 @@ final class Line
      */
     public function quiescent(): bool
     {
-        foreach ([$this->output, $this->errors] as $flow) {
-            if ($flow->source() !== null) {
-                $flow->read();
-            }
-        }
+        return self::exhausted([$this->output, $this->errors]);
+    }
 
-        return !$this->hasPendingOutput();
+    /**
+     * Delivers what the server wrote before its end: to the log always, and to
+     * the client when the server ended by itself. Nothing over the limit of
+     * bytes goes on.
+     */
+    public function finish(SupervisedEnd $end, int $limit): void
+    {
+        $flows = $end === SupervisedEnd::Crashed ? [$this->output, $this->errors] : [$this->errors];
+        $until = hrtime(true) + self::PATIENCE;
+
+        while (!self::exhausted($flows) && $this->written() <= $limit && hrtime(true) < $until) {
+            self::deliver($flows);
+        }
     }
 
     /** Whether downstream delivery still holds bytes. */
@@ -125,4 +139,34 @@ final class Line
         return $this->output->isOver() && $this->errors->isOver();
     }
 
+    /**
+     * Reads what there is room for, and says whether nothing waits.
+     *
+     * @param list<Flow> $flows
+     *
+     * @phpstan-impure
+     */
+    private static function exhausted(array $flows): bool
+    {
+        foreach ($flows as $flow) {
+            if ($flow->source() !== null) {
+                $flow->read();
+            }
+        }
+
+        return array_filter($flows, static fn(Flow $flow): bool => $flow->sink() !== null) === [];
+    }
+
+    /** @param list<Flow> $flows */
+    private static function deliver(array $flows): void
+    {
+        $write = array_filter(array_map(static fn(Flow $flow): mixed => $flow->sink(), $flows));
+        [$read, $except] = [null, null];
+
+        if ((int) @\stream_select(read: $read, write: $write, except: $except, seconds: 0, microseconds: 10_000) > 0) {
+            foreach (array_intersect_key($flows, $write) as $flow) {
+                $flow->write();
+            }
+        }
+    }
 }

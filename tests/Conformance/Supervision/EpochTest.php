@@ -20,6 +20,16 @@ use PHPUnit\Framework\TestCase;
 #[RequiresPhpExtension('posix')]
 final class EpochTest extends TestCase
 {
+    /** A server that is ready and serves its first message. */
+    private const string SERVES = <<<'PEER'
+        $events = fopen("php://fd/3", "wb");
+        $acks = fopen("php://fd/4", "rb");
+        fwrite($events, "1H0000000000");
+        if (fread($acks, 12) !== "1h0000000000") exit(70);
+        fwrite($events, "1B0000000001");
+        if (fread($acks, 12) !== "1b0000000001") exit(71);
+        PEER;
+
     /** @param list<array{int,int}> $epochs */
     #[Test]
     #[TestWith([[[96, 0], [96, 0]], 'normal', SupervisedEnd::Finished, 192, true])]
@@ -49,7 +59,7 @@ final class EpochTest extends TestCase
             self::assertSame($expected, $run->end);
             self::assertLessThanOrEqual($max, $delivered);
             self::assertSame($second, file_get_contents($marker) !== '');
-            if ($expected === SupervisedEnd::Finished) {
+            if (in_array(needle: $expected, haystack: [SupervisedEnd::Finished, SupervisedEnd::Crashed], strict: true)) {
                 self::assertSame($max, $delivered);
             }
         } finally {
@@ -148,6 +158,50 @@ final class EpochTest extends TestCase
             self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
         } finally {
             unlink($marker);
+        }
+    }
+
+    /** The kernel ends it, as it does when the memory of the host is used up, and what it wrote is still in the pipe. */
+    #[Test]
+    #[TestWith(['STDERR', ''])]
+    #[TestWith(['STDERR', self::SERVES])]
+    #[TestWith(['STDOUT', ''])]
+    #[TestWith(['STDOUT', self::SERVES])]
+    public function whatAServerWroteBeforeItDiedIsDelivered(string $stream, string $before): void
+    {
+        [$output, $errors] = [Talk::file(), Talk::file()];
+
+        $run = self::patient()->run(command: [PHP_BINARY, '-r', $before . 'fwrite(' . $stream . ', str_repeat("x", 40_000)); posix_kill(getmypid(), 9);'], input: Talk::file(), output: $output, errors: $errors);
+
+        self::assertSame(SupervisedEnd::Crashed, $run->end);
+        self::assertSame($stream === 'STDERR' ? [0, 40_000] : [40_000, 0], [ftell($output), ftell($errors)]);
+    }
+
+    /** The last lines are the ones that say what the server did when it was ended. */
+    #[Test]
+    public function theLogOfAServerThatIsEndedIsDelivered(): void
+    {
+        $errors = Talk::file();
+
+        $run = self::patient()->run(command: [PHP_BINARY, '-r', self::SERVES . 'fwrite(STDERR, str_repeat("x", 40_000)); fwrite($events, "1B0000000001"); sleep(60);'], input: Talk::file(), output: Talk::file(), errors: $errors);
+
+        self::assertSame([SupervisedEnd::Control, 40_000], [$run->end, ftell($errors)]);
+    }
+
+    #[Test]
+    public function aLogThatNobodyReadsDoesNotHoldTheSupervisor(): void
+    {
+        [$errors, $peer] = self::blockedOutput();
+        $began = hrtime(true);
+
+        try {
+            $run = self::patient()->run(command: [PHP_BINARY, '-r', self::SERVES . 'fwrite(STDERR, "x"); exit(255);'], input: Talk::file(), output: Talk::file(), errors: $errors);
+
+            self::assertSame(SupervisedEnd::Crashed, $run->end);
+            self::assertLessThan(3_000, intdiv(hrtime(true) - $began, 1_000_000));
+        } finally {
+            fclose($errors);
+            fclose($peer);
         }
     }
 
@@ -257,5 +311,11 @@ final class EpochTest extends TestCase
     private static function supervisor(): Supervisor
     {
         return new Supervisor(new SupervisorLimits(callMilliseconds: 300, memoryBytes: 134_217_728, writtenBytes: 128, processes: 0));
+    }
+
+    /** For a server that ends for another reason, and writes 40,000 bytes at most. */
+    private static function patient(): Supervisor
+    {
+        return new Supervisor(new SupervisorLimits(callMilliseconds: 10_000, memoryBytes: 134_217_728, writtenBytes: 40_000, processes: 0));
     }
 }
