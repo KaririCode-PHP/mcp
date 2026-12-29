@@ -12,8 +12,9 @@ use KaririCode\Idempotency\ValueObject\Claim;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Contract\EffectHandler;
 use KaririCode\Mcp\Contract\ToolHandler;
-use KaririCode\Mcp\Exception\DispatchDeadlineException;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
+use KaririCode\Mcp\Exception\OperationRefusedException;
+use KaririCode\Mcp\ValueObject\Access;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Mcp\ValueObject\Recorded;
 use KaririCode\Serializer\Core\CanonicalJson;
@@ -27,6 +28,11 @@ use Override;
  *
  * A key belongs to one caller of one tenant. The tenant is a claim of the
  * identity, and an identity without it cannot use the tool.
+ *
+ * The claim waits while another transaction holds the key. When it returned,
+ * the operation is asked once more whether it may go on: a call that is late,
+ * cancelled or no longer allowed by then starts nothing, reads no stored
+ * result, and leaves no new key.
  *
  * Preconditions: $transaction opens a transaction on the connection that the
  * store of $idempotency and the handler use, commits what the work wrote when
@@ -86,15 +92,21 @@ use Override;
  * $open = new OpenInvoice();
  * $once = new OnceInTransaction($open, new Idempotency($store), $store->transactional(...));
  *
- * $operation = new Operation('open_invoice', 'order-2026-000042', hash('sha256', 'total=2500'),
- *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(Receipt::class));
+ * $operation = new Operation(
+ *     tool: 'open_invoice',
+ *     key: 'order-2026-000042',
+ *     digest: hash('sha256', 'total=2500'),
+ *     invocation: new Invocation($ana, Budget::of(1_000, 4_096)),
+ *     output: TypedObject::of(Receipt::class),
+ *     allowed: static fn(): bool => true,   // in a server: the authority, for the caller of now
+ * );
  * $once->handle(new Receipt(2_500), $operation);
  * $repeated = $once->handle(new Receipt(2_500), $operation);
  *
  * assert($open->runs === 1 && $repeated->result?->json === '{"total":2500}');
  * ```
  *
- * References: KC-AI-007-R08; ADR-005; ASVS 5.0 V2.3.3, V2.3.4.
+ * References: KC-AI-007-R04, R08, R09; ADR-005; ASVS 5.0 V2.3.3, V2.3.4, V8.3.1.
  *
  * @template I of object
  * @template O of object
@@ -115,7 +127,7 @@ final readonly class OnceInTransaction implements EffectHandler
         private ToolHandler $handler,
         private Idempotency $idempotency,
         private Closure $transaction,
-        private string $tenantClaim = 'tenant_id',
+        private string $tenantClaim = Access::TENANT_CLAIM,
     ) {
         if (!$idempotency->isTransactional()) {
             throw KeyNotKeptException::storeOutsideTheTransaction();
@@ -133,8 +145,8 @@ final readonly class OnceInTransaction implements EffectHandler
 
         try {
             return ($this->transaction)(fn(): Recorded => $this->once(input: $input, operation: $operation, scope: $scope));
-        } catch (DispatchDeadlineException) {
-            return Recorded::late();
+        } catch (OperationRefusedException $refused) {
+            return $refused->refusal;
         }
     }
 
@@ -149,10 +161,12 @@ final readonly class OnceInTransaction implements EffectHandler
 
         $claim = $this->idempotency->begin(key: new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
 
-        // The database may have waited for another transaction. Do not commit
-        // a newly acquired key for an effect that never started.
-        if ($operation->invocation->budget->isOver()) {
-            throw DispatchDeadlineException::beforeDispatch();
+        $refusal = $operation->refusal();
+
+        // The claim may have waited for another transaction. What it took is
+        // undone, so no key stays for an effect that never started.
+        if ($refusal !== null) {
+            throw OperationRefusedException::afterTheClaim($refusal);
         }
 
         return match ($claim->outcome) {
@@ -183,11 +197,8 @@ final readonly class OnceInTransaction implements EffectHandler
 
     private function scope(Identity $caller): string
     {
-        /** @var mixed $tenant Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        $tenant = $caller->claim($this->tenantClaim);
+        $tenant = Access::tenantOf($caller, $this->tenantClaim) ?? throw KeyNotKeptException::callerWithoutTenant($this->tenantClaim);
 
-        return is_string($tenant) && $tenant !== ''
-            ? CanonicalJson::of([$tenant, $caller->subject])
-            : throw KeyNotKeptException::callerWithoutTenant($this->tenantClaim);
+        return CanonicalJson::of([$tenant, $caller->subject]);
     }
 }

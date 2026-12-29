@@ -81,6 +81,15 @@ final class Program
         return $line;
     }
 
+    /** Whether the program says nothing for so long. */
+    public function isSilent(float $seconds): bool
+    {
+        $read = [$this->pipes[1]];
+        $none = null;
+
+        return $this->buffer === '' && stream_select($read, $none, $none, 0, (int) ($seconds * 1_000_000)) === 0;
+    }
+
     /** Waits for the end, and gives what is left on standard error. */
     public function end(): string
     {

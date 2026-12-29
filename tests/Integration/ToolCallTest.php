@@ -123,10 +123,10 @@ final class ToolCallTest extends TestCase
     {
         $desk = new Desk();
         $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
-        self::assertCount(1, $desk->rights->inputs());
+        self::assertCount(2, $desk->rights->inputs(), 'before the claim and after it');
 
         self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
-        self::assertCount(2, $desk->rights->inputs(), 'the repeated call was decided too');
+        self::assertCount(4, $desk->rights->inputs(), 'the repeated call was decided too');
 
         $desk->rights->revoke('open_invoice');
 
@@ -182,18 +182,45 @@ final class ToolCallTest extends TestCase
         $desk = new Desk();
         $asked = 0;
         $desk->identity = static function () use (&$asked): Caller {
-            return Caller::of('caller ' . ++$asked, "tenant {$asked}");
+            // Somebody asks whether there is such a tool, and somebody else makes the call.
+            return ++$asked === 1 ? Caller::of('bento', 'globex') : Caller::of();
         };
 
         self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
 
-        self::assertSame(['caller 1', 'caller 2', 'caller 2'], $desk->rights->callers, 'whether there is such a tool, then the call');
-        self::assertSame(['mcp:caller 2' => 1], $desk->rate->used);
-        self::assertSame('caller 2', $desk->log->all[1]['context']['caller'] ?? null);
-        self::assertSame(1, $desk->rows("invoices WHERE tenant = 'tenant 2'"));
+        self::assertSame(['bento', 'ana', 'ana', 'ana'], $desk->rights->callers, 'whether there is such a tool, then the call: its tool, its input, and its input after the claim');
+        self::assertSame(4, $asked, 'and the host is asked as often');
+        self::assertSame(['mcp:ana' => 1], $desk->rate->used);
+        self::assertSame('ana', $desk->log->all[1]['context']['caller'] ?? null);
+        self::assertSame(1, $desk->rows("invoices WHERE tenant = 'acme'"));
 
+        $desk->rights->callers = [];
+        $desk->identity = static function () use (&$asked): Caller {
+            return Caller::of('caller ' . ++$asked);
+        };
         $desk->say(Desk::request('tools/list'));
-        self::assertSame(['caller 3', 'caller 3', 'caller 3'], array_slice($desk->rights->callers, 3), 'and a list has one too');
+        self::assertSame(['caller 5', 'caller 5', 'caller 5'], $desk->rights->callers, 'and a list has one too');
+    }
+
+    /** Nobody finishes the call of another person, for a tool that reads as for one with an effect. */
+    #[Test]
+    #[Group('fail-closed')]
+    #[TestWith(['open_invoice', self::ARGUMENTS])]
+    #[TestWith(['find_invoice', '{"id":1}'])]
+    public function aCallerThatChangesDuringTheCallIsRefused(string $tool, string $arguments): void
+    {
+        $desk = new Desk();
+        $asked = 0;
+        $desk->identity = static function () use (&$asked): Caller {
+            return ++$asked < 3 ? Caller::of() : Caller::of('bento');
+        };
+
+        $answer = $desk->call($tool, $arguments, Desk::KEY);
+
+        self::assertSame('The caller may not make this call.', $answer->text());
+        self::assertSame([0, 0, 0], [$desk->openInvoice->runs, $desk->findInvoice->runs, $desk->rows('idempotency_keys')]);
+        self::assertSame(['ana', 'ana'], $desk->rights->callers, 'the authority is not asked about the other person');
+        self::assertSame(['not_allowed'], $desk->log->outcomes());
     }
 
     /** C8: the right is taken away after the tool was found and before its handler starts. */

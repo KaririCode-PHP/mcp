@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\Contract\Resilience\RateLimiter;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Contract\Authority;
+use Override;
 
 /**
  * Who calls, what it may call, and how often. The host finds the identity each
@@ -15,8 +16,13 @@ use KaririCode\Mcp\Contract\Authority;
  * that was read once would keep the rights that it had then. Without one, or
  * with an anonymous one, no tool exists.
  *
+ * It is the authority of a call too: allows() finds the caller again, refuses
+ * another person or another tenant than the one that made the call, and asks
+ * the authority of the application about the identity of now.
+ *
  * Preconditions: $identity checks the credential when it is called, and gives
- * an instance that no other call has; one that fails denies the message.
+ * an instance that no other call has; one that fails denies the message. It is
+ * called up to four times for a call with an effect, so it has to be quick.
  *
  * Thread-safety: as safe as the parts.
  *
@@ -63,17 +69,21 @@ use KaririCode\Mcp\Contract\Authority;
  *     return $signedIn;
  * }, $authority, $rate);
  *
- * assert($access->caller()?->subject === 'ana');
+ * assert($access->caller()?->subject === 'ana' && Access::tenantOf($ana) === 'acme');
+ * assert($access->allows($ana, 'find_invoice'));
  * $signedIn = null;   // the session was revoked
- * assert($access->caller() === null);
+ * assert($access->caller() === null && !$access->allows($ana, 'find_invoice'));
  * ```
  *
  * References: KC-AI-007-R04, R07, R09; ASVS 5.0 V8.3.1.
  *
  * @api
  */
-final readonly class Access
+final readonly class Access implements Authority
 {
+    /** The claim that names the tenant of an identity, unless the application says another one. */
+    public const string TENANT_CLAIM = 'tenant_id';
+
     /**
      * @param Closure(): ?Identity $identity who the client is now
      */
@@ -81,12 +91,35 @@ final readonly class Access
         private Closure $identity,
         public Authority $authority,
         public RateLimiter $rate,
+        public string $tenantClaim = self::TENANT_CLAIM,
     ) {}
 
+    /** The tenant that the claim names, a text of 1 to 128 characters, or null when it names none. */
+    public static function tenantOf(Identity $caller, string $claim = self::TENANT_CLAIM): ?string
+    {
+        /** @var mixed $tenant Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
+        $tenant = $caller->claim($claim);
+
+        return is_string($tenant) && preg_match('/\A.{1,128}\z/su', $tenant) === 1 ? $tenant : null;
+    }
+
+    /** Who the client is now, or null when that is nobody. */
     public function caller(): ?Identity
     {
         $caller = ($this->identity)();
 
         return $caller === null || $caller->isAnonymous() ? null : $caller;
+    }
+
+    /** Whether the one that made the call is still the caller, and may make it now. */
+    #[Override]
+    public function allows(Identity $caller, string $tool, ?object $input = null): bool
+    {
+        $now = $this->caller();
+
+        return $now !== null
+            && $now->subject === $caller->subject
+            && self::tenantOf($now, $this->tenantClaim) === self::tenantOf($caller, $this->tenantClaim)
+            && $this->authority->allows(caller: $now, tool: $tool, input: $input);
     }
 }

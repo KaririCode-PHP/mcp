@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Support;
 
+use Closure;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Contract\Authority;
 use RuntimeException;
@@ -31,9 +32,17 @@ final class Rights implements Authority
     /** How many more questions get a yes, or null for no such end. */
     public ?int $yes = null;
 
+    /** @var Closure(Identity, ?object): bool|null what the caller needs beside the right */
+    public ?Closure $rule = null;
+
     public function revoke(string $tool): void
     {
         $this->revoked[$tool] = true;
+    }
+
+    public function restore(string $tool): void
+    {
+        unset($this->revoked[$tool]);
     }
 
     public function allows(Identity $caller, string $tool, ?object $input = null): bool
@@ -53,7 +62,9 @@ final class Rights implements Authority
             return false;
         }
 
-        return !isset($this->revoked[$tool]) && (!$input instanceof ReportOf || $input->tenant === $caller->claim('tenant_id'));
+        return !isset($this->revoked[$tool])
+            && (!$input instanceof ReportOf || $input->tenant === $caller->claim('tenant_id'))
+            && ($this->rule === null || ($this->rule)($caller, $input));
     }
 
     /**

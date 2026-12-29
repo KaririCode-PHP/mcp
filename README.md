@@ -219,7 +219,9 @@ new ChangingTool(
 ```
 
 A use case that already keeps its key in its own transaction implements `EffectHandler` instead. The authority is asked
-first in every case. Then what is under the key decides:
+before the key is looked up, and again when its claim returned, because the claim waits while another transaction holds
+the key. A caller that lost its right by then, or cancelled the call, starts nothing and reads no stored result. Then what
+is under the key decides:
 
 | Under the key | The client reads |
 | --- | --- |

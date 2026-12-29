@@ -39,6 +39,7 @@ enum CallOutcome: string
     case NotAllowed = 'not_allowed';
     case TooManyCalls = 'too_many_calls';
     case Late = 'late';
+    case Cancelled = 'cancelled';
     case RefusedByTool = 'refused_by_tool';
     case AlreadyRan = 'already_ran';
     case Unknown = 'unknown';
@@ -54,6 +55,7 @@ enum CallOutcome: string
             self::NotAllowed => 'The caller may not make this call.',
             self::TooManyCalls => 'There were too many calls. Wait before the next one.',
             self::Late => 'There was no time left to start the call.',
+            self::Cancelled => 'The client cancelled the call before it started.',
             self::RefusedByTool => 'The tool refused the call.',
             self::AlreadyRan => 'This operation already ran, and its result is no longer kept. It did not run again.',
             self::Unknown => 'It is not known whether this operation ran. It did not run now, and it will not until the application settles it. Do not send it under another key.',

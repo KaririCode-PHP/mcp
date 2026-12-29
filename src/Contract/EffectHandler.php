@@ -17,10 +17,10 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * A use case that already keeps its key can implement the port itself.
  *
  * Preconditions: $input is of the type that the tool was registered with; the
- * authority said yes to this very call, a repeated one included. After any
- * potentially blocking claim, check the invocation deadline before dispatch
- * or replay; a late invocation must roll back any new claim and return
- * Recorded::late() only after a successful rollback.
+ * authority said yes to this very call, a repeated one included. The claim of a
+ * key can wait, and that yes is then old. So ask $operation->refusal() when the
+ * claim returned, before the effect starts or a stored result is read. When it
+ * is not null, undo a new claim and return it, but only after the rollback.
  *
  * Thread-safety: two processes may handle the same key at once, and one of them
  * runs the effect.
@@ -58,7 +58,12 @@ use KaririCode\Mcp\ValueObject\Recorded;
  *     private array $results = [];
  *     public function handle(object $input, Operation $operation): Recorded
  *     {
- *         // in production the key, the effect and the result share one transaction
+ *         // in production the key, the effect and the result share one transaction,
+ *         // and a refusal after the claim undoes it
+ *         $refusal = $operation->refusal();
+ *         if ($refusal !== null) {
+ *             return $refusal;
+ *         }
  *         $this->results[$operation->key] ??= $operation->check($input);
  *         return Recorded::stored($this->results[$operation->key]);
  *     }
@@ -67,14 +72,20 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * {
  *     public function __construct(#[Property(minimum: 1)] public int $number) {}
  * }
- * $operation = new Operation('open_invoice', 'order-2026-000042', hash('sha256', '{"number":42}'),
- *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(InvoiceNumber::class));
+ * $operation = new Operation(
+ *     tool: 'open_invoice',
+ *     key: 'order-2026-000042',
+ *     digest: hash('sha256', '{"number":42}'),
+ *     invocation: new Invocation($ana, Budget::of(1_000, 4_096)),
+ *     output: TypedObject::of(InvoiceNumber::class),
+ *     allowed: static fn(): bool => true,
+ * );
  *
  * $recorded = (new OnePerKey())->handle(new InvoiceNumber(42), $operation);
  * assert($recorded->result?->json === '{"number":42}');
  * ```
  *
- * References: KC-AI-007-R08, R09; ADR-005, ADR-006; ASVS 5.0 V2.3.3, V2.3.4.
+ * References: KC-AI-007-R04, R08, R09; ADR-005, ADR-006; ASVS 5.0 V2.3.3, V2.3.4, V8.3.1.
  *
  * @template I of object
  *

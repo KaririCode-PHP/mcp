@@ -290,6 +290,13 @@ final class OnceInTransactionTest extends TestCase
 
     private static function operation(Caller $caller, int $resultBytes = 1_000, ?Budget $budget = null): Operation
     {
-        return new Operation('open_invoice', Desk::KEY, str_repeat('0', 64), new Invocation($caller, $budget ?? Budget::of(5_000, $resultBytes)), TypedObject::of(Invoice::class));
+        return new Operation(
+            tool: 'open_invoice',
+            key: Desk::KEY,
+            digest: str_repeat('0', 64),
+            invocation: new Invocation($caller, $budget ?? Budget::of(5_000, $resultBytes)),
+            output: TypedObject::of(Invoice::class),
+            allowed: static fn(): bool => true,
+        );
     }
 }

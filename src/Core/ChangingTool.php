@@ -22,8 +22,8 @@ use Override;
  * that key, however often it is repeated and however much time passed.
  *
  * The authority is asked about the input on every call, before the handler
- * looks under the key: a caller that lost the right does not read the stored
- * result either.
+ * looks under the key, and the handler asks again after a claim that can wait:
+ * a caller that lost the right does not read the stored result either.
  *
  * Preconditions: the handler keeps the key, the effect and the result in one
  * transaction (OnceInTransaction does).
@@ -105,24 +105,15 @@ final readonly class ChangingTool implements Tool
             return CallResult::refused(CallOutcome::InvalidArguments, $refused->clientMessage());
         }
 
-        return match (true) {
-            !$authority->allows(caller: $invocation->caller, tool: $this->name, input: $input) => CallResult::refused(CallOutcome::NotAllowed),
-            $invocation->budget->isOver() => CallResult::refused(CallOutcome::Late),
-            default => $this->dispatch($input, $this->operation(arguments: $arguments, invocation: $invocation, key: (string) $key)),
-        };
-    }
+        $operation = new Operation(
+            tool: $this->name,
+            key: (string) $key,
+            digest: RequestDigest::of($this->name, $arguments),
+            invocation: $invocation,
+            output: $this->output,
+            allowed: fn(): bool => $authority->allows(caller: $invocation->caller, tool: $this->name, input: $input),
+        );
 
-    /** @param I $input */
-    private function dispatch(object $input, Operation $operation): CallResult
-    {
-        // Canonical digest construction can consume the remaining invocation time.
-        return $operation->invocation->budget->isOver()
-            ? CallResult::refused(CallOutcome::Late)
-            : CallResult::recorded($this->handler->handle($input, $operation));
-    }
-
-    private function operation(JsonObject $arguments, Invocation $invocation, string $key): Operation
-    {
-        return new Operation(tool: $this->name, key: $key, digest: RequestDigest::of($this->name, $arguments), invocation: $invocation, output: $this->output);
+        return CallResult::recorded($operation->refusal() ?? $this->handler->handle($input, $operation));
     }
 }

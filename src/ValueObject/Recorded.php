@@ -8,8 +8,9 @@ use KaririCode\Mcp\Enum\CallOutcome;
 
 /**
  * What an EffectHandler found under the key of an operation. Only an answered
- * claim carries a result; a late invocation returns no information about the
- * key and does not leave a newly acquired claim behind.
+ * claim carries a result. A call that was refused after its claim, because it
+ * is late, cancelled or no longer allowed, says nothing about the key and
+ * leaves no new claim behind.
  *
  * Preconditions: none.
  *
@@ -62,6 +63,18 @@ final readonly class Recorded
     public static function late(): self
     {
         return new self(CallOutcome::Late);
+    }
+
+    /** The client cancelled the call before its effect or stored result was used. */
+    public static function cancelled(): self
+    {
+        return new self(CallOutcome::Cancelled);
+    }
+
+    /** The caller may not make the call now, whatever the authority said before. */
+    public static function notAllowed(): self
+    {
+        return new self(CallOutcome::NotAllowed);
     }
 
     /** The key belongs to another request. */

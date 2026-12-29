@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Refined: 2026-12-29, [the decision after the wait](#refinement-the-decision-after-the-wait)
 
 ## Context
 
@@ -47,6 +48,27 @@ A key identifies an intended effect. An intention does not become another one be
   the process can serve another message, and the server asks it after each request. On a no, or a check that fails, the
   client reads an internal error, never a result or a refusal, and the server ends.
 - A stored result that a later version of the tool cannot read is not sent. The answer is `already_ran`.
+
+## Refinement: the decision after the wait
+
+The claim of a key waits while another transaction holds it, for as long as the call has time. A test with two servers
+showed what can change meanwhile. A right was taken away while a call waited, and one second later its effect ran. With
+the key of the other server, the stored result went to a caller that no longer had the right. A call that the client had
+cancelled ran too.
+
+So the authority is asked before the claim, as decision 3 says, and once more after it:
+
+1. When the claim returned, and before the effect starts or a stored result is read, three things can still end the call:
+   its time is over, the client cancelled it, or the caller may no longer make it.
+2. The caller is found again. The answer is no when nobody is there, when it is another person, and when it is the same
+   person in another tenant. Otherwise the authority is asked about the identity of now, so a role that was taken away
+   counts.
+3. The transaction is rolled back first, and then the client reads the reason. A key that was new is free again, and the
+   key of an earlier call stays as it was. The reason does not say what is under the key.
+4. What changes after the handler started does not stop it. A handler that takes long can ask its `Invocation` for the
+   time that is left and for a cancellation.
+
+`Operation::refusal()` asks all of it. `OnceInTransaction` uses it, and an `EffectHandler` of the application has to.
 
 ## Consequences
 

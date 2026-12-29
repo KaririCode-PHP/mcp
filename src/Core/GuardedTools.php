@@ -140,7 +140,7 @@ final readonly class GuardedTools implements ToolSet
         }
 
         try {
-            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access->authority, key: $call->key);
+            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->key);
         } catch (ClientSafe $refusal) {
             return CallResult::refused(CallOutcome::RefusedByTool, $refusal->clientMessage());
         }

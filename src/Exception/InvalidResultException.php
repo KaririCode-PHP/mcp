@@ -51,8 +51,14 @@ use Throwable;
  * {
  *     public function __construct(#[Property(minimum: 0)] public int $cents) {}
  * }
- * $operation = new Operation('invoice_total', 'order-2026-000042', str_repeat('0', 64),
- *     new Invocation($ana, Budget::of(1_000, 4_096)), TypedObject::of(Total::class));
+ * $operation = new Operation(
+ *     tool: 'invoice_total',
+ *     key: 'order-2026-000042',
+ *     digest: str_repeat('0', 64),
+ *     invocation: new Invocation($ana, Budget::of(1_000, 4_096)),
+ *     output: TypedObject::of(Total::class),
+ *     allowed: static fn(): bool => true,
+ * );
  *
  * try {
  *     $operation->check(new Total(-1));   // a defect of the tool: the result breaks its schema

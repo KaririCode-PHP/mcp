@@ -5,6 +5,13 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Decide a call again when the claim of its key returned, for the caller of now.
+  A claim waits while another transaction holds the key. A right, a role or a person
+  that was gone by then, and a call that the client had cancelled, still ran the effect
+  or read the stored result. `Access` is the authority of a call and finds the caller
+  again, `Operation::refusal()` says why nothing may start, and the claim is rolled back.
+  An `EffectHandler` of the application has to ask it too. The new outcome is `cancelled`.
+
 - Require Exception 3.0.1 and Serializer 5.0.0 from published packages. Test
   optional integrations with Authorization 5.3.0, Idempotency 1.2.0 and
   OpenAPI 3.2.0 (Router 6.1.0 in the resolved development lock). No
