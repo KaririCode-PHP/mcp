@@ -29,6 +29,8 @@ final class Misbehave implements ToolHandler
             'eat' => $this->eat(),
             'let a child eat' => $this->child([PHP_BINARY, '-d', 'memory_limit=-1', '-r', '$all = []; while (true) { $all[] = str_repeat("x", 1 << 20); usleep(500); }']),
             'write a little' => $this->write(600_000),
+            'write too much' => $this->write(3_145_728),
+            'refuse at length' => throw new InvoiceMissing(str_repeat('x', 900_000)),
             'write without end' => $this->write(PHP_INT_MAX),
             'print without end' => $this->print(),
             'start three' => array_map(fn(): null => $this->child(['sleep', $input->mark]), range(1, 3)),

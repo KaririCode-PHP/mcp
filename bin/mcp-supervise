@@ -60,7 +60,8 @@ try {
 $reason = $run->end->reason();
 
 if ($reason !== null) {
-    fwrite(STDERR, "mcp-supervise: {$reason}\n");
+    // On a line of its own: the server can have been ended in the middle of one.
+    fwrite(STDERR, "\nmcp-supervise: {$reason}\n");
 }
 
 exit($run->exitCode ?? 1);
