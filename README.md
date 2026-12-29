@@ -3,34 +3,30 @@
 [![CI](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Status](https://img.shields.io/badge/status-slice%20M1%20in%20review-orange)](#limits)
-[![ARFA](https://img.shields.io/badge/ARFA-1.3%20target-blue)](#conformance)
-[![ASVS](https://img.shields.io/badge/ASVS-5.0%20target-blue)](SECURITY.md)
-[![Spec target](https://img.shields.io/badge/Spec%20review%20target-4.10.3-blue)](https://github.com/KaririCode-PHP/specification/tree/v4.10.3)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
+Offers use cases of your PHP application to AI models as MCP tools, and asks your rules before every call.
 
-A Model Context Protocol server candidate for a PHP application over stdio:
-closed schemas from host-defined types, host-owned authorization and
-transaction-bound replay control.
+An assistant can talk about invoice 42, but it cannot look it up or pay it. The Model Context Protocol (MCP) closes that
+gap: a program says which tools it has, and the assistant calls them. The difficult part stays with the program. A model
+makes up the arguments, the person who asks may see less than the application does, and when a connection breaks nobody
+knows whether the payment was recorded. With this library a tool is a PHP class with a typed input and a typed output. A
+value that does not fit never reaches it, your own rules decide about every call, and a call that is sent again does not
+run its effect again.
 
-A server may restart while a call is in flight. The M1 candidate validates
-arguments and asks the application's authority before a call or replay.
-The durable key, result and any cooperating database change share the same
-transaction; an unknown outcome is not evidence that an external effect did
-not occur.
-
-**Status: M0 codec and M1 runtime development candidate, in review.**
-[PR #12](https://github.com/KaririCode-PHP/mcp/pull/12) contains the development
-runtime and evidence. No admitted release, ARFA level or ASVS level exists;
-the API can still change. No claim of exactly-once external effects or
-production readiness is made.
+With it you build a server that lets an assistant search the orders of the person who uses it, a tool that records a
+payment once however often it is called, or an agent in your own PHP process that uses the same tools without a server.
+It works in any PHP application on Linux and needs no framework. Only a tool that changes something needs a SQL database.
+The library is experimental until 1.0, so a minor release may change its API.
 
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
+- [Who may call what](#who-may-call-what)
 - [Tools with an effect](#tools-with-an-effect)
 - [Call a tool in the same process](#call-a-tool-in-the-same-process)
 - [The supervisor](#the-supervisor)
@@ -50,156 +46,210 @@ production readiness is made.
 
 ## Overview
 
-- It implements the reviewed subset of revision `2026-07-28` over stdio, with `server/discover`, `tools/list` and `tools/call`.
-- The two types of a tool are PHP classes. The schemas that it publishes come from them, are closed at every depth, and
-  accept the same values as the reading that runs.
-- The authority of the application decides which tools a caller sees, each call and each repeated call.
-- A changing tool needs a key; the cooperating database change, durable key and result share its transaction.
-- A supervisor outside the process ends a server that passes its time, its memory, its writing or its child processes.
+You write a class for what a tool takes, one for what it returns and one for what it does. The library makes the JSON
+schemas of the tool from the first two, and speaks MCP over standard input and output. The client starts your server as a
+program of its own, gives it a credential in the environment and calls its tools. For each message the server asks your
+application again who is there and what that person may do.
 
-It is not an MCP client, and has no resources, prompts, Streamable HTTP or OAuth transport profile. Those are outside this candidate. The MCP server of
-[DevKit](https://github.com/KaririCode-PHP/devkit) is for engineering work and has nothing to do with this one.
+| You want to … | Use | See |
+| --- | --- | --- |
+| let an assistant look something up | a `ReadingTool` | [Usage](#usage) |
+| let it change something, once | a `ChangingTool`, whose calls have a key | [Tools with an effect](#tools-with-an-effect) |
+| show each person only the tools that they may use | an `Authority`, or your policies of `kariricode/authorization` | [Who may call what](#who-may-call-what) |
+| call the tools from your own agent | the same tools, without a server | [Call a tool in the same process](#call-a-tool-in-the-same-process) |
+| end a server that hangs or grows | `mcp-supervise`, with your limits | [The supervisor](#the-supervisor) |
+| see later who called what | two log records for each call | [The log](#the-log) |
+
+**Which clients can connect.** The server speaks the revision `2026-07-28` of MCP and no other. A client that opens with
+`initialize`, as those of revision 2025-11-25 and earlier do, cannot connect: it reads an error that names the revision.
+Ask the maker of your client for this revision. With the official TypeScript SDK, your application asks for it itself
+([Connect a client](#connect-a-client)).
+
+What stays in your application: signing people in, deciding who may do what, limiting how often they may ask, and keeping
+the log and the data. [authenticator](https://github.com/KaririCode-PHP/authenticator),
+[authorization](https://github.com/KaririCode-PHP/authorization),
+[rate-limiter](https://github.com/KaririCode-PHP/rate-limiter), [logging](https://github.com/KaririCode-PHP/logging) and
+[idempotency](https://github.com/KaririCode-PHP/idempotency) help with these. The library is not an MCP client. It has no
+resources, no prompts and no transport over HTTP.
+
+## Features
+
+- **Tools.** A tool has a name, a description, two types and a handler. One kind only reads. The other changes something,
+  and each call to it has a key. A name that a model sends selects a registered tool or nothing, and never becomes a class
+  or a path (`ReadingTool`, `ChangingTool`, `ToolHandler`, `ToolInfo`, `ToolRegistry`, `Tool`; [Usage](#usage)).
+- **Types and schemas.** Your PHP classes are the schemas: integers, numbers, texts, booleans, enums, lists and nested
+  classes, with the bounds and patterns that you write on them. A schema takes no name that the class does not have, and
+  no value is converted. A value fits the schema exactly when the library reads it (`TypedObject`, `ToolType`;
+  [ADR-004](docs/adr/ADR-004-closed-tool-schemas.md)).
+- **Access.** Your rules decide which tools a person sees, and they decide about each call and each repeated call. The
+  person comes from your authentication, and never from a message (`Authority`, `Access`, `AuthorizerAuthority`,
+  `Permission`; [Who may call what](#who-may-call-what)).
+- **Effects that run once.** The key, the change and the result are one transaction, on SQLite, PostgreSQL, MySQL or
+  MariaDB. The same call again reads the stored result, and another call under that key is refused (`OnceInTransaction`,
+  `EffectHandler`, `Operation`, `Recorded`; [Tools with an effect](#tools-with-an-effect)).
+- **The server.** `server/discover`, `tools/list` and `tools/call`, with progress and cancellation, and with limits for
+  time, bytes and names (`McpServer`, `Wire`, `ServerInfo`, `Limits`, `Invocation`, `Budget`, `Channel`;
+  [The server](#the-server)).
+- **The supervisor.** A command outside the server that ends it when a call takes too long, or when it needs too much
+  memory, writes too much or starts processes (`bin/mcp-supervise`; [The supervisor](#the-supervisor)).
+- **Calls without a server.** The same tools with the same checks, in the process of your agent (`CallResult`,
+  `CheckedResult`, `CallOutcome`; [Call a tool in the same process](#call-a-tool-in-the-same-process)).
+- **Failures.** One exception class with one code for each failure, and fixed texts that hold no data
+  (`McpException`, `McpCode`; [Errors](#errors)).
+
+All of it is experimental, except for `Authority`, which is stable ([Compatibility](#compatibility)).
 
 ## Requirements
 
-- PHP ^8.4; `kariricode/contract` ^2.17, `kariricode/exception` ^3.0.1,
-  `kariricode/serializer` ^5.0 and `psr/log` ^3.0, as declared in
-  [composer.json](composer.json).
-- The host supplies authenticated `Identity` resolution, authorization,
-  a contract `RateLimiter` and a PSR-3 logger. No model-generated data
-  establishes identity or authority.
-- Optional integration adapters use `kariricode/openapi` (development
-  constraint ^3.2), `kariricode/authorization` (^5.3) and
-  `kariricode/idempotency` (development lock: `v1.2.0`).
-  These are not mandatory core dependencies.
-- The optional supervisor is Linux-specific and needs `posix` and
-  `pcntl`. The first local schema example below does not need supervision.
+| Requirement | Needed for |
+| --- | --- |
+| PHP ^8.4 on Linux | everything |
+| `kariricode/contract` ^2.17, `kariricode/exception` ^3.0, `kariricode/serializer` ^5.0, `psr/log` ^3.0 | everything (installed automatically) |
+| `kariricode/openapi` ^3.2 | `TypedObject`, which makes the schemas from your classes |
+| `kariricode/authorization` ^5.3 | `AuthorizerAuthority`. An `Authority` of your own needs nothing |
+| `kariricode/idempotency` ^1.2 and a PDO driver for SQLite, PostgreSQL, MySQL or MariaDB | `OnceInTransaction`, for tools with an effect |
+| `ext-posix` and `ext-pcntl` | `mcp-supervise`, which every server needs |
+| an `Identity` and a `RateLimiter` of `kariricode/contract`, and a PSR-3 logger | a server |
 
 ## Installation
 
-There is no admitted published package. To examine the development runtime
-and its locked optional adapters from the source branch:
-
 ```bash
-git clone --branch work/ai-integration https://github.com/KaririCode-PHP/mcp.git
-cd mcp
-composer install --no-interaction --no-plugins --no-scripts
+composer config repositories.kariricode-mcp vcs https://github.com/KaririCode-PHP/mcp
+composer require kariricode/mcp kariricode/openapi kariricode/authorization kariricode/idempotency
 ```
 
-For a reproducible review, check out the exact candidate commit in PR #12.
-The default branch and a moving development dependency are not substitutes
-for a reviewed candidate lock. The example below uses the development
-checkout's optional OpenAPI adapter.
+The first line is needed for as long as the package is not listed on Packagist. The last three packages belong to the
+adapters, so leave out the ones that you do not use.
 
 ## Usage
 
-Start with a local data-validation example. It creates a closed schema
-from a host-defined PHP type, reads a valid value and checks rejected values.
-It does not start a server, contact a service, invoke any tool or perform
-an external effect. Save the following as `example.php` in the source
-checkout and run `php -d zend.assertions=1 -d assert.exception=1 example.php`.
+### A tool
+
+This example runs as it is. It has a tool that finds an invoice, the rule for who may use it, and three calls:
 
 ```php
 <?php
-require_once getcwd() . '/vendor/autoload.php';
 
-use KaririCode\Mcp\Exception\RefusedValueException;
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
+
+use KaririCode\Contract\Exception\{ClientSafe, NotFound};
+use KaririCode\Contract\Security\Identity;
+use KaririCode\Mcp\Contract\{Authority, ToolHandler};
+use KaririCode\Mcp\Core\ReadingTool;
+use KaririCode\Mcp\Enum\CallOutcome;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+use KaririCode\Mcp\ValueObject\{Budget, CallResult, Invocation, ToolInfo};
 use KaririCode\OpenApi\Attribute\Property;
-use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\ValueObject\JsonObject;
 
-final readonly class DisplayNumber
+// What a model has to send, and what it gets back.
+final readonly class InvoiceNumber
 {
-    public function __construct(#[Property(description: 'A positive display number.', minimum: 1)] public int $number) {}
+    public function __construct(#[Property(description: 'As printed on the invoice.', minimum: 1)] public int $number) {}
 }
 
-$type = TypedObject::of(DisplayNumber::class);
-$schema = CanonicalJson::of($type->schema);
-assert($schema === '{"additionalProperties":false,"properties":{"number":{"description":"A positive display number.","maximum":9007199254740991,"minimum":1,"type":"integer"}},"required":["number"],"type":"object"}');
-
-$value = $type->read(new JsonObject(['number' => 42]));
-assert($value instanceof DisplayNumber && $value->number === 42);
-assert(CanonicalJson::of($type->write($value)) === '{"number":42}');
-
-$cases = [
-    [['number' => '42'], 'arguments.number is not an integer'],
-    [['number' => 0], 'arguments.number is less than 1'],
-    [['number' => 1, 'extra' => 'not declared'], 'arguments has a name that is not declared; it takes: number'],
-];
-foreach ($cases as [$arguments, $expectedRule]) {
-    try {
-        $type->read(new JsonObject($arguments));
-        throw new LogicException('An invalid value was accepted.');
-    } catch (RefusedValueException $refused) {
-        assert($refused->violation->message === $expectedRule);
-    }
+final readonly class Invoice
+{
+    public function __construct(public int $number, public string $customer, public int $cents, public bool $paid) {}
 }
-```
 
-The schema's allowed names and value constraints are checked by the same
-adapter that reads the application type. The host remains responsible for
-authorization and application semantics. See [ADR-004](docs/adr/ADR-004-closed-tool-schemas.md)
-and the [M1 runtime evidence](docs/quality/M1-RUNTIME.md).
-
-What a tool does is a class too. It runs after the arguments fitted and the authority said yes, and it can be tested
-without any client:
-
-```php
-// illustrative: Invoice and Invoices are of the application
+/** What the tool does. It looks among the invoices of the tenant of the caller. */
 final readonly class FindInvoice implements ToolHandler
 {
-    public function __construct(private Invoices $invoices) {}
+    public function __construct(private array $invoices) {}
 
     public function handle(object $input, Invocation $invocation): Invoice
     {
-        return $this->invoices->of($invocation->caller)->number($input->number);
+        return $this->invoices[$invocation->caller->claim('tenant_id')][$input->number] ?? throw new InvoiceNotFound();
     }
 }
 
-new FindInvoice($invoices)->handle(new InvoiceNumber(42), new Invocation($caller, Budget::of(milliseconds: 1_000, resultBytes: 65_536)));
+/** A failure that the model may read, because it can act on it. */
+final class InvoiceNotFound extends RuntimeException implements NotFound, ClientSafe
+{
+    public function clientMessage(): string { return 'There is no invoice with this number.'; }
+}
+
+/** Your rules: who may use which tool, and for what. */
+final readonly class Rules implements Authority
+{
+    public function allows(Identity $caller, string $tool, ?object $input = null): bool
+    {
+        return $tool === 'find_invoice' && $caller->hasRole('accountant');
+    }
+}
+
+/** Stands for the identity that your authentication provides. */
+final readonly class Person implements Identity
+{
+    public array $scopes;
+    public array $claims;
+
+    public function __construct(public string $subject, string $tenant, public array $roles)
+    {
+        $this->scopes = [];
+        $this->claims = ['tenant_id' => $tenant];
+    }
+
+    public function hasRole(string $role): bool { return in_array($role, $this->roles, true); }
+    public function hasScope(string $scope): bool { return false; }
+    public function hasAnyRole(string ...$roles): bool { return array_intersect($roles, $this->roles) !== []; }
+    public function hasAllScopes(string ...$scopes): bool { return $scopes === []; }
+    public function claim(string $key, mixed $default = null): mixed { return $this->claims[$key] ?? $default; }
+    public function isAnonymous(): bool { return false; }
+}
+
+$findInvoice = new ReadingTool(
+    new ToolInfo('find_invoice', 'Finds one invoice by its number.'),
+    input: TypedObject::of(InvoiceNumber::class),
+    output: TypedObject::of(Invoice::class),
+    handler: new FindInvoice(['acme' => [42 => new Invoice(42, 'Livraria Cariri', 12_000, paid: false)]]),
+);
+
+// A server makes this call for each message. Here it is made by hand, as in a test of the tool.
+$call = static fn(Person $caller, array $arguments): CallResult => $findInvoice->serve(
+    arguments: new JsonObject($arguments),
+    invocation: new Invocation($caller, Budget::of(milliseconds: 1_000, resultBytes: 65_536)),
+    authority: new Rules(),
+    key: null,
+);
+
+$ana = new Person('ana', 'acme', ['accountant']);
+$ben = new Person('ben', 'acme', []);
+
+assert($call($ana, ['number' => 42])->result?->json === '{"cents":12000,"customer":"Livraria Cariri","number":42,"paid":false}');
+assert($call($ana, ['number' => '42'])->outcome === CallOutcome::InvalidArguments);   // a text is not a number
+assert($call($ben, ['number' => 42])->outcome === CallOutcome::NotAllowed);
 ```
 
+A model that asks for invoice 43 reads `There is no invoice with this number.`, and one that sends `"42"` reads
+`Invalid arguments: arguments.number is not an integer.` When anything else fails in the tool, the model reads
+`Internal error.`, and your log says what failed and where ([Errors](#errors)).
+
 A handler that takes long asks `$invocation->isCancelled()` between two steps, and stops when the client gave the call
-up. `$invocation->progress($done, $total)` tells a client that asked for it how far the call is. The protocol wants a
-greater `$done` each time, so a report that is not past the last one is not sent.
+up. `$invocation->progress($done, $total)` tells a client that asked for it how far the call is. `$done` has to grow each
+time: a report that is not past the last one is not sent.
 
-The program of the server sets the standard streams apart before it loads anything else, so that not even a failure of
-the autoloader can write among the messages. The host gives the identity: over stdio its credential comes from the
-environment, and never from a message. The process lives as long as its client, so the server asks for the identity at
-each message. One that the host kept would still have the rights that were taken away since.
+### The server
 
-The tenant is the claim `tenant_id` of the identity. The rate is counted for each person of each tenant, the log names
-both, and a tool with an effect refuses an identity without a tenant. A claim with another name is given to `Access` and
-to `OnceInTransaction`, as `tenantClaim`.
-
-After each request the server asks whether the process can serve another one. When it cannot, the client reads
-`Internal error.` and the server ends, because a transaction that stayed open and a database that is gone both end with
-their connection. The client starts the next one.
+A server is a program of its own, which the client starts. It belongs under `mcp-supervise`, because PHP cannot stop,
+from inside its process, a tool that never ends. A server without the supervisor is outside the supported use
+([The supervisor](#the-supervisor)).
 
 ```php
-// illustrative: the parts of the host come from its container
-require __DIR__ . '/../vendor/kariricode/mcp/src/Core/Wire.php';
+// illustrative: bin/invoices-mcp.php, with the parts of your application: $people, $limiter, $logger and $pdo
+require dirname(__DIR__) . '/vendor/kariricode/mcp/src/Core/Wire.php';
 
-$wire = Wire::claim();
+$wire = Wire::claim();     // first of all: from here on, only messages reach the client
 
-require __DIR__ . '/../vendor/autoload.php';
-
-$credential = (string) getenv('INVOICES_KEY');
+require dirname(__DIR__) . '/vendor/autoload.php';
 
 $server = new McpServer(
     info: new ServerInfo(name: 'invoices', version: '1.0.0'),
-    tools: new ToolRegistry(
-        new ReadingTool(
-            new ToolInfo('find_invoice', 'Finds one invoice by its number.'),
-            TypedObject::of(InvoiceNumber::class),
-            TypedObject::of(Invoice::class),
-            new FindInvoice($invoices),
-        ),
-    ),
-    access: new Access(static fn(): ?Identity => $clients->identityOf($credential), new AuthorizerAuthority($authorizer, [
-        'find_invoice' => new Permission(action: 'invoice.read', resource: 'invoice'),
-    ]), $rateLimiter),
+    tools: new ToolRegistry($findInvoice),
+    access: new Access(static fn(): ?Identity => $people->withKey((string) getenv('INVOICES_KEY')), new Rules(), $limiter),
     log: $logger,
     healthy: static fn(): bool => !$pdo->inTransaction() && $pdo->query('SELECT 1') !== false,
 );
@@ -207,66 +257,136 @@ $server = new McpServer(
 $server->serve($wire);
 ```
 
-The [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp) is a whole program, with one
+- `Wire::claim()` sets the standard streams apart before anything else is loaded. What PHP or a tool prints after that
+  goes to standard error, and not among the messages.
+- The credential comes from the environment of the process. The function in `Access` finds the person behind it.
+- After each request the server asks `healthy` whether the process can serve another one. On a no the client reads
+  `Internal error.` and the server ends, because a transaction that stayed open and a database that is gone both end with
+  their connection. The client starts the next server.
+
+The server answers what it is sent, so a terminal is enough to try it:
+
+```bash
+META='"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}'
+echo '{"jsonrpc":"2.0","id":1,"method":"tools/list","params":{'"$META"'}}' |
+    INVOICES_KEY=the-key-of-ana vendor/bin/mcp-supervise \
+        --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- \
+        setpriv --pdeathsig KILL php bin/invoices-mcp.php
+```
+
+### Connect a client
+
+An application with the official TypeScript SDK (`@modelcontextprotocol/client` 2.6.0) asks for the revision, which is not
+the default of the SDK:
+
+```js
+import { Client } from '@modelcontextprotocol/client';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+
+const client = new Client({ name: 'my-assistant', version: '1.0.0' }, {
+  versionNegotiation: { mode: { pin: '2026-07-28' } },
+});
+
+await client.connect(new StdioClientTransport({
+  command: 'vendor/bin/mcp-supervise',
+  args: ['--call-seconds=30', '--memory-mib=256', '--written-mib=8', '--processes=0', '--',
+    'setpriv', '--pdeathsig', 'KILL', 'php', 'bin/invoices-mcp.php'],
+  env: { INVOICES_KEY: 'the-key-of-ana' },
+}));
+
+const answer = await client.callTool({ name: 'find_invoice', arguments: { number: 42 } });
+console.log(answer.structuredContent);   // { cents: 12000, customer: 'Livraria Cariri', number: 42, paid: false }
+```
+
+The [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp) is a whole application, with one
 use case for HTTP and for MCP.
+
+## Who may call what
+
+**Who is it?** The function that you give to `Access` answers. The server asks it at each message, because its process
+lives as long as the client: one that kept the person would still have the rights that were taken away since. The function
+returns null for nobody, and then there are no tools.
+
+**What may they do?** Your `Authority` answers. Without an input the question is whether the tool is in the list of this
+person. With the input it is whether the call may run. Each call asks again, and so does each repeated call. A person who
+may not use a tool does not see it, and a call to it reads like a call to a tool that does not exist.
+`AuthorizerAuthority` hands the question to the policies of `kariricode/authorization`:
+
+```php
+// illustrative: $authorizer is the one of your application
+$rules = new AuthorizerAuthority($authorizer, [
+    'find_invoice' => new Permission(action: 'invoice.read', resource: 'invoice'),
+    'pay_invoice' => new Permission(action: 'invoice.pay', resource: 'invoice'),
+]);
+```
+
+A policy finds the input of the call in the attribute `input`. A tool without a permission is denied.
+
+**How often?** Your `RateLimiter` answers, for each person of each tenant.
+
+The tenant is the claim `tenant_id` of the identity, a text of 1 to 128 characters. The log names it beside the person,
+and a tool with an effect refuses an identity without one. When your claim has another name, give it as `tenantClaim` to
+`Access` and to `OnceInTransaction`.
 
 ## Tools with an effect
 
-A `ChangingTool` needs a key for each call. The client creates it once for each effect that it intends, and sends it
-through the extension `org.kariricode/idempotency` ([ADR-003](docs/adr/ADR-003-idempotency-key.md)). `OnceInTransaction`
-runs the handler in the transaction that keeps the key:
+A `ChangingTool` needs a key for each call. The client creates one for each effect that it intends, keeps it until it has
+the answer, and sends it with the call. The key travels in the extension `org.kariricode/idempotency`
+([ADR-003](docs/adr/ADR-003-idempotency-key.md)). `OnceInTransaction` runs the handler in the transaction that keeps the
+key:
 
 ```php
-// illustrative: with the types and the handler of the application
-$store = new PdoStore($pdo);   // the connection that OpenInvoice writes with
+// illustrative: PayInvoice, Payment and $pdo are those of the example in the next section
+$store = new PdoStore($pdo);   // the connection that PayInvoice writes with
 
-new ChangingTool(
-    new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
-    TypedObject::of(NewInvoice::class),
-    TypedObject::of(Invoice::class),
-    new OnceInTransaction(new OpenInvoice($pdo), new Idempotency($store), $store->transactional(...)),
+$payInvoice = new ChangingTool(
+    new ToolInfo('pay_invoice', 'Records the payment of an invoice.'),
+    input: TypedObject::of(Payment::class),
+    output: TypedObject::of(Payment::class),
+    handler: new OnceInTransaction(new PayInvoice($pdo), new Idempotency($store), $store->transactional(...)),
 );
 ```
 
-A use case that already keeps its key in its own transaction implements `EffectHandler` instead. The authority is asked
-before the key is looked up, and again when its claim returned, because the claim waits while another transaction holds
-the key. A caller that lost its right by then, or cancelled the call, starts nothing and reads no stored result.
-
-The second question is asked inside the transaction. An authority may read the rights through the same connection, with
-the default isolation of SQLite, PostgreSQL, MySQL and MariaDB. PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE`
-shows there the rights from before the wait, so read them through another connection then.
-
-What is under the key decides the rest:
+A key is a text of 16 to 255 characters from `A-Z a-z 0-9 . _ ~ -`, such as a UUID.
+[kariricode/ai-agent](https://github.com/KaririCode-PHP/ai-agent) has the same form for its keys. What is under the key
+decides what happens:
 
 | Under the key | The client reads |
 | --- | --- |
 | Nothing | The result of the effect, which runs now |
 | The same request, with its result | The same result |
 | The same request, and its result expired | `already_ran` |
-| The same request, claimed and without a result | `unknown`, until the application settles it |
+| The same request, claimed and without a result | `unknown`, until your application finds out what happened and settles it |
 | Another request | `conflict` |
 
-Only a new admitted operation may enter its cooperating transaction. Replay, expired-result, unknown and conflicting states do not dispatch it again. The last three are results with `isError`, and the word is
-in `_meta`, under the name of the extension.
+Only the first line runs anything, however much time passed. The last three are results with `isError`, and the word is in
+`_meta`, under the name of the extension.
 
-A database can end the transaction under the handler, as MySQL does on a deadlock, and the handler can go on. What it
-writes after that must not stay without its key. The `transactional()` of `PdoStore` sees to it since version 1.1.1, and
-a transaction of another origin has to do the same.
+Two calls with one key can arrive at the same time, in two servers. The second one waits, and then your rules are asked
+once more: a person who lost the right in the meantime, or a client that cancelled, starts nothing and reads no stored
+result. That question is asked inside the transaction. An `Authority` may read the rights through the same connection, with
+the default isolation of SQLite, PostgreSQL, MySQL and MariaDB. PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE` shows
+there the rights from before the wait, so read them through another connection then
+([ADR-008](docs/adr/ADR-008-after-the-wait.md)).
 
-A rollback can fail too. Its transaction then stays open until the connection ends, and a later call would read there
-what was never committed. This is why the check of the host asks for an open transaction.
-
-A client that does not know the extension can call the tools that read, and no other.
+- **Your own transaction.** The database can end a transaction under the handler, as MySQL does on a deadlock, and the
+  handler can go on. What it writes after that must not stay without its key. `PdoStore::transactional()` sees to it, and a
+  function of yours in its place has to do the same.
+- **Your own key.** A use case that already keeps its key in its transaction implements `EffectHandler` instead.
+- **Clients without the extension.** They can call the tools that read, and no others.
 
 ## Call a tool in the same process
 
 An application that runs a model itself, or an agent, calls its registered tools without a server. It finds the tool by
-the name that the model proposed and gives it the proposed arguments. The input type, the authority, the key, the time
-and the output type are checked as in a server:
+the name that the model proposed and gives it the proposed arguments. The input type, the rules, the key, the time and the
+output type are checked as in a server:
 
 ```php
 <?php
-require_once getcwd() . '/vendor/autoload.php';
+
+declare(strict_types=1);
+
+require 'vendor/autoload.php';
 
 use KaririCode\Contract\Resilience\{RateLimitDecision, RateLimiter};
 use KaririCode\Contract\Security\Identity;
@@ -309,7 +429,7 @@ $ana = new class implements Identity {
     public function claim(string $key, mixed $default = null): mixed { return $this->claims[$key] ?? $default; }
     public function isAnonymous(): bool { return false; }
 };
-$rights = new class implements Authority {
+$rules = new class implements Authority {
     public function allows(Identity $caller, string $tool, ?object $input = null): bool { return $tool === 'pay_invoice'; }
 };
 $limiter = new class implements RateLimiter {
@@ -317,7 +437,7 @@ $limiter = new class implements RateLimiter {
     public function peek(string $key): RateLimitDecision { return $this->attempt($key); }
     public function reset(string $key): void {}
 };
-$access = new Access(static fn(): ?Identity => $ana, $rights, $limiter);
+$access = new Access(static fn(): ?Identity => $ana, $rules, $limiter);
 
 // The tools, once.
 $pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
@@ -353,18 +473,19 @@ $again = $call('pay_invoice', ['invoice' => 42, 'cents' => 2_500], 'payment-of-i
 assert($again?->replayed && $again->result?->json === $paid->result->json);
 assert($pdo->query('SELECT COUNT(*) FROM payments')->fetchColumn() === 1);
 
-assert($call('pay_invoice', ['invoice' => '42', 'cents' => 1], 'another-payment-of-42')?->outcome === CallOutcome::InvalidArguments);
+$other = $call('pay_invoice', ['invoice' => 42, 'cents' => 9_900], 'payment-of-invoice-42');
+assert($other?->outcome === CallOutcome::Conflict);   // the key belongs to another request
+
 assert($call('pay_invoice', ['invoice' => 42, 'cents' => 1], 'short')?->outcome === CallOutcome::InvalidArguments);
 assert($call('drop_table', [], 'another-payment-of-42') === null);
 ```
 
 `$outcome` says how the call ended, `$result` has the checked result when there is one, and `$members` is the whole
-answer as MCP writes it, with the text of a refusal. A key without 16 to 255 characters of `A-Z a-z 0-9 . _ ~ -` is
-`invalid_arguments` for a tool with an effect. A tool that reads needs none.
+answer as MCP writes it, with the text of a refusal. A tool that reads needs no key.
 
 `Access` finds the caller with a function of the application. Where a `ContextStorage` of `kariricode/contract` holds the
 identity of the request, that is `static fn(): ?Identity => $context->find(Identity::class)`. This identity keeps the
-roles that it had when the request began, so the authority has to look up a right that can go meanwhile.
+roles that it had when the request began, so an `Authority` has to look up a right that can go meanwhile.
 
 What a server does around a call is the work of the application here:
 
@@ -380,16 +501,13 @@ What a server does around a call is the work of the application here:
 
 ## The supervisor
 
-PHP cannot stop, from inside its process, a tool that never ends. A server belongs under `mcp-supervise`, which a client
-starts in the place of the server. The limits are of the deployment, so all four have to be given:
+A client starts `mcp-supervise` in the place of the server, and the command starts the server. It passes the messages on
+as they are and watches four limits. They belong to your deployment, so none of them has a default:
 
 ```bash
 vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --processes=0 -- \
-    setpriv --pdeathsig KILL php bin/server.php
+    setpriv --pdeathsig KILL php bin/invoices-mcp.php
 ```
-
-A host that stops the supervisor with a signal stops the server too. When the supervisor is killed it can do nothing,
-and there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor.
 
 | Limit | What is counted |
 | --- | --- |
@@ -398,18 +516,19 @@ and there `setpriv` helps, of util-linux: Linux then ends the server with its su
 | `--written-mib` | What they write to standard output and standard error while one message is served |
 | `--processes` | The child processes that live at once |
 
-The private, versioned control channel acknowledges startup and the beginning and end of each writing epoch. The
-server cannot start the next call until both output streams have drained and the current epoch has been accounted
-for. Startup, idle and final drain are bounded separately. A blocked client retains the active deadline; an
-incompatible legacy supervisor or server is rejected. A tracked surviving child that shares a writable output
-descriptor prevents acknowledgement. These controls do not change the public MCP wire format.
-
 A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
-output and starts the server again. A cooperating database change that committed with its key can be replayed without performing it again. Uncertain outcomes remain unknown and require host reconciliation; this does not establish exactly-once delivery to external systems. A server that runs without a supervisor says so in its log, and is outside the supported use
-([ADR-006](docs/adr/ADR-006-supervised-process.md)).
+output, starts the server again and repeats the call. An effect that was committed with its key is not run again, and one
+that was not committed did not happen. An effect outside your database is not covered by this.
 
-The status of the supervisor is the one of the server when the server finished by itself, after its input. Otherwise the
-status is 1, and one line on standard error says why:
+The server and the supervisor speak over a pipe that only they have. The server says when it begins a message and when it
+ended it, and begins the next one after the supervisor counted and passed on all that was written. Both have to be of the
+same version of this package ([ADR-006](docs/adr/ADR-006-supervised-process.md)).
+
+A host that stops the supervisor with a signal stops the server too. When the supervisor is killed it can do nothing, and
+there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor.
+
+The exit status is the one of the server when the server finished by itself, after its input ended. Otherwise it is 1,
+and one line on standard error says why:
 
 | `mcp-supervise:` | What happened |
 | --- | --- |
@@ -422,7 +541,7 @@ status is 1, and one line on standard error says why:
 
 ## The log
 
-The server writes to the PSR-3 logger of the host. A call has two records, at the level `info`:
+The server writes to your PSR-3 logger. A call has two records, at the level `info`:
 
 | Message | Written | Members |
 | --- | --- | --- |
@@ -447,70 +566,101 @@ start.
 
 ## Limits
 
-- One client and one call at a time, over stdio. Remote transport is another slice.
+What of MCP 2026-07-28 works, and what does not:
+
+| Part of the protocol | Here |
+| --- | --- |
+| `server/discover`, `tools/list`, `tools/call`, progress, cancellation | Yes |
+| Clients that open with `initialize`, of revision 2025-11-25 and earlier | Refused, with an error that names the revision |
+| Streamable HTTP, and more than one client | No. One client over stdio, and one call at a time |
+| Notifications about a changed list (`subscriptions/listen`) | No. A client asks for the list again |
+| Pages in `tools/list` | No. The answer has the whole list |
+| Results | Always an object, as data and as text. No images, sounds or links |
+| Progress | In whole numbers |
+| Resources, prompts, completion, and questions to the person or the model of the client | No |
+
+Types and values:
+
+- A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It is
+  refused when it is registered.
+- A number with a fraction is the nearest double, and an integer goes up to 2^53 − 1. An exact identifier is text.
+- A text whose pattern repeats a group, such as `^(?:a|b)+$`, has at most 10,000 characters, and the schema says so. A
+  class that repeats, such as `^[ab]+$`, has no such limit.
+
+The server:
+
 - `Limits` holds what the server keeps by itself: 30 s to start something in a call, 1 MiB and 10,000 names for a
   message, 1 MiB for a result or for the text of a refusal, and 10 s to write one answer. A client that reads so slowly
   that an answer needs longer is gone for the server, which ends.
-- A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It
-  is refused when it is registered.
-- A text whose pattern repeats a group, such as `^(?:a|b)+$`, has at most 10,000 characters, and the schema says so. A
-  class that repeats, such as `^[ab]+$`, has no such limit.
-- A number with a fraction is the nearest double, and an integer goes up to 2^53 − 1. An exact identifier is text.
-- An effect outside the database of the application cannot be in its transaction. No tool of this slice has one.
-- The supervisor looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a
-  container with limits of the kernel is the control.
-- Without `setpriv`, a server whose supervisor is killed ends after the call that it serves, and a call that never ends
-  stays, with its transaction open.
-- What a tool prints goes to standard error as it is.
+- When the client closes the input, the server still answers the messages that it was sent before, and then ends. A
+  waiting call with an effect runs too.
 - A request that the protocol refuses, such as one without the key that its tool needs, leaves no record. Neither does
   one that the client cancels before the server starts it.
-- Results are data. Whether a model takes a text in them for an instruction is for the client to control.
+- What a tool prints goes to standard error as it is. The library takes nothing out of it.
+- An effect outside the database of your application cannot be in its transaction, so nothing here makes it happen once.
+
+The supervisor:
+
+- It looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a container with limits
+  of the kernel is the control.
+- It reads the table of processes at each message, so a call costs more on a host with many of them. A container has a
+  table of its own, and there it costs less than a millisecond
+  ([measurement](docs/quality/M1-RUNTIME.md#what-a-supervised-call-costs)).
+- Without `setpriv`, a server whose supervisor is killed ends after the call that it serves. A call that never ends stays,
+  with its transaction open.
+
+Results are data. Whether a model takes a text in them for an instruction is for the client to control.
 
 ## Architecture
 
-| Path | Role |
+| Folder | What is there |
 | --- | --- |
-| `src/Contract` | The ports: `Authority`, `EffectHandler`, `ToolHandler`, `ToolType`, `Channel`; and `Tool`, which `ReadingTool` and `ChangingTool` implement |
-| `src/Core` | `McpServer`, `ToolRegistry`, `ReadingTool`, `ChangingTool`, `Wire`, and the guard in front of the tools |
-| `src/Core/Codec` | The protocol: frames, reader, writer, stdio server (`@internal`) |
-| `src/Core/Supervision` | What runs behind `bin/mcp-supervise` (`@internal`) |
+| `src/Contract` | The ports: `Authority`, `EffectHandler`, `ToolHandler`, `ToolType` and `Channel`; and `Tool`, which `ReadingTool` and `ChangingTool` implement |
+| `src/Core` | The server, the registry, the two kinds of tools, and the steps in front of a tool |
+| `src/Core/Codec` | The protocol: lines, messages, answers. Internal |
+| `src/Core/Supervision` | What runs behind `bin/mcp-supervise`. Internal |
 | `src/ValueObject`, `src/Enum`, `src/Exception` | Data, outcomes and failures |
-| `src/Integration` | The adapters: `OpenApi\TypedObject`, `Authorization\AuthorizerAuthority`, `Idempotency\OnceInTransaction` |
-| `proof` | The compatibility proof of the codec and the differential test of the schemas, outside the package |
+| `src/Integration` | The adapters for `kariricode/openapi`, `kariricode/authorization` and `kariricode/idempotency`. Each is loaded only when you use it |
 
 ```text
-client ─► codec ─► is there such a tool for this caller? ─► key ─► rate ─► arguments ─► authority ─► time ─► handler ─► result
+client ─► codec ─► is there such a tool for this caller? ─► key ─► rate ─► arguments ─► rules ─► time ─► handler ─► result
 ```
 
 A step that refuses ends the call, and nothing after it runs.
 
 ## Ecosystem
 
-The core requires `kariricode/contract`, `kariricode/exception`, `kariricode/serializer` and `psr/log`. The adapters use
-[openapi](https://github.com/KaririCode-PHP/openapi), [authorization](https://github.com/KaririCode-PHP/authorization)
-and [idempotency](https://github.com/KaririCode-PHP/idempotency), which an application installs when it uses them.
+- [kariricode/openapi](https://github.com/KaririCode-PHP/openapi) reads the schemas from your classes.
+- [kariricode/authorization](https://github.com/KaririCode-PHP/authorization) holds policies, and
+  [kariricode/idempotency](https://github.com/KaririCode-PHP/idempotency) keeps a key with its effect.
+- [kariricode/ai-agent](https://github.com/KaririCode-PHP/ai-agent) runs an action that a model proposed, once, after your
+  policy allowed it.
+- [kariricode/ai-platform](https://github.com/KaririCode-PHP/ai-platform) asks a language model inside a budget and checks
+  its answer.
+- [kariricode/ai-knowledge](https://github.com/KaririCode-PHP/ai-knowledge) finds the passages of your documents that a
+  person may read.
+- The MCP server of [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) is for work on the code of a project,
+  and has nothing to do with this one.
 
-This is one of the optional AI components, with [AI Platform](https://github.com/KaririCode-PHP/ai-platform),
-[AI Agent](https://github.com/KaririCode-PHP/ai-agent) and
-[AI Knowledge](https://github.com/KaririCode-PHP/ai-knowledge). Nothing in the framework depends on them.
+No library for AI needs another one of the four, and none needs the framework.
 
 ## Errors
 
-Each failure is one final class with one code of the block 5600–5699 of `kariricode/exception`, prefix `MCP`. All of them
-implement `McpException`.
+A refusal is a value: `CallOutcome` has a case for each way in which a call can end. An exception means that the setup is
+wrong or that something failed. Each failure is one final class with one code, and all of them implement `McpException`:
 
 | Code | Class | Family | When | What it holds |
 | --- | --- | --- | --- | --- |
-| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no JSON | `$tool` |
-| MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express | `$type`, `$keywords` |
-| MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range | `$limit`, `$least`, `$most` |
-| MCP_5603 | `InvalidServerInfoException` | Configuration | A name or a version of the server that no client can read | `$member` |
-| MCP_5620 | `RefusedValueException` | Validation | Arguments that do not fit their schema | `$violation` |
-| MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave | `$violation`, `$bytes` |
-| MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart | |
-| MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect | `$claim` |
-| MCP_5661 | `OperationRefusedException` | Conflict | Only inside the transaction of an effect: it undoes the claim of a call that may no longer run, and the client reads the reason | `$refusal` |
-| MCP_5680 | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start | |
+| `MCP_5600` | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no JSON | `$tool` |
+| `MCP_5601` | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express | `$type`, `$keywords` |
+| `MCP_5602` | `InvalidLimitException` | Configuration | A limit out of its range | `$limit`, `$least`, `$most` |
+| `MCP_5603` | `InvalidServerInfoException` | Configuration | A name or a version of the server that no client can read | `$member` |
+| `MCP_5620` | `RefusedValueException` | Validation | Arguments that do not fit their schema | `$violation` |
+| `MCP_5621` | `InvalidResultException` | Runtime | A result that may not leave | `$violation`, `$bytes` |
+| `MCP_5640` | `StreamsTakenException` | Runtime | No standard streams to set apart | |
+| `MCP_5660` | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect | `$claim` |
+| `MCP_5661` | `OperationRefusedException` | Conflict | Only inside the transaction of an effect: it undoes the claim of a call that may no longer run, and the client reads the reason | `$refusal` |
+| `MCP_5680` | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start | |
 
 A message begins with the code and says which rule was broken. It is the same each time, so it is safe in a log. Where
 that happened is in the properties:
@@ -545,82 +695,68 @@ family, is a fault of the server, and its text stays there even when it is `Clie
 
 ## Conformance
 
-| Standard | Status |
+| Standard | |
 | --- | --- |
-| KaririCode Specification 4.10.3 review target | The current development workflow pins admitted DevKit 1.14.0 (bundled Specification 4.10.1). The declared Specification remains 4.9.0 pending full review; `spec:check` reports that version difference and fails on the two undeclared levels below |
-| ARFA 1.3 | No level declared |
-| ASVS 5.0 | No level declared |
-| MCP 2026-07-28 | The [M0 proof](proof/m0/README.md) describes the codec compatibility checks; the [M1 record](docs/quality/M1-RUNTIME.md) records internal development evidence, not full protocol or production admission |
-
-The levels are declared after the maintainer approves their evidence.
-The [M0 codec record](docs/quality/M0-CODEC-PROOF.md), [M1 entry gate](docs/quality/M1-ENTRY-GATE.md),
-[M1 runtime record](docs/quality/M1-RUNTIME.md) and [admission plan](docs/quality/ADMISSION.md)
-identify development measurements and outstanding requirements. Historical
-results are bound to their recorded revision; they do not automatically
-admit the current dependency successor. Owner-controlled security evidence,
-independent reviews and signed release requirements remain applicable.
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.0 |
+| ARFA 1.3 | No level is declared yet |
+| OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) maps the controls to its requirements and to their tests |
+| MCP 2026-07-28 | The part that [KC-AI-007](docs/spec/KC-AI-007.md) names. [One proof](proof/m0/README.md) runs the codec against the official schema, the official conformance framework and the PHP SDK. [Another](proof/m1/README.md) compares the schemas of the tools with an independent validator |
 
 ## Compatibility
 
-| | |
-| --- | --- |
-| PHP | 8.4 and 8.5 |
-| MCP | Revision 2026-07-28 over stdio. No other revision and no other transport |
+Releases follow [Semantic Versioning](https://semver.org/). Before 1.0 a minor release may change the API, and its
+changelog says how to upgrade. Require `^0.1`, so that Composer takes no other minor release by itself.
 
-Releases follow Semantic Versioning. The docblock of each type says what a version promises for it
-([ADR-007](docs/adr/ADR-007-public-types.md)):
-
-| Tier | Types | Promise |
+| Tier | What | Promise |
 | --- | --- | --- |
 | `@api` | `Authority` | Its signature and the names of its parameters stay within a major version |
-| `@experimental` | The other types that an application uses | They may change in a minor release, and the changelog says how to upgrade |
-| `@internal` | The codec, the types behind `mcp-supervise`, and the helpers of both | None, so another package does not use them |
+| `@experimental` | The other types that this page names, `mcp-supervise` with its options, statuses and lines, and the extension for the key | They may change in a minor release |
+| `@internal` | The codec, the types behind `mcp-supervise`, `OperationRefusedException` and `SupervisionException` | None. Do not use them |
 
-Require `^0.1`: Composer then takes no other minor release by itself. The texts of messages and the performance are not
-part of the promise.
+The library is tested with PHP 8.4 and 8.5. Texts of messages and performance are not part of any promise
+([ADR-007](docs/adr/ADR-007-public-types.md)).
 
 ## Development
 
-```bash
-composer install     # the packages of composer.lock
-kcode init           # the tools of devkit.lock
-composer check       # style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation, documents
-composer security    # known vulnerabilities and secrets
-proof/m0/run.sh      # the codec against the official schema, framework and SDK
-proof/m1/run.sh      # the schemas against an independent validator
-```
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`), in the release that the
+[workflow](.github/workflows/ci.yml) names. [CONTRIBUTING.md](CONTRIBUTING.md) says how to start the databases for the
+tests.
 
-`kcode` is the [admitted DevKit 1.14.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0). The two proofs also need Node 22, and the first one
-Python 3.10.
+```bash
+composer install
+kcode init
+composer check             # style, analysis, complexity, all suites, mutation, documents
+composer security          # advisories, secrets and the tests of the refusals
+composer coverage          # the floors of the coverage; it needs PCOV or Xdebug
+composer perf-cachegrind   # the instructions of a message and of a call; it needs Docker
+```
 
 ## Documentation
 
-- [KC-AI-007](docs/spec/KC-AI-007.md): the requirements
-- [Trust boundaries](docs/architecture/TRUST_BOUNDARIES.md)
-- ADRs: [protocol](docs/adr/ADR-001-protocol-adapter.md), [codec](docs/adr/ADR-002-protocol-codec.md),
-  [key](docs/adr/ADR-003-idempotency-key.md), [schemas](docs/adr/ADR-004-closed-tool-schemas.md),
-  [identity of an operation](docs/adr/ADR-005-operation-identity.md),
-  [supervised process](docs/adr/ADR-006-supervised-process.md),
-  [public types](docs/adr/ADR-007-public-types.md),
+- [KC-AI-007](docs/spec/KC-AI-007.md): the requirements, and [the tests of each one](tests/traceability.csv)
+- [Trust boundaries](docs/architecture/TRUST_BOUNDARIES.md): who is trusted with what, and the steps of a call
+- Decisions: [the revision](docs/adr/ADR-001-protocol-adapter.md), [a codec of our own](docs/adr/ADR-002-protocol-codec.md),
+  [the key](docs/adr/ADR-003-idempotency-key.md), [closed schemas](docs/adr/ADR-004-closed-tool-schemas.md),
+  [the identity of an operation](docs/adr/ADR-005-operation-identity.md),
+  [the supervised process](docs/adr/ADR-006-supervised-process.md), [the public types](docs/adr/ADR-007-public-types.md),
   [after the wait for a key](docs/adr/ADR-008-after-the-wait.md)
-- Records: [slice M0](docs/quality/M0-CODEC-PROOF.md), [entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md),
-  [slice M1](docs/quality/M1-RUNTIME.md)
-- [Traceability](tests/traceability.csv) and [admission plan](docs/quality/ADMISSION.md)
-- [Portfolio of the AI components](https://github.com/KaririCode-PHP/ai-platform/blob/main/docs/architecture/PORTFOLIO.md)
+- Measurements: [the codec against the protocol](docs/quality/M0-CODEC-PROOF.md),
+  [the supervisor and what it costs](docs/quality/M1-RUNTIME.md)
 
 ## Security
 
-[SECURITY.md](SECURITY.md) has the threat model with its tests, and says how to report a weakness in private.
+[SECURITY.md](SECURITY.md) has the threat model and says how to report a vulnerability in private. Do not open a public
+issue for one.
 
 ## Contributing
 
-Follow [AGENTS.md](AGENTS.md), the KaririCode Specification and Conventional Commits. A pull request brings its evidence,
-and no gate is relaxed to pass.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the setup and the rules. Questions and ideas are welcome as
+[issues](https://github.com/KaririCode-PHP/mcp/issues). A pull request has to pass `composer check`.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md).
+[CHANGELOG.md](CHANGELOG.md)
 
 ## License
 
-[MIT](LICENSE).
+[MIT](LICENSE) © Walmir Silva / KaririCode Framework
