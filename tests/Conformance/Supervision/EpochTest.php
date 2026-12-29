@@ -20,14 +20,20 @@ use PHPUnit\Framework\TestCase;
 #[RequiresPhpExtension('posix')]
 final class EpochTest extends TestCase
 {
-    /** A server that is ready and serves its first message. */
-    private const string SERVES = <<<'PEER'
+    /** A server that is ready for its first message. */
+    private const string WAITS = <<<'PEER'
         $events = fopen("php://fd/3", "wb");
         $acks = fopen("php://fd/4", "rb");
         fwrite($events, "1H0000000000");
         if (fread($acks, 12) !== "1h0000000000") exit(70);
+
+        PEER;
+
+    /** And one that serves it. */
+    private const string SERVES = self::WAITS . <<<'PEER'
         fwrite($events, "1B0000000001");
         if (fread($acks, 12) !== "1b0000000001") exit(71);
+
         PEER;
 
     /** @param list<array{int,int}> $epochs */
@@ -161,19 +167,47 @@ final class EpochTest extends TestCase
         }
     }
 
+    /** The process that it leaves has the pipes of the server, and would keep them open for a minute. */
+    #[Test]
+    #[RequiresPhpExtension('pcntl')]
+    public function whatAServerLeavesBehindEndsWithIt(): void
+    {
+        [$input, $client] = Talk::pair();
+        $supervisor = new Supervisor(new SupervisorLimits(callMilliseconds: 5_000, memoryBytes: 268_435_456, writtenBytes: 128, processes: 1));
+
+        $run = $supervisor->run(command: [PHP_BINARY, '-r', self::WAITS . 'if (pcntl_fork() === 0) sleep(60); exit(5);'], input: $input, output: Talk::file(), errors: Talk::file());
+
+        self::assertSame([SupervisedEnd::Finished, 5], [$run->end, $run->exitCode]);
+        fclose($client);
+    }
+
+    /** It said that it was ready, and then nobody can tell any more whether it serves a message. */
+    #[Test]
+    public function aServerThatLeavesItsSupervisionHasTheTimeOfOneCall(): void
+    {
+        [$input, $client] = Talk::pair();
+
+        $run = self::supervisor()->run(command: ['/bin/bash', '-c', 'printf 1H0000000000 >&3; read -r -N 12 <&4; exec 3>&-; exec sleep 60'], input: $input, output: Talk::file(), errors: Talk::file());
+
+        self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
+        fclose($client);
+    }
+
     /** The kernel ends it, as it does when the memory of the host is used up, and what it wrote is still in the pipe. */
     #[Test]
-    #[TestWith(['STDERR', ''])]
-    #[TestWith(['STDERR', self::SERVES])]
-    #[TestWith(['STDOUT', ''])]
-    #[TestWith(['STDOUT', self::SERVES])]
-    public function whatAServerWroteBeforeItDiedIsDelivered(string $stream, string $before): void
+    #[TestWith(['STDERR', '', SupervisedEnd::Crashed])]
+    #[TestWith(['STDERR', self::WAITS, SupervisedEnd::Finished])]
+    #[TestWith(['STDERR', self::SERVES, SupervisedEnd::Crashed])]
+    #[TestWith(['STDOUT', '', SupervisedEnd::Crashed])]
+    #[TestWith(['STDOUT', self::WAITS, SupervisedEnd::Finished])]
+    #[TestWith(['STDOUT', self::SERVES, SupervisedEnd::Crashed])]
+    public function whatAServerWroteBeforeItDiedIsDelivered(string $stream, string $before, SupervisedEnd $end): void
     {
         [$output, $errors] = [Talk::file(), Talk::file()];
 
         $run = self::patient()->run(command: [PHP_BINARY, '-r', $before . 'fwrite(' . $stream . ', str_repeat("x", 40_000)); posix_kill(getmypid(), 9);'], input: Talk::file(), output: $output, errors: $errors);
 
-        self::assertSame(SupervisedEnd::Crashed, $run->end);
+        self::assertSame($end, $run->end);
         self::assertSame($stream === 'STDERR' ? [0, 40_000] : [40_000, 0], [ftell($output), ftell($errors)]);
     }
 
@@ -267,9 +301,12 @@ final class EpochTest extends TestCase
         self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
     }
 
+    /** One of the two streams is enough for bytes that nobody can tell the message of. */
     #[Test]
     #[RequiresPhpExtension('pcntl')]
-    public function theEndCannotBeAcknowledgedWhileAnIndependentWriterSurvives(): void
+    #[TestWith(['STDOUT', 'STDERR'])]
+    #[TestWith(['STDERR', 'STDOUT'])]
+    public function theEndCannotBeAcknowledgedWhileAnIndependentWriterSurvives(string $holds, string $closed): void
     {
         $code = <<<'PEER'
             $events = fopen("php://fd/3", "wb");
@@ -281,8 +318,9 @@ final class EpochTest extends TestCase
             $pid = pcntl_fork();
             if ($pid < 0) exit(72);
             if ($pid === 0) {
+                fclose(constant($argv[2]));
                 usleep(150000);
-                fwrite(STDOUT, "x");
+                fwrite(constant($argv[1]), "x");
                 exit(0);
             }
             fwrite(STDOUT, str_repeat("x", 128));
@@ -293,7 +331,7 @@ final class EpochTest extends TestCase
         $supervisor = new Supervisor(new SupervisorLimits(callMilliseconds: 800, memoryBytes: 134_217_728, writtenBytes: 128, processes: 1));
         $output = Talk::file();
         $errors = Talk::file();
-        $run = $supervisor->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: $output, errors: $errors);
+        $run = $supervisor->run(command: [PHP_BINARY, '-r', $code, $holds, $closed], input: Talk::file(), output: $output, errors: $errors);
 
         self::assertSame([SupervisedEnd::Leftover, null], [$run->end, $run->exitCode]);
         self::assertSame(128, ftell($output));
