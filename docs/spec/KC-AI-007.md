@@ -51,8 +51,8 @@ time.
   there, and MUST leave no new key.
 - **KC-AI-007-R05, transport.** A line MUST have a limit, and one that is too long MUST be dropped without harm to the
   next one. The answers MUST keep the order of the messages. A cancellation that arrives behind other messages MUST be
-  seen while a tool runs. The protocol MUST have streams of its own, so that nothing that a tool prints lands among the
-  messages.
+  seen while a tool runs, unless more waits in front of it than the server reads ahead. The protocol MUST have streams
+  of its own, so that nothing that a tool prints lands among the messages.
 - **KC-AI-007-R06, lifecycle.** Each request MUST say its revision and the capabilities of its client. The library MUST
   NOT conclude anything from the process, the connection or an earlier request. A revision that it does not speak MUST
   be refused with an error that names the one that it speaks, and MUST NOT be served in another way.
@@ -88,14 +88,14 @@ time.
 | R02 | Everything | |
 | R03 | Classes, lists, enums, texts, numbers and booleans of PHP | A type that the schema and the reader cannot both express. It is refused when the tool is registered |
 | R04 | Everything | |
-| R05 | Standard input and output, for one client and one call at a time | Every other transport |
+| R05 | Standard input and output, for one client and one call at a time. The server reads up to 1,024 lines or 8 MiB ahead | Every other transport |
 | R06 | Everything | The older lifecycle, which begins with `initialize` |
 | R07 | Everything | |
 | R08 | Effects in the SQL database that keeps the key | An effect outside of that database. A use case of the application can keep its key itself, and answer `unknown` until it is settled |
 | R09 | Everything, with a supervisor for Linux | Limits that hold against an attack. A container has them |
 | R10 | Everything | |
 | R11 | Nothing. There is no transport over HTTP, and the library opens no network connection | HTTP |
-| R12 | Two records for each call, to the PSR-3 logger of the application | How long records are kept and who may change them, an emergency stop, and a second confirmation by a person. They belong to the application |
+| R12 | Two records for each call, to the PSR-3 logger of the application. A request that the protocol refuses, such as one without its key, or that the client cancels before it starts, is no call and has none | How long records are kept and who may change them, an emergency stop, and a second confirmation by a person. They belong to the application |
 
 ## Protocol
 

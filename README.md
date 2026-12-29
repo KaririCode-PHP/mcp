@@ -594,6 +594,8 @@ The server:
   that an answer needs longer is gone for the server, which ends.
 - When the client closes the input, the server still answers the messages that it was sent before, and then ends. A
   waiting call with an effect runs too.
+- While a tool runs, the server reads up to 1,024 lines or 8 MiB ahead. A cancellation behind more than that is seen
+  late, and the log says `MCP lines waiting`.
 - A request that the protocol refuses, such as one without the key that its tool needs, leaves no record. Neither does
   one that the client cancels before the server starts it.
 - What a tool prints goes to standard error as it is. The library takes nothing out of it.
