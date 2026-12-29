@@ -1,6 +1,6 @@
 {
     "name": "kariricode/mcp-m0-proof",
-    "description": "Compatibility proof of the MCP codec of src/ (slices M0 and M1). Not a package: it is never published.",
+    "description": "Compares the MCP codec of src/ with the protocol. Not a package: it is never published.",
     "type": "project",
     "license": "MIT",
     "require": {

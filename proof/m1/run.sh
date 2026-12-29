@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The differential test of the schemas (criterion C2 of slice M1), on a pinned validator.
+# The differential test of the schemas, on a pinned validator.
 #
 #     proof/m1/run.sh                  with the php of the PATH
 #     PHP=php8.5 proof/m1/run.sh       with another one
