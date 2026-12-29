@@ -16,7 +16,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * @internal
  */
-final class MessageWriter
+final readonly class MessageWriter
 {
     /**
      * @throws UnencodableDataException when the message holds a value that JSON cannot carry unchanged

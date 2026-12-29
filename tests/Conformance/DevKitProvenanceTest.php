@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Tests\Conformance;
 
 use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 #[Group('fail-closed')]
 final class DevKitProvenanceTest extends TestCase
 {
-    public function testDevelopmentWorkflowRequiresPinnedVerifierAndAttestationBeforeGates(): void
+    #[Test]
+    public function theWorkflowChecksTheDevKitBeforeItRunsAnyGate(): void
     {
         $root = dirname(__DIR__, 2);
         $workflow = (string) file_get_contents($root . '/.github/workflows/ci.yml');

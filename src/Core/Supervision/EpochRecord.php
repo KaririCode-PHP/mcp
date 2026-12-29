@@ -9,7 +9,7 @@ namespace KaririCode\Mcp\Core\Supervision;
  *
  * @internal
  */
-final class EpochRecord
+final readonly class EpochRecord
 {
     public const int SIZE = 12;
     public const int MAX = 9_999_999_999;

@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Conformance;
 
-use FilesystemIterator;
+use KaririCode\Mcp\Tests\Support\SourceTree;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use ReflectionClass;
 use ReflectionIntersectionType;
 use ReflectionMethod;
@@ -16,7 +14,6 @@ use ReflectionNamedType;
 use ReflectionProperty;
 use ReflectionType;
 use ReflectionUnionType;
-use SplFileInfo;
 
 /**
  * ADR-007: what a version promises for each type, and that no public signature
@@ -24,14 +21,10 @@ use SplFileInfo;
  */
 final class ApiSurfaceTest extends TestCase
 {
-    private const string ROOT = __DIR__ . '/../../src/';
-
-    private const string NAMESPACE = 'KaririCode\Mcp\\';
-
     #[Test]
     public function everyTypeHasOneTier(): void
     {
-        $tiers = array_map(self::tier(...), self::types());
+        $tiers = array_map(self::tier(...), SourceTree::types());
 
         self::assertSame([], array_keys($tiers, '', true));
         self::assertGreaterThan(60, count($tiers), 'the types were found');
@@ -47,7 +40,7 @@ final class ApiSurfaceTest extends TestCase
     #[Test]
     public function theTypesBehindTheCommandOfTheSupervisorAreInternal(): void
     {
-        $behind = array_filter(array_keys(self::types()), static fn(string $name): bool => str_contains($name, 'Supervis'));
+        $behind = array_filter(array_keys(SourceTree::types()), static fn(string $name): bool => str_contains($name, 'Supervis'));
 
         self::assertCount(13, $behind);
         self::assertSame([], array_values(array_diff($behind, self::with('internal'))));
@@ -75,7 +68,7 @@ final class ApiSurfaceTest extends TestCase
         $found = [];
 
         foreach (self::with($tier) as $name) {
-            foreach (self::named(self::types()[$name]) as $place => $type) {
+            foreach (self::named(SourceTree::types()[$name]) as $place => $type) {
                 if (in_array(self::tier(new ReflectionClass($type)), $refused, true)) {
                     $found[] = "{$name}{$place}: {$type}";
                 }
@@ -90,28 +83,7 @@ final class ApiSurfaceTest extends TestCase
      */
     private static function with(string $tier): array
     {
-        return array_keys(array_map(self::tier(...), self::types()), $tier, true);
-    }
-
-    /**
-     * @return array<string, ReflectionClass<object>> by the name after the namespace of the package
-     */
-    private static function types(): array
-    {
-        $types = [];
-        $root = (string) realpath(self::ROOT);
-
-        foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS)) as $file) {
-            assert($file instanceof SplFileInfo);
-            $name = strtr(substr($file->getPathname(), strlen($root) + 1, -4), '/', '\\');
-            $class = self::NAMESPACE . $name;
-            self::assertTrue(class_exists($class) || interface_exists($class), $class);
-            $types[$name] = new ReflectionClass($class);
-        }
-
-        ksort($types);
-
-        return $types;
+        return array_keys(array_map(self::tier(...), SourceTree::types()), $tier, true);
     }
 
     /**
