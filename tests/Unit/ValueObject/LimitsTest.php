@@ -42,6 +42,26 @@ final class LimitsTest extends TestCase
         );
     }
 
+    /** An application gives a budget to the call that it makes itself, and no Limits stand before that one. */
+    #[Test]
+    #[TestWith(['milliseconds', 0, 86_400_000])]
+    #[TestWith(['resultBytes', 1, 1_073_741_824])]
+    public function aBudgetHasARangeToo(string $limit, int $least, int $most): void
+    {
+        $budget = static fn(int $value): Budget => Budget::of(...[...['milliseconds' => 1_000, 'resultBytes' => 1_000], $limit => $value]);
+
+        self::assertSame([$least === 0, false], [$budget($least)->isOver(), $budget($most)->isOver()]);
+
+        foreach ([$least - 1, $most + 1, PHP_INT_MIN, PHP_INT_MAX] as $value) {
+            try {
+                $budget($value);
+                self::fail("{$limit} takes {$value}");
+            } catch (InvalidLimitException $refused) {
+                self::assertSame([$limit, $least, $most], [$refused->limit, $refused->least, $refused->most]);
+            }
+        }
+    }
+
     #[Test]
     public function aBudgetEnds(): void
     {

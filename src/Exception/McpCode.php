@@ -45,6 +45,7 @@ enum McpCode: int implements ErrorCode
     case InvalidTool = 5600;
     case UnsupportedType = 5601;
     case InvalidLimit = 5602;
+    case InvalidServerInfo = 5603;
     case RefusedValue = 5620;
     case InvalidResult = 5621;
     case StreamsTaken = 5640;

@@ -491,6 +491,7 @@ implement `McpException`.
 | MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no JSON | `$tool` |
 | MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express | `$type`, `$keywords` |
 | MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range | `$limit`, `$least`, `$most` |
+| MCP_5603 | `InvalidServerInfoException` | Configuration | A name or a version of the server that no client can read | `$member` |
 | MCP_5620 | `RefusedValueException` | Validation | Arguments that do not fit their schema | `$violation` |
 | MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave | `$violation`, `$bytes` |
 | MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart | |

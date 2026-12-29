@@ -12,6 +12,7 @@ use KaririCode\Contract\Exception\Validation;
 use KaririCode\Mcp\Core\Violation;
 use KaririCode\Mcp\Exception\InvalidLimitException;
 use KaririCode\Mcp\Exception\InvalidResultException;
+use KaririCode\Mcp\Exception\InvalidServerInfoException;
 use KaririCode\Mcp\Exception\InvalidToolException;
 use KaririCode\Mcp\Exception\KeyNotKeptException;
 use KaririCode\Mcp\Exception\McpCode;
@@ -62,6 +63,7 @@ final class McpCodeTest extends TestCase
         yield 'a definition that is no JSON' => [static fn(): McpException => InvalidToolException::notJson('t', new RuntimeException('why')), McpCode::InvalidTool, Configuration::class, ['tool' => 't']];
         yield 'a type' => [static fn(): McpException => UnsupportedTypeException::uncheckedKeywords('T::$at', ['format']), McpCode::UnsupportedType, Configuration::class, ['type' => 'T::$at', 'keywords' => ['format']]];
         yield 'a limit' => [static fn(): McpException => InvalidLimitException::outOfRange('l', 1, 2), McpCode::InvalidLimit, Configuration::class, ['limit' => 'l', 'least' => 1, 'most' => 2]];
+        yield 'the name of the server' => [static fn(): McpException => InvalidServerInfoException::unreadable('name'), McpCode::InvalidServerInfo, Configuration::class, ['member' => 'name']];
         yield 'a value' => [static fn(): McpException => RefusedValueException::doesNotFit($violation), McpCode::RefusedValue, Validation::class, ['violation' => $violation]];
         yield 'a result' => [static fn(): McpException => InvalidResultException::doesNotFit($violation), McpCode::InvalidResult, Runtime::class, ['violation' => $violation]];
         yield 'a result that is no JSON' => [static fn(): McpException => InvalidResultException::notJson(new RuntimeException('why')), McpCode::InvalidResult, Runtime::class];
