@@ -5,6 +5,14 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Require Exception 3.0.1 and Serializer 5.0.0 from published packages. Test
+  optional integrations with Authorization 5.3.0, Idempotency 1.2.0 and
+  OpenAPI 3.2.0 (Router 6.1.0 in the resolved development lock). No
+  Exception 2.x compatibility or temporary dependency aliases remain.
+
+- Test the optional transaction adapter against Idempotency 1.1.2 from
+  Packagist. Remove the branch alias and development VCS override.
+
 - Refresh the locked strict JSON and canonicalization dependency to signed Serializer 4.0.1 without altering MCP protocol behavior or admission status.
 
 - Verify fragmented oversize frames, resynchronization and EOF during discard. Test out-of-order supervision, successive epochs and surplus control bytes. Preserve ancestor paths by value during schema expansion. Report mutation locations in CI.

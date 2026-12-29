@@ -5,7 +5,10 @@ codec of its own, and that nothing of the runtime is written before a proof pass
 results are in the [record](../../docs/quality/M0-CODEC-PROOF.md), which also says for which profile it was admitted.
 
 It is not the package. It has a manifest of its own, it is never published, and its server only has tools
-that test the codec.
+that test the codec. Its current server lock uses the same published Exception
+3.0.1 and Serializer 5.0.0 as the development package; the historical proof
+record remains tied to its original dependencies. The independent SDK lock is
+unchanged.
 
 ## Run it
 

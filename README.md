@@ -60,15 +60,15 @@ It is not an MCP client, and has no resources, prompts, Streamable HTTP or OAuth
 
 ## Requirements
 
-- PHP ^8.4; `kariricode/contract` ^2.17, `kariricode/exception` ^2.2,
-  `kariricode/serializer` ^4.0.1 and `psr/log` ^3.0, as declared in
+- PHP ^8.4; `kariricode/contract` ^2.17, `kariricode/exception` ^3.0.1,
+  `kariricode/serializer` ^5.0 and `psr/log` ^3.0, as declared in
   [composer.json](composer.json).
 - The host supplies authenticated `Identity` resolution, authorization,
   a contract `RateLimiter` and a PSR-3 logger. No model-generated data
   establishes identity or authority.
 - Optional integration adapters use `kariricode/openapi` (development
-  constraint ^3.1.5), `kariricode/authorization` (^5.2.1) and
-  `kariricode/idempotency` (development lock: `dev-main as 1.1.1`).
+  constraint ^3.2), `kariricode/authorization` (^5.3) and
+  `kariricode/idempotency` (development lock: `v1.2.0`).
   These are not mandatory core dependencies.
 - The optional supervisor is Linux-specific and needs `posix` and
   `pcntl`. The first local schema example below does not need supervision.
