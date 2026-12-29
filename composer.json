@@ -1,6 +1,6 @@
 {
     "name": "kariricode/mcp",
-    "description": "Application-facing Model Context Protocol server over stdio: closed schemas from PHP types, authorization on every call and one effect for each key.",
+    "description": "Offers use cases of your PHP application to AI models as MCP tools, and asks your rules before every call.",
     "type": "library",
     "license": "MIT",
     "keywords": [
