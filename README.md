@@ -408,6 +408,18 @@ A server that passes one is ended with everything that it started, daemons inclu
 output and starts the server again. A cooperating database change that committed with its key can be replayed without performing it again. Uncertain outcomes remain unknown and require host reconciliation; this does not establish exactly-once delivery to external systems. A server that runs without a supervisor says so in its log, and is outside the supported use
 ([ADR-006](docs/adr/ADR-006-supervised-process.md)).
 
+The status of the supervisor is the one of the server when the server finished by itself, after its input. Otherwise the
+status is 1, and one line on standard error says why:
+
+| `mcp-supervise:` | What happened |
+| --- | --- |
+| `the server passed its limit of time` | It passed the limit that the line names: `time`, `memory`, `writing` or `child processes` |
+| `the server ended before it was ready, or while it served a message` | An error at its start, or a tool that ended the process. What PHP says of it is in the lines before |
+| `a process that a tool left can still write to the client` | It was started in the background and has the streams of the server. Work that goes on after its call belongs in a queue |
+| `the server does not follow the protocol of this supervisor` | The two are not of the same version of this package |
+| `the client is gone` | It closed the output of the server |
+| `told to stop` | The supervisor got SIGTERM, SIGINT or SIGHUP |
+
 ## The log
 
 The server writes to the PSR-3 logger of the host. A call has two records, at the level `info`:

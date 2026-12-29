@@ -21,10 +21,11 @@ use KaririCode\Mcp\Enum\SupervisedEnd;
  * use KaririCode\Mcp\Enum\SupervisedEnd;
  * use KaririCode\Mcp\ValueObject\SupervisedRun;
  *
- * $run = new SupervisedRun(SupervisedEnd::Finished, exitCode: 0);
- * $status = $run->end->isLimit() ? 1 : $run->exitCode ?? 1;   // the status of the supervisor
+ * $finished = new SupervisedRun(SupervisedEnd::Finished, exitCode: 0);
+ * $ended = new SupervisedRun(SupervisedEnd::Memory);
  *
- * assert($status === 0);
+ * assert(($finished->exitCode ?? 1) === 0);   // the status of the supervisor
+ * assert(($ended->exitCode ?? 1) === 1);
  * ```
  *
  * References: ADR-006.

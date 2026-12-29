@@ -29,7 +29,7 @@ final class EpochTest extends TestCase
     #[TestWith([[[4096, 0]], 'normal', SupervisedEnd::Writing, 128, false])]
     #[TestWith([[[0, 4096]], 'normal', SupervisedEnd::Writing, 128, false])]
     #[TestWith([[[96, 0], [64, 65]], 'normal', SupervisedEnd::Writing, 224, true])]
-    #[TestWith([[[32, 32]], 'active-eof', SupervisedEnd::Control, 64, false])]
+    #[TestWith([[[32, 32]], 'active-eof', SupervisedEnd::Crashed, 64, false])]
     #[TestWith([[[32, 32]], 'final-tail', SupervisedEnd::Writing, 192, false])]
     #[TestWith([[[32, 32]], 'quiet-idle', SupervisedEnd::Finished, 64, false])]
     public function bytesBelongToExactlyOneAcknowledgedEpoch(array $epochs, string $mode, SupervisedEnd $expected, int $max, bool $second): void
@@ -172,8 +172,18 @@ final class EpochTest extends TestCase
         return [$output, $peer];
     }
 
+    /** A server with an error at its start ends like this, and so does a command that is no server of this package. */
     #[Test]
     #[TestWith(['exit(0);'])]
+    #[TestWith(['exit(255);'])]
+    public function aServerThatEndsBeforeItIsReadyHasCrashed(string $code): void
+    {
+        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: Talk::file(), errors: Talk::file());
+
+        self::assertSame([SupervisedEnd::Crashed, null], [$run->end, $run->exitCode]);
+    }
+
+    #[Test]
     #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"10"); exit(0);'])]
     #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"0"); fwrite(STDOUT,"x"); exit(0);'])]
     #[TestWith(['$s=fopen("php://fd/3","wb"); fwrite($s,"invalid"); exit(0);'])]
@@ -231,7 +241,7 @@ final class EpochTest extends TestCase
         $errors = Talk::file();
         $run = $supervisor->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: $output, errors: $errors);
 
-        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+        self::assertSame([SupervisedEnd::Leftover, null], [$run->end, $run->exitCode]);
         self::assertSame(128, ftell($output));
         self::assertSame(0, ftell($errors));
     }

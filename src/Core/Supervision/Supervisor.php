@@ -46,8 +46,7 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  * // a script that returns at once stands where bin/server.php of an application would
  * $run = (new Supervisor($limits))->run([PHP_BINARY, '-r', ''], $input, $output, $errors);
  *
- * assert(!$run->end->isLimit());
- * assert($run->end === SupervisedEnd::Finished || $run->end === SupervisedEnd::Control);
+ * assert($run->end === SupervisedEnd::Crashed);   // it never said that it was ready
  * ```
  *
  * References: KC-AI-007-R09; ADR-006, ADR-008.
@@ -150,7 +149,7 @@ final class Supervisor
             if ($exit !== null && $this->drained($line)) {
                 return $boundary->isClosed()
                     ? new SupervisedRun(SupervisedEnd::Finished, $exit)
-                    : new SupervisedRun(SupervisedEnd::Control, null);
+                    : new SupervisedRun(SupervisedEnd::Crashed, null);
             }
         }
     }
@@ -184,7 +183,7 @@ final class Supervisor
         }
 
         if ($line->control()->closed() && !$boundary->close()) {
-            return SupervisedEnd::Control;
+            return SupervisedEnd::Crashed;
         }
 
         $line->flush();
@@ -229,7 +228,7 @@ final class Supervisor
         }
 
         if ($tree->hasOutputWriter($members)) {
-            return $this->check($line, $watch) ?? SupervisedEnd::Control;
+            return $this->check($line, $watch) ?? SupervisedEnd::Leftover;
         }
 
         if (!$line->quiescent()) {
@@ -243,7 +242,10 @@ final class Supervisor
         }
 
         if (!$line->control()->acknowledge($boundary->pending())) {
-            return SupervisedEnd::Control;
+            // A server that ended since its record was read does not read the answer.
+            $line->control()->read();
+
+            return $line->control()->closed() ? SupervisedEnd::Crashed : SupervisedEnd::Control;
         }
 
         $boundary->acknowledged();

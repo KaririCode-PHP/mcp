@@ -167,7 +167,6 @@ final class WatchTest extends TestCase
         rewind($errors);
         self::assertSame([SupervisedEnd::Finished, 3], [$run->end, $run->exitCode]);
         self::assertSame(["hello back\n", "log\n"], [stream_get_contents($output), stream_get_contents($errors)]);
-        self::assertFalse($run->end->isLimit());
     }
 
     #[Test]
@@ -176,7 +175,6 @@ final class WatchTest extends TestCase
         $run = new Supervisor(self::limits(callMilliseconds: 100))->run(['sleep', '60'], Talk::file(), Talk::file(), Talk::file());
 
         self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
-        self::assertTrue($run->end->isLimit());
     }
 
     #[Test]

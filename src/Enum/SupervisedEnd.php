@@ -17,12 +17,9 @@ namespace KaririCode\Mcp\Enum;
  *
  * ```php
  * use KaririCode\Mcp\Enum\SupervisedEnd;
- * use KaririCode\Mcp\ValueObject\SupervisedRun;
  *
- * $run = new SupervisedRun(SupervisedEnd::Memory);
- *
- * assert($run->end->isLimit());   // alert: the server was ended for passing a limit
- * assert(!SupervisedEnd::ClientGone->isLimit());
+ * assert(SupervisedEnd::Memory->reason() === 'the server passed its limit of memory, so it was ended with all that it started');
+ * assert(SupervisedEnd::Finished->reason() === null);   // it ended by itself, when it was done
  * ```
  *
  * References: KC-AI-007-R09; ADR-006.
@@ -31,21 +28,36 @@ namespace KaririCode\Mcp\Enum;
  */
 enum SupervisedEnd: string
 {
+    /** By itself, after its input ended and with no message in work. */
     case Finished = 'finished';
+
+    /** By itself, before it was ready or while it served a message: an error at its start, or a tool that ended the process. */
+    case Crashed = 'crashed';
+
+    /** A process that a tool left holds the output, so nobody can tell to which call its bytes belong. */
+    case Leftover = 'leftover';
+
+    /** It broke the protocol of its supervision, as a server of another version of this package does. */
+    case Control = 'control';
+
     case ClientGone = 'client gone';
     case Stopped = 'stopped';
-    case Control = 'control';
     case Time = 'time';
     case Memory = 'memory';
     case Writing = 'writing';
     case Processes = 'child processes';
 
-    /** Whether the server passed a limit. */
-    public function isLimit(): bool
+    /** What the supervisor says of it, for whoever reads the log of the host; null when there is nothing to say. */
+    public function reason(): ?string
     {
         return match ($this) {
-            self::Time, self::Memory, self::Writing, self::Processes => true,
-            default => false,
+            self::Finished => null,
+            self::Crashed => 'the server ended before it was ready, or while it served a message',
+            self::Leftover => 'a process that a tool left can still write to the client, so the server was ended with all that it started',
+            self::Control => 'the server does not follow the protocol of this supervisor, so it was ended with all that it started',
+            self::ClientGone => 'the client is gone, so the server was ended with all that it started',
+            self::Stopped => 'told to stop, so the server was ended with all that it started',
+            self::Time, self::Memory, self::Writing, self::Processes => "the server passed its limit of {$this->value}, so it was ended with all that it started",
         };
     }
 }

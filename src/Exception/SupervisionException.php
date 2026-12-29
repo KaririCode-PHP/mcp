@@ -61,7 +61,7 @@ final class SupervisionException extends RuntimeException implements McpExceptio
 
     public static function invalidControl(): self
     {
-        return new self('The private supervision channel failed its acknowledged epoch protocol.');
+        return new self('The server lost its supervisor, or the two are not of the same version of this package.');
     }
 
     public static function serverNotStarted(): self

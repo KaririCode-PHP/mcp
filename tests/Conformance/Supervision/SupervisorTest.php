@@ -68,6 +68,15 @@ final class SupervisorTest extends TestCase
     }
 
     #[Test]
+    public function aToolThatEndsTheProcessIsNotAnsweredAndNotTakenForTheEndOfTheServer(): void
+    {
+        $run = $this->supervise(['behave', 'exit', 'behave']);
+
+        self::assertSame([SupervisedEnd::Crashed, null], [$run->end, $run->exitCode]);
+        self::assertSame(1, substr_count($this->output, '"done":true'), 'the call before it was answered');
+    }
+
+    #[Test]
     public function theTimeIsOfOneMessageAndNotOfAll(): void
     {
         $run = $this->supervise(array_fill(0, 8, 'nap'), callMilliseconds: 500);
@@ -129,7 +138,7 @@ final class SupervisorTest extends TestCase
 
         $run = $this->supervise([$how, 'nap'], processes: 5);
 
-        self::assertSame([SupervisedEnd::Control, null], [$run->end, $run->exitCode]);
+        self::assertSame([SupervisedEnd::Leftover, null], [$run->end, $run->exitCode]);
         self::assertLessThanOrEqual(1, substr_count($this->output, '"done":true'));
         self::assertSame(0, $this->left());
         self::assertLessThan(4_000, intdiv(hrtime(true) - $began, 1_000_000));

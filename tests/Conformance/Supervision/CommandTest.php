@@ -43,14 +43,27 @@ final class CommandTest extends TestCase
     }
 
     #[Test]
-    public function aLimitIsSaidOnStandardError(): void
+    #[TestWith(['hang', 'the server passed its limit of time, so it was ended with all that it started'])]
+    #[TestWith(['exit', 'the server ended before it was ready, or while it served a message'])]
+    public function theReasonOfAnEndIsSaidOnStandardError(string $how, string $reason): void
     {
         $program = self::supervised('misbehave.php');
 
-        $program->write(Desk::line('misbehave', '{"how":"hang"}'));
+        $program->write(Desk::line('misbehave', '{"how":"' . $how . '"}'));
 
         self::assertNull($program->line());
-        self::assertStringEndsWith("\nmcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $program->end());
+        self::assertStringEndsWith("\nmcp-supervise: {$reason}\n", $program->end());
+        self::assertSame(1, $program->exitCode());
+    }
+
+    /** What PHP says of the error comes first, so both lines together say what to correct. */
+    #[Test]
+    public function aServerWithAnErrorAtItsStartIsNotAFailureOfTheSupervisor(): void
+    {
+        $program = new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', ...self::LIMITS, '--', PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'require "/no/such/autoload.php";']);
+
+        self::assertNull($program->line());
+        self::assertMatchesRegularExpression('~Failed opening required \'/no/such/autoload\.php\'.*\nmcp-supervise: the server ended before it was ready, or while it served a message\n\z~s', $program->end());
         self::assertSame(1, $program->exitCode());
     }
 
@@ -168,7 +181,7 @@ final class CommandTest extends TestCase
         $program->signal(SIGTERM);
 
         self::assertNull($program->line());
-        $program->end();
+        self::assertStringEndsWith("\nmcp-supervise: told to stop, so the server was ended with all that it started\n", $program->end());
         self::assertSame(1, $program->exitCode());
     }
 
@@ -180,6 +193,7 @@ final class CommandTest extends TestCase
     #[TestWith([['--call-seconds=1', '--memory-mib=512', '--written-mib=8', '--', PHP_BINARY]])]
     #[TestWith([['--call-seconds=soon', '--memory-mib=512', '--written-mib=8', '--processes=0', '--', PHP_BINARY]])]
     #[TestWith([['--call-seconds=1', '--memory-mib=512', '--written-mib=8', '--processes=0']])]
+    #[TestWith([['--call-seconds=1', '--memory-mib=99999999999999', '--written-mib=8', '--processes=0', '--', PHP_BINARY]])]
     public function everyLimitHasToBeGiven(array $arguments): void
     {
         $program = new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', ...$arguments]);
