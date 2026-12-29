@@ -25,6 +25,7 @@ final class Misbehave implements ToolHandler
             'nap' => usleep(100_000),
             'hang' => $this->hang(),
             'sleep' => sleep(1_000),
+            'exit' => exit(3),
             'eat' => $this->eat(),
             'let a child eat' => $this->child([PHP_BINARY, '-d', 'memory_limit=-1', '-r', '$all = []; while (true) { $all[] = str_repeat("x", 1 << 20); usleep(500); }']),
             'write a little' => $this->write(600_000),

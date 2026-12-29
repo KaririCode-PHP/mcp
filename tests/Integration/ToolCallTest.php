@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Integration;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Core\ReadingTool;
 use KaririCode\Mcp\Core\RequestDigest;
+use KaririCode\Mcp\Core\Wire;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Caller;
@@ -16,6 +17,7 @@ use KaririCode\Mcp\Tests\Support\Invoice;
 use KaririCode\Mcp\Tests\Support\InvoiceMissing;
 use KaririCode\Mcp\Tests\Support\InvoiceNumber;
 use KaririCode\Mcp\Tests\Support\Rate;
+use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\Limits;
 use KaririCode\Mcp\ValueObject\ToolInfo;
 use KaririCode\Serializer\Core\CanonicalJson;
@@ -35,6 +37,8 @@ use RuntimeException;
 final class ToolCallTest extends TestCase
 {
     private const string ARGUMENTS = '{"customer":"Bia","total":2500}';
+
+    private const string TRACE = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
 
     #[Test]
     public function aCallAnswersWithItsResultAsAValueAndAsText(): void
@@ -191,7 +195,7 @@ final class ToolCallTest extends TestCase
         self::assertSame(['bento', 'ana', 'ana', 'ana'], $desk->rights->callers, 'whether there is such a tool, then the call: its tool, its input, and its input after the claim');
         self::assertSame(4, $asked, 'and the host is asked as often');
         self::assertSame(['mcp:["acme","ana"]' => 1], $desk->rate->used);
-        self::assertSame('ana', $desk->log->all[1]['context']['caller'] ?? null);
+        self::assertSame(['ana', 'ana'], array_column([...$desk->log->of('MCP tool call started'), ...$desk->log->of('MCP tool call')], 'caller'));
         self::assertSame(1, $desk->rows("invoices WHERE tenant = 'acme'"));
 
         $desk->rights->callers = [];
@@ -399,6 +403,7 @@ final class ToolCallTest extends TestCase
         $desk->openInvoice->after = null;
         self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer(), 'so the same key can run it');
         self::assertSame(['failed', 'answered'], $desk->log->outcomes());
+        self::assertSame([false, false], array_column($desk->log->of('MCP tool call'), 'replayed'));
     }
 
     #[Test]
@@ -460,6 +465,7 @@ final class ToolCallTest extends TestCase
         self::assertSame(['mcp:["acme","42"]' => 2, 'mcp:["globex","42"]' => 1], $desk->rate->used);
         self::assertSame([['42', 'acme'], ['42', 'acme'], ['42', 'globex']], $desk->log->callers());
         self::assertSame(['answered', 'too_many_calls', 'answered'], $desk->log->outcomes());
+        self::assertCount(2, $desk->log->of('MCP tool call started'), 'a call over its rate starts nothing, and a flood writes one record each');
     }
 
     #[Test]
@@ -476,16 +482,25 @@ final class ToolCallTest extends TestCase
         self::assertSame([['ana', null], ['ana', null], [null, null]], $desk->log->callers());
     }
 
+    /** An operator looks for who tried it, and in which trace. */
     #[Test]
-    public function theTenantOfARefusedCallIsRecordedToo(): void
+    #[Group('fail-closed')]
+    public function aRefusedCallIsRecordedWithItsCallerAndItsTrace(): void
     {
         $desk = new Desk();
+        $desk->rights->yes = 1;
+        $desk->say(self::traced('find_invoice', '{"id":1}'));
         $desk->rights->revoke('find_invoice');
-        $desk->call('find_invoice', '{"id":1}');
-        $desk->call('no_such_tool', '{}');
+        $desk->say(self::traced('find_invoice', '{"id":1}'));
+        $desk->say(self::traced('no_such_tool', '{}'));
 
-        self::assertSame(['not_allowed', 'unknown_tool'], $desk->log->outcomes());
-        self::assertSame([['ana', 'acme'], ['ana', 'acme']], $desk->log->callers());
+        $who = ['caller' => 'ana', 'tenant' => 'acme', 'trace' => self::TRACE];
+        self::assertSame([
+            ['tool' => 'find_invoice', ...$who, 'outcome' => 'not_allowed'],
+            ['tool' => 'find_invoice', ...$who, 'outcome' => 'not_allowed'],
+            ['tool' => null, ...$who, 'outcome' => 'unknown_tool'],
+        ], $desk->log->of('MCP tool call'));
+        self::assertSame([], $desk->log->of('MCP tool call started'));
     }
 
     /** What the authority takes is time of the call too. */
@@ -510,18 +525,88 @@ final class ToolCallTest extends TestCase
     public function theLogTellsWhoCalledWhatAndHowItEndedAndNothingElse(): void
     {
         $desk = new Desk();
-        $trace = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
-        $line = Desk::request('tools/call', '"name":"find_invoice","arguments":{"id":9}', meta: ',"traceparent":"' . $trace . '"');
+        $line = self::traced('find_invoice', '{"id":9}');
 
         $desk->say($line);
-        $desk->say(str_replace($trace, "{$trace} secret", $line));
+        $desk->say(str_replace(self::TRACE, self::TRACE . ' secret', $line));
 
-        $records = array_values(array_filter($desk->log->all, static fn(array $record): bool => $record['message'] === 'MCP tool call'));
-        self::assertCount(2, $records);
-        self::assertSame(['tool', 'outcome', 'caller', 'tenant', 'milliseconds', 'trace'], array_keys($records[0]['context']));
-        self::assertSame(['find_invoice', 'refused_by_tool', 'ana', 'acme'], array_slice(array_values($records[0]['context']), 0, 4));
-        self::assertSame([$trace, null], array_column(array_column($records, 'context'), 'trace'));
-        self::assertLessThan(1_000, $records[0]['context']['milliseconds']);
+        $who = ['tool' => 'find_invoice', 'caller' => 'ana', 'tenant' => 'acme'];
+        self::assertSame([[...$who, 'trace' => self::TRACE], [...$who, 'trace' => null]], $desk->log->of('MCP tool call started'));
+        $ends = $desk->log->of('MCP tool call');
+        self::assertCount(2, $ends);
+        self::assertSame(['tool', 'caller', 'tenant', 'trace', 'outcome', 'cancelled', 'replayed', 'milliseconds'], array_keys($ends[0]));
+        self::assertSame(['find_invoice', 'ana', 'acme', self::TRACE, 'refused_by_tool', false, false], array_slice(array_values($ends[0]), 0, 7));
+        self::assertNull($ends[1]['trace']);
+        self::assertLessThan(1_000, $ends[0]['milliseconds']);
+    }
+
+    /** What ends the process while a tool runs leaves this record and no other. */
+    #[Test]
+    public function aCallIsRecordedBeforeItsToolStarts(): void
+    {
+        $desk = new Desk();
+        $before = [];
+        $desk->openInvoice->after = static function (Invoice $invoice) use ($desk, &$before): Invoice {
+            $before = $desk->log->messages();
+
+            return $invoice;
+        };
+
+        self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
+
+        self::assertSame(['MCP server without a supervisor', 'MCP tool call started'], $before);
+        self::assertSame([...$before, 'MCP tool call'], $desk->log->messages());
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[TestWith(['open_invoice', self::ARGUMENTS])]
+    #[TestWith(['find_invoice', '{"id":1}'])]
+    public function aCallThatCannotBeRecordedDoesNotStart(string $tool, string $arguments): void
+    {
+        $desk = new Desk();
+        $desk->log->fails = 'MCP tool call started';
+
+        self::assertSame(-32_603, $desk->call($tool, $arguments, Desk::KEY)->error());
+
+        self::assertSame([0, 0, 0], [$desk->openInvoice->runs, $desk->findInvoice->runs, $desk->rows('idempotency_keys')]);
+        self::assertSame(['failed'], $desk->log->outcomes());
+    }
+
+    #[Test]
+    public function theLogTellsAReplayFromAFirstRun(): void
+    {
+        $desk = new Desk();
+        $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
+        $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
+
+        self::assertSame(1, $desk->openInvoice->runs);
+        self::assertSame(['answered', 'answered'], $desk->log->outcomes());
+        self::assertSame([false, true], array_column($desk->log->of('MCP tool call'), 'replayed'));
+    }
+
+    /** The effect stays, and nobody read its answer. */
+    #[Test]
+    public function theLogTellsThatTheClientHadCancelledTheCall(): void
+    {
+        $desk = new Desk();
+        [$client, $server] = Talk::pair();
+        $output = Talk::file();
+        fwrite($client, Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY) . "\n");
+        $desk->openInvoice->after = static function (Invoice $invoice) use ($client): Invoice {
+            fwrite($client, Desk::cancel() . "\n");
+            fclose($client);
+
+            return $invoice;
+        };
+
+        $desk->server()->serve(Wire::of($server, $output));
+
+        rewind($output);
+        self::assertSame('', stream_get_contents($output));
+        self::assertSame(1, $desk->rows('invoices'));
+        self::assertSame(['answered'], $desk->log->outcomes());
+        self::assertSame([true], array_column($desk->log->of('MCP tool call'), 'cancelled'));
     }
 
     #[Test]
@@ -541,6 +626,12 @@ final class ToolCallTest extends TestCase
 
         $this->expectExceptionMessage('Two tools have the name find_invoice.');
         $twice->server();
+    }
+
+    /** One tools/call that belongs to a trace of the client. */
+    private static function traced(string $tool, string $arguments): string
+    {
+        return Desk::request('tools/call', '"name":"' . $tool . '","arguments":' . $arguments, meta: ',"traceparent":"' . self::TRACE . '"');
     }
 
     /**

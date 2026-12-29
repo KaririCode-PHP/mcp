@@ -27,7 +27,7 @@ ini_set('memory_limit', '-1');
 
 require __DIR__ . '/../../vendor/autoload.php';
 
-$log = new Records();
+$log = new Records('php://stderr');
 $tool = new ReadingTool(new ToolInfo('misbehave', 'Does what a tool should not.'), TypedObject::of(How::class), TypedObject::of(Done::class), new Misbehave());
 
 new McpServer(new ServerInfo('misbehave', '1.0.0'), new ToolRegistry($tool), new Access(Caller::of(...), new Rights(), new Rate()), $log, static fn(): bool => true)->serve($wire);
@@ -37,5 +37,4 @@ if (getenv('MISBEHAVE_END') === 'late') {
     sleep(6);
 }
 
-file_put_contents('php://stderr', implode("\n", array_column($log->all, 'message')) . "\n");
 exit(7);

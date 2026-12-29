@@ -57,7 +57,7 @@ The v0.1 and v0.2 identifiers are preserved.
 | KC-AI-007-R09 | Enforce a configured deadline, an invocation rate for each person of each tenant, a payload size, buffered bytes and execution budget. Incomplete tool calls MUST NOT dispatch. The host that starts the process MUST limit its time, memory, writing and child processes. |
 | KC-AI-007-R10 | Validate and sanitize results before downstream consumption; restrict schema reference resolution, remote origins and redirects. Return protocol-defined errors without secrets. |
 | KC-AI-007-R11 | If remote transport is admitted, implement the applicable MCP HTTP authorization requirements, including resource indicators, issuer validation and audience binding. Reject token passthrough. |
-| KC-AI-007-R12 | Record a redacted invocation outcome and correlation trace, with the tool, the person and the tenant. Immutable owner-governed audit retention, emergency stop and step-up authentication are infrastructure responsibilities and must be verified when applicable. |
+| KC-AI-007-R12 | Record each call of a tool with the tool, the person, the tenant and the correlation trace, and without its arguments and its result: once before the tool starts, so that a call which is cut leaves a record, and once with its outcome. The second record says too whether the client had cancelled the call and whether the result is a stored one. A call that cannot be recorded does not start. Immutable owner-governed audit retention, emergency stop and step-up authentication are infrastructure responsibilities and must be verified when applicable. |
 
 ## Protocol and transport
 

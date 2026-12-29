@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Program;
+use KaririCode\Mcp\Tests\Support\Records;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
 use PHPUnit\Framework\Attributes\RequiresPhpExtension;
@@ -37,7 +38,7 @@ final class CommandTest extends TestCase
 
         self::assertNotNull($line);
         self::assertTrue(Answer::read($line)->at('result', 'structuredContent', 'done'));
-        self::assertSame("MCP tool call\n", $errors);
+        self::assertSame(['MCP tool call started', 'MCP tool call'], Records::among($errors)->messages());
         self::assertSame(7, $program->exitCode());
     }
 
@@ -49,8 +50,25 @@ final class CommandTest extends TestCase
         $program->write(Desk::line('misbehave', '{"how":"hang"}'));
 
         self::assertNull($program->line());
-        self::assertSame("mcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $program->end());
+        self::assertStringEndsWith("\nmcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $program->end());
         self::assertSame(1, $program->exitCode());
+    }
+
+    /** The supervisor knows the process and not the call, so the server writes the call down before it runs. */
+    #[Test]
+    #[TestWith(['hang'])]
+    #[TestWith(['exit'])]
+    public function aCallThatIsCutLeavesTheRecordOfItsStart(string $how): void
+    {
+        $trace = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
+        $program = self::supervised('misbehave.php');
+        $program->write(Desk::request('tools/call', '"name":"misbehave","arguments":{"how":"' . $how . '"}', meta: ',"traceparent":"' . $trace . '"'));
+        self::assertNull($program->line());
+
+        $log = Records::among($program->end());
+
+        self::assertSame(['MCP tool call started'], $log->messages());
+        self::assertSame([['tool' => 'misbehave', 'caller' => 'ana', 'tenant' => 'acme', 'trace' => $trace]], $log->of('MCP tool call started'));
     }
 
     /** Its client is gone, so nobody else would end it. */
@@ -66,7 +84,7 @@ final class CommandTest extends TestCase
 
         $errors = $program->end();
 
-        self::assertSame("mcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $errors);
+        self::assertStringEndsWith("\nmcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $errors);
         self::assertSame(1, $program->exitCode());
         self::assertLessThan(3_000, intdiv(hrtime(true) - $began, 1_000_000));
         self::assertSame(0, Program::running($mark));

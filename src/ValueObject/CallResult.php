@@ -29,23 +29,25 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  */
 final readonly class CallResult
 {
+    /**
+     * @param bool $replayed whether the result is of an earlier call with the same key
+     */
     private function __construct(
         public CallOutcome $outcome,
         public JsonObject $members,
+        public bool $replayed = false,
     ) {}
 
     public static function answered(CheckedResult $result): self
     {
-        return new self(CallOutcome::Answered, new JsonObject([
-            'content' => [self::text($result->json)],
-            'structuredContent' => $result->value,
-            'isError' => false,
-        ]));
+        return new self(CallOutcome::Answered, self::members($result));
     }
 
     public static function recorded(Recorded $recorded): self
     {
-        return $recorded->result === null ? self::refused($recorded->outcome) : self::answered($recorded->result);
+        return $recorded->result === null
+            ? self::refused($recorded->outcome)
+            : new self(outcome: $recorded->outcome, members: self::members($recorded->result), replayed: $recorded->replayed);
     }
 
     /**
@@ -57,6 +59,15 @@ final readonly class CallResult
         $meta = $state === null ? [] : ['_meta' => new JsonObject([Operation::EXTENSION => new JsonObject(['state' => $state])])];
 
         return new self($outcome, new JsonObject(['content' => [self::text($text ?? $outcome->text())], 'isError' => true, ...$meta]));
+    }
+
+    private static function members(CheckedResult $result): JsonObject
+    {
+        return new JsonObject([
+            'content' => [self::text($result->json)],
+            'structuredContent' => $result->value,
+            'isError' => false,
+        ]);
     }
 
     private static function text(string $text): JsonObject

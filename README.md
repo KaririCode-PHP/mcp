@@ -33,6 +33,7 @@ production readiness is made.
 - [Usage](#usage)
 - [Tools with an effect](#tools-with-an-effect)
 - [The supervisor](#the-supervisor)
+- [The log](#the-log)
 - [Limits](#limits)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
@@ -277,6 +278,27 @@ A server that passes one is ended with everything that it started, daemons inclu
 output and starts the server again. A cooperating database change that committed with its key can be replayed without performing it again. Uncertain outcomes remain unknown and require host reconciliation; this does not establish exactly-once delivery to external systems. A server that runs without a supervisor says so in its log, and is outside the supported use
 ([ADR-006](docs/adr/ADR-006-supervised-process.md)).
 
+## The log
+
+The server writes to the PSR-3 logger of the host. A call has two records, at the level `info`:
+
+| Message | Written | Members |
+| --- | --- | --- |
+| `MCP tool call started` | Before the tool starts | `tool`, `caller`, `tenant`, `trace` |
+| `MCP tool call` | When the call ended | The same four, and `outcome`, `cancelled`, `replayed`, `milliseconds` |
+
+- A call without the second record was cut: the supervisor ended the server, or the tool ended its own process.
+- `cancelled` says that the client had given the call up, so it read no answer. The outcome beside it can be
+  `answered`, because a tool with an effect may have finished.
+- `replayed` says that the result is of an earlier call with the same key, and that no effect ran now.
+- `trace` is the `traceparent` that the client sent, or null when it sent none in the form of W3C Trace Context.
+- A call over the rate starts nothing and has only the second record.
+- So has a call to a tool that the caller does not have, with the outcome `not_allowed` or `unknown_tool` and without the
+  last three members. A name that nobody registered is a text of the client, so `tool` is null then.
+
+No record has an argument, a result or a message of an exception. A call whose first record cannot be written does not
+start.
+
 ## Limits
 
 - One client and one call at a time, over stdio. Remote transport is another slice.
@@ -292,7 +314,9 @@ output and starts the server again. A cooperating database change that committed
   container with limits of the kernel is the control.
 - Without `setpriv`, a server whose supervisor is killed ends after the call that it serves, and a call that never ends
   stays, with its transaction open.
-- What a tool prints goes to standard error as it is. The log of the package has no arguments and no results.
+- What a tool prints goes to standard error as it is.
+- A request that the protocol refuses, such as one without the key that its tool needs, leaves no record. Neither does
+  one that the client cancels before the server starts it.
 - Results are data. Whether a model takes a text in them for an instruction is for the client to control.
 
 ## Architecture

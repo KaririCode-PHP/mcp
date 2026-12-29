@@ -8,9 +8,10 @@ use KaririCode\Mcp\Enum\CallOutcome;
 
 /**
  * What an EffectHandler found under the key of an operation. Only an answered
- * claim carries a result. A call that was refused after its claim, because it
- * is late, cancelled or no longer allowed, says nothing about the key and
- * leaves no new claim behind.
+ * claim carries a result, of the effect that ran now or of the one that ran
+ * before, and $replayed tells which. A call that was refused after its claim,
+ * because it is late, cancelled or no longer allowed, says nothing about the
+ * key and leaves no new claim behind.
  *
  * Preconditions: none.
  *
@@ -39,12 +40,19 @@ final readonly class Recorded
     private function __construct(
         public CallOutcome $outcome,
         public ?CheckedResult $result = null,
+        public bool $replayed = false,
     ) {}
 
-    /** The result that is under the key: of the effect that ran now, or of the one that ran before. */
-    public static function stored(CheckedResult $result): self
+    /** The effect ran now, and this is its result. */
+    public static function answered(CheckedResult $result): self
     {
         return new self(CallOutcome::Answered, $result);
+    }
+
+    /** The effect ran before under this key, and this is the result that was kept. */
+    public static function replayed(CheckedResult $result): self
+    {
+        return new self(outcome: CallOutcome::Answered, result: $result, replayed: true);
     }
 
     /** The effect ran before, and its result is no longer kept. */

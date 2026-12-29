@@ -51,7 +51,7 @@ use Override;
  * $handler = new class implements EffectHandler {
  *     public function handle(object $input, Operation $operation): Recorded
  *     {
- *         return Recorded::stored($operation->check($input));
+ *         return Recorded::answered($operation->check($input));
  *     }
  * };
  * $tool = new ChangingTool(

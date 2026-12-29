@@ -31,7 +31,7 @@ final class Scripted implements ToolSet
         return [new JsonObject(['name' => 'work'])];
     }
 
-    public function has(string $name): bool
+    public function has(string $name, ?string $trace): bool
     {
         return $name === 'work';
     }

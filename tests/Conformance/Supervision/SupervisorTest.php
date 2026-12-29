@@ -9,6 +9,7 @@ use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Program;
+use KaririCode\Mcp\Tests\Support\Records;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisedRun;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
@@ -49,7 +50,7 @@ final class SupervisorTest extends TestCase
 
         self::assertSame([SupervisedEnd::Finished, 7], [$run->end, $run->exitCode]);
         self::assertSame(3, substr_count($this->output, '"structuredContent":{"done":true}'));
-        self::assertSame("MCP tool call\nMCP tool call\nMCP tool call\n", $this->errors, 'the server knows that it is watched');
+        self::assertSame(array_merge(...array_fill(0, 3, ['MCP tool call started', 'MCP tool call'])), Records::among($this->errors)->messages(), 'the server knows that it is watched');
     }
 
     #[Test]

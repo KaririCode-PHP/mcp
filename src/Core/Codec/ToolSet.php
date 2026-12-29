@@ -20,7 +20,10 @@ interface ToolSet
      */
     public function definitions(): array;
 
-    public function has(string $name): bool;
+    /**
+     * @param string|null $trace the trace of the call, for the record of one to a tool that the caller does not have
+     */
+    public function has(string $name, ?string $trace): bool;
 
     /**
      * @return list<string> the client capabilities the tool cannot work without

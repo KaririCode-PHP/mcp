@@ -31,10 +31,12 @@ use Throwable;
  *
  * Thread-safety: one call runs at a time.
  *
- * Side effects: those of the tool; one line in the log for each call, refused
- * ones included, with labels of a closed set and nothing that the client sent.
- * The log tells a hidden tool from a name that nobody registered. The client
- * cannot.
+ * Side effects: those of the tool, and the records of a call in the log: one
+ * before its tool starts, which is all that stays of a call that is cut, and
+ * one with its outcome. A call that is refused before its tool has only the
+ * second, and one that cannot be recorded does not start. Of what the client
+ * sent they have the trace, in the one form that it can have. The log tells a
+ * hidden tool from a name that nobody registered. The client cannot.
  *
  * Example:
  *
@@ -63,13 +65,13 @@ final readonly class GuardedTools implements ToolSet
     }
 
     #[Override]
-    public function has(string $name): bool
+    public function has(string $name, ?string $trace): bool
     {
         $caller = $this->access->caller();
         $there = $this->visible($name, $caller) !== null;
 
         if (!$there) {
-            $this->missing($name, $caller);
+            $this->missing(name: $name, caller: $caller, trace: $trace);
         }
 
         return $there;
@@ -96,37 +98,46 @@ final readonly class GuardedTools implements ToolSet
         $tool = $this->visible($name, $caller);
 
         if ($caller === null || $tool === null) {
-            $this->missing($name, $caller);
+            $this->missing(name: $name, caller: $caller, trace: $call->trace);
 
             return null;
         }
 
-        $outcome = CallOutcome::Failed;
+        [$outcome, $replayed] = [CallOutcome::Failed, false];
 
         try {
             $result = $this->serve(tool: $tool, caller: $caller, call: $call);
-            $outcome = $result->outcome;
+            [$outcome, $replayed] = [$result->outcome, $result->replayed];
 
             return $result->members;
         } finally {
-            $this->record(tool: $tool->name, outcome: $outcome, caller: $caller, more: ['milliseconds' => intdiv(hrtime(true) - $started, 1_000_000), 'trace' => $call->trace]);
+            $this->log->info('MCP tool call', [
+                ...$this->who(tool: $tool, caller: $caller, trace: $call->trace),
+                'outcome' => $outcome->value,
+                'cancelled' => $call->isCancelled(),
+                'replayed' => $replayed,
+                'milliseconds' => intdiv(hrtime(true) - $started, 1_000_000),
+            ]);
         }
     }
 
     /** A call to a tool that the caller does not have, for the log. A name that nobody registered is the text of the client. */
-    private function missing(string $name, ?Identity $caller): void
+    private function missing(string $name, ?Identity $caller, ?string $trace): void
     {
         $tool = $this->tools->find($name);
+        $outcome = $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed;
 
-        $this->record(tool: $tool?->name, outcome: $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed, caller: $caller);
+        $this->log->info('MCP tool call', [...$this->who(tool: $tool, caller: $caller, trace: $trace), 'outcome' => $outcome->value]);
     }
 
     /**
-     * @param array<string, int|string|null> $more
+     * What every record of a call begins with.
+     *
+     * @return array{tool: string|null, caller: string|null, tenant: string|null, trace: string|null}
      */
-    private function record(?string $tool, CallOutcome $outcome, ?Identity $caller, array $more = []): void
+    private function who(?Tool $tool, ?Identity $caller, ?string $trace): array
     {
-        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $caller?->subject, 'tenant' => $this->tenant($caller), ...$more]);
+        return ['tool' => $tool?->name, 'caller' => $caller?->subject, 'tenant' => $this->tenant($caller), 'trace' => $trace];
     }
 
     /**
@@ -139,6 +150,8 @@ final readonly class GuardedTools implements ToolSet
         if (!$rate->allowed) {
             return CallResult::refused(CallOutcome::TooManyCalls, "There were too many calls. Try again in {$rate->retryAfter} seconds.");
         }
+
+        $this->log->info('MCP tool call started', $this->who(tool: $tool, caller: $caller, trace: $call->trace));
 
         try {
             return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->key);

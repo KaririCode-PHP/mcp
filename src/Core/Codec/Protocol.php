@@ -79,7 +79,7 @@ final readonly class Protocol
             return $params;
         }
 
-        if (!$this->tools->has($params->name)) {
+        if (!$this->tools->has($params->name, $meta->trace)) {
             return Failure::unknownTool($request->id);
         }
 

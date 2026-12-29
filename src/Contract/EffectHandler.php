@@ -64,8 +64,10 @@ use KaririCode\Mcp\ValueObject\Recorded;
  *         if ($refusal !== null) {
  *             return $refusal;
  *         }
- *         $this->results[$operation->key] ??= $operation->check($input);
- *         return Recorded::stored($this->results[$operation->key]);
+ *         if (isset($this->results[$operation->key])) {
+ *             return Recorded::replayed($this->results[$operation->key]);
+ *         }
+ *         return Recorded::answered($this->results[$operation->key] = $operation->check($input));
  *     }
  * }
  * final readonly class InvoiceNumber

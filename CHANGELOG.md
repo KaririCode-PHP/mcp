@@ -5,6 +5,11 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Record a call before its tool starts too. A call that the supervisor ended, or that ended
+  its own process, left nothing in the log. The record of the end says now whether the client
+  had cancelled the call and whether the result is a stored one, and a refused call has its
+  trace. `Recorded::stored()` became `answered()`, for an effect that ran now, and `replayed()`.
+
 - End a supervised server that does not end after its client closed the input. It has the
   time of one call for that. Before, one that hung after its last answer stayed for good.
 

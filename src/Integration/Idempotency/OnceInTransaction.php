@@ -185,14 +185,14 @@ final readonly class OnceInTransaction implements EffectHandler
     {
         $result = $operation->check($this->handler->handle($input, $operation->invocation));
 
-        return $this->idempotency->complete($claim, $result->json) ? Recorded::stored($result) : throw KeyNotKeptException::claimLost();
+        return $this->idempotency->complete($claim, $result->json) ? Recorded::answered($result) : throw KeyNotKeptException::claimLost();
     }
 
     private static function replayed(Operation $operation, string $json): Recorded
     {
         $result = $operation->stored($json);
 
-        return $result === null ? Recorded::alreadyRan() : Recorded::stored($result);
+        return $result === null ? Recorded::alreadyRan() : Recorded::replayed($result);
     }
 
     private function scope(Identity $caller): string
