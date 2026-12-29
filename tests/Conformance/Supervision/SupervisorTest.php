@@ -8,6 +8,7 @@ use KaririCode\Mcp\Core\Supervision\Supervisor;
 use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Desk;
+use KaririCode\Mcp\Tests\Support\Program;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisedRun;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
@@ -222,9 +223,6 @@ final class SupervisorTest extends TestCase
     /** How many processes of this test are alive. */
     private function left(): int
     {
-        $files = glob('/proc/[0-9]*/cmdline');
-        $commands = array_map(static fn(string $file): string => (string) @file_get_contents($file), $files === false ? [] : $files);
-
-        return count(array_filter($commands, fn(string $command): bool => str_contains($command, $this->mark)));
+        return Program::running($this->mark);
     }
 }

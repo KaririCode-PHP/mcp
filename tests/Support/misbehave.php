@@ -32,5 +32,10 @@ $tool = new ReadingTool(new ToolInfo('misbehave', 'Does what a tool should not.'
 
 new McpServer(new ServerInfo('misbehave', '1.0.0'), new ToolRegistry($tool), new Access(Caller::of(...), new Rights(), new Rate()), $log, static fn(): bool => true)->serve($wire);
 
+// The input ended, and this server does not. Without a supervisor it would sleep on.
+if (getenv('MISBEHAVE_END') === 'late') {
+    sleep(6);
+}
+
 file_put_contents('php://stderr', implode("\n", array_column($log->all, 'message')) . "\n");
 exit(7);

@@ -53,6 +53,25 @@ final class CommandTest extends TestCase
         self::assertSame(1, $program->exitCode());
     }
 
+    /** Its client is gone, so nobody else would end it. */
+    #[Test]
+    public function aServerThatDoesNotEndAfterItsInputIsEndedInTime(): void
+    {
+        $mark = '86399.' . random_int(100_000, 999_999);
+        $program = self::supervised('misbehave.php', ['MISBEHAVE_END' => 'late'], $mark);
+        $program->write(Desk::line('misbehave', '{"how":"behave"}'));
+        self::assertNotNull($program->line());
+        self::assertSame(2, Program::running($mark), 'the supervisor and the server');
+        $began = hrtime(true);
+
+        $errors = $program->end();
+
+        self::assertSame("mcp-supervise: the server passed its limit of time, so it was ended with all that it started\n", $errors);
+        self::assertSame(1, $program->exitCode());
+        self::assertLessThan(3_000, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertSame(0, Program::running($mark));
+    }
+
     /**
      * REUSE-NEG-05 once more, with the end that the supervisor makes: the
      * server hangs after the commit and never answers, and the next one has the
@@ -179,8 +198,8 @@ final class CommandTest extends TestCase
     /**
      * @param array<string, string> $environment
      */
-    private static function supervised(string $server, array $environment = []): Program
+    private static function supervised(string $server, array $environment = [], string ...$arguments): Program
     {
-        return new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', ...self::LIMITS, '--', PHP_BINARY, __DIR__ . "/../../Support/{$server}"], $environment);
+        return new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', ...self::LIMITS, '--', PHP_BINARY, __DIR__ . "/../../Support/{$server}", ...array_values($arguments)], $environment);
     }
 }

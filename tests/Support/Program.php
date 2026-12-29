@@ -41,6 +41,14 @@ final class Program
         return new self([PHP_BINARY, __DIR__ . '/server.php'], $environment);
     }
 
+    /** How many processes have the text in their command. A test gives it one that no other process has. */
+    public static function running(string $mark): int
+    {
+        $files = glob('/proc/[0-9]*/cmdline');
+
+        return count(array_filter($files === false ? [] : $files, static fn(string $file): bool => str_contains((string) @file_get_contents($file), $mark)));
+    }
+
     public function write(string $line): void
     {
         fwrite($this->pipes[0], $line . "\n");

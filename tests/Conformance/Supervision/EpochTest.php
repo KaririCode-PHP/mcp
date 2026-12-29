@@ -36,7 +36,8 @@ final class EpochTest extends TestCase
     {
         $marker = tempnam(sys_get_temp_dir(), 'mcp-epoch-');
         self::assertNotFalse($marker);
-        [$input, $output, $errors] = [Talk::file(), Talk::file(), Talk::file()];
+        // The client is there and says nothing: a closed input would bound the idle time too.
+        [[$input, $client], $output, $errors] = [Talk::pair(), Talk::file(), Talk::file()];
 
         try {
             $run = self::supervisor()->run(command: self::command(epochs: $epochs, mode: $mode, marker: $marker), input: $input, output: $output, errors: $errors);
@@ -54,6 +55,7 @@ final class EpochTest extends TestCase
         } finally {
             unlink($marker);
             fclose($input);
+            fclose($client);
             fclose($output);
             fclose($errors);
         }
@@ -124,11 +126,29 @@ final class EpochTest extends TestCase
             fwrite($events, "1E0000000001");
             if (fread($acks, 12) !== "1e0000000001") exit(72);
             PEER;
+        [$input, $client] = Talk::pair();
         $output = Talk::file();
-        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: Talk::file(), output: $output, errors: Talk::file());
+        $run = self::supervisor()->run(command: [PHP_BINARY, '-r', $code], input: $input, output: $output, errors: Talk::file());
+        fclose($client);
         rewind($output);
         self::assertSame([SupervisedEnd::Finished, 0], [$run->end, $run->exitCode]);
         self::assertSame(str_repeat('i', 96) . str_repeat('a', 96), stream_get_contents($output));
+    }
+
+    /** The same quiet server, whose client closed the input: nothing is coming, so it has to end. */
+    #[Test]
+    public function aQuietServerWithoutAClientHasTheTimeOfOneCall(): void
+    {
+        $marker = tempnam(sys_get_temp_dir(), 'mcp-end-');
+        self::assertNotFalse($marker);
+
+        try {
+            $run = self::supervisor()->run(command: self::command(epochs: [[32, 32]], mode: 'quiet-idle', marker: $marker), input: Talk::file(), output: Talk::file(), errors: Talk::file());
+
+            self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
+        } finally {
+            unlink($marker);
+        }
     }
 
     /** @return array{resource, resource} */

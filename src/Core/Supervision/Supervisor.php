@@ -163,7 +163,7 @@ final class Supervisor
     private function cycle(Line $line, Watch $watch, EpochBoundary $boundary, ProcessTree $tree): ?SupervisedEnd
     {
         $line->move($watch->pause());
-        $this->boundIdleDelivery(line: $line, watch: $watch, boundary: $boundary);
+        $this->boundIdleTime(line: $line, watch: $watch, boundary: $boundary);
         $end = $this->check($line, $watch);
 
         if ($end !== null) {
@@ -194,15 +194,20 @@ final class Supervisor
             return $end;
         }
 
-        $this->boundIdleDelivery(line: $line, watch: $watch, boundary: $boundary);
+        $this->boundIdleTime(line: $line, watch: $watch, boundary: $boundary);
 
         return $boundary->pending() === '' ? null : $this->acknowledge(line: $line, watch: $watch, boundary: $boundary, tree: $tree);
     }
 
-    private function boundIdleDelivery(Line $line, Watch $watch, EpochBoundary $boundary): void
+    /**
+     * A quiet server has all the time while its client can still ask. It has
+     * the time of one call to deliver its last bytes, and to end once the
+     * input is closed.
+     */
+    private function boundIdleTime(Line $line, Watch $watch, EpochBoundary $boundary): void
     {
         if ($boundary->isIdle()) {
-            if ($line->hasPendingOutput()) {
+            if ($line->hasPendingOutput() || $line->inputClosed()) {
                 $watch->begin();
             } else {
                 $watch->idle();

@@ -262,7 +262,7 @@ and there `setpriv` helps, of util-linux: Linux then ends the server with its su
 
 | Limit | What is counted |
 | --- | --- |
-| `--call-seconds` | The time of one message, from its reading to its last byte. The start of the server has the same time |
+| `--call-seconds` | The time of one message, from its reading to its last byte. The start of the server has the same time, and so has its end after the client closed the input |
 | `--memory-mib` | The resident memory of the server and of every process that it started, together |
 | `--written-mib` | What they write to standard output and standard error while one message is served |
 | `--processes` | The child processes that live at once |

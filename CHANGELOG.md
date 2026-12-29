@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- End a supervised server that does not end after its client closed the input. It has the
+  time of one call for that. Before, one that hung after its last answer stayed for good.
+
 - Count the rate of a caller for its tenant too, and name the tenant in the record of a
   call. One subject in two tenants shared one rate, and the log did not tell them apart.
 
