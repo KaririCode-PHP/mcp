@@ -35,7 +35,7 @@ final class StructureTest extends TestCase
     public function everyFolderHasARoleOfTheSpecification(): void
     {
         self::assertSame([], array_values(array_diff(self::folders('src'), self::ROLES)));
-        self::assertSame(['Conformance', 'Integration', 'Support', 'Unit', 'fixtures'], array_values(array_diff(self::folders('tests'), ['__pycache__'])));
+        self::assertSame(['Conformance', 'Integration', 'Support', 'Unit', 'fixtures'], self::folders('tests'));
     }
 
     #[Test]
@@ -78,6 +78,22 @@ final class StructureTest extends TestCase
 
             self::assertSame([], $codec, $file);
         }
+    }
+
+    /** KC-AI-007-R11 is about HTTP. Here a client reaches the server over the streams of its process, and over nothing else. */
+    #[Test]
+    public function nothingOpensANetworkConnection(): void
+    {
+        $opened = [];
+
+        foreach ([...SourceTree::files('src'), 'bin/mcp-supervise' => SourceTree::read('bin/mcp-supervise')] as $file => $code) {
+            self::assertDoesNotMatchRegularExpression('/\b(?:p?fsockopen|stream_socket_(?:client|server|accept)|socket_\w+|curl_\w+|gethostby\w+|dns_\w+|mail)\s*\(/i', $code, $file);
+            preg_match_all('/\b(?:fopen|file_get_contents|file|readfile|copy)\((.{14})/', $code, $names);
+            $opened = [...$opened, ...$names[1]];
+        }
+
+        self::assertNotSame([], $opened);
+        self::assertSame([], array_values(array_filter($opened, static fn(string $name): bool => preg_match('~^[\'"](?:php://|/proc/|/dev/null)~', $name) !== 1)));
     }
 
     #[Test]
