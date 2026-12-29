@@ -306,7 +306,7 @@ final class ToolCallTest extends TestCase
     public function anUnknownOperationRunsNothingUntilItIsReconciled(): void
     {
         $desk = new Desk();
-        [$key, $scope] = [new IdempotencyKey(Desk::KEY), CanonicalJson::of(['crato', 'ana'])];
+        [$key, $scope] = [new IdempotencyKey(Desk::KEY), CanonicalJson::of(['acme', 'ana'])];
         $digest = RequestDigest::of('open_invoice', self::object(self::ARGUMENTS));
         $desk->store->transactional(static fn(): object => $desk->idempotency->begin($key, $digest, $scope));
 
@@ -333,7 +333,7 @@ final class ToolCallTest extends TestCase
         $desk = new Desk();
         $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
 
-        foreach ([Caller::of('ana', 'exu'), Caller::of('bento', 'crato')] as $runs => $caller) {
+        foreach ([Caller::of('ana', 'globex'), Caller::of('bento', 'acme')] as $runs => $caller) {
             $desk->caller = $caller;
 
             self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer());
@@ -408,12 +408,12 @@ final class ToolCallTest extends TestCase
     {
         $desk = new Desk(rate: new Rate(2));
 
-        self::assertSame([false, false, true, true], array_map(static fn(): bool => $desk->call('tenant_report', '{"tenant":"crato"}')->isRefusal(), range(1, 4)));
+        self::assertSame([false, false, true, true], array_map(static fn(): bool => $desk->call('tenant_report', '{"tenant":"acme"}')->isRefusal(), range(1, 4)));
         self::assertSame(2, $desk->writeReport->runs);
         self::assertSame('There were too many calls. Try again in 7 seconds.', $desk->call('tenant_report', '{"wrong":1}')->text(), 'counted before anything is read');
 
         $desk->caller = Caller::of('bento');
-        self::assertTrue($desk->call('tenant_report', '{"tenant":"crato"}')->isAnswer());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isAnswer());
         self::assertSame(['mcp:ana' => 5, 'mcp:bento' => 1], $desk->rate->used);
     }
 

@@ -247,7 +247,7 @@ final class OnceInTransactionTest extends TestCase
         $desk = new Desk();
         $desk->openInvoice->after = static function (Invoice $invoice) use ($desk): Invoice {
             $desk->pdo->rollBack();
-            $desk->pdo->exec("INSERT INTO invoices (tenant, customer, total) VALUES ('crato', 'Bia', 2500)");
+            $desk->pdo->exec("INSERT INTO invoices (tenant, customer, total) VALUES ('acme', 'Bia', 2500)");
 
             return $invoice;
         };

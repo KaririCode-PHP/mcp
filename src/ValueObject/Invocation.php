@@ -26,7 +26,7 @@ use KaririCode\Mcp\Contract\Channel;
  *
  * $ana = new class implements Identity {
  *     public string $subject = 'ana';
- *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'acme'];
  *     public function hasRole(string $role): bool { return false; }
  *     public function hasScope(string $scope): bool { return false; }
  *     public function hasAnyRole(string ...$roles): bool { return false; }
@@ -41,7 +41,7 @@ use KaririCode\Mcp\Contract\Channel;
  * $invocation = new Invocation($ana, Budget::of(milliseconds: 1_000, resultBytes: 65_536));
  * $invocation->progress(1, 2);   // nobody listens
  *
- * assert($invocation->caller->claim('tenant_id') === 'crato');
+ * assert($invocation->caller->claim('tenant_id') === 'acme');
  * assert(!$invocation->isCancelled());
  * ```
  *

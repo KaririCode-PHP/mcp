@@ -42,7 +42,7 @@ final class FailClosedTest extends TestCase
 
         self::assertTrue($desk->call('tenant_report', '{"tenant":"exu"}')->isRefusal());
         self::assertSame(0, $desk->writeReport->runs);
-        self::assertTrue($desk->call('tenant_report', '{"tenant":"crato"}')->isAnswer());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isAnswer());
         self::assertSame(1, $desk->writeReport->runs);
         self::assertSame(['not_allowed', 'answered'], $desk->log->outcomes());
     }

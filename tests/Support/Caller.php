@@ -24,7 +24,7 @@ final class Caller implements Identity
         private readonly bool $anonymous = false,
     ) {}
 
-    public static function of(string $subject = 'ana', string $tenant = 'crato'): self
+    public static function of(string $subject = 'ana', string $tenant = 'acme'): self
     {
         return new self(subject: $subject, roles: [], scopes: [], claims: ['tenant_id' => $tenant]);
     }

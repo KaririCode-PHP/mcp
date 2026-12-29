@@ -36,7 +36,7 @@ use Throwable;
  *
  * $ana = new class implements Identity {
  *     public string $subject = 'ana';
- *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'crato'];
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'acme'];
  *     public function hasRole(string $role): bool { return false; }
  *     public function hasScope(string $scope): bool { return false; }
  *     public function hasAnyRole(string ...$roles): bool { return false; }
