@@ -43,6 +43,34 @@ final class FlowTest extends TestCase
         self::assertFalse(is_resource($to));
     }
 
+    /** A full pipe takes nothing for a while, and its reader is still there. */
+    #[Test]
+    public function aReaderThatTakesNothingDoesNotBreakIt(): void
+    {
+        [$client, $server] = Talk::pair();
+        $from = Talk::file();
+        fwrite($from, 'text');
+        rewind($from);
+        $flow = new Flow($from, $server);
+        $flow->read();
+
+        do {
+            $taken = @fwrite($server, str_repeat('x', 65_536));
+        } while (is_int($taken) && $taken > 0);
+
+        $flow->write();
+        self::assertFalse($flow->isBroken());
+        self::assertSame($server, $flow->sink(), 'the text still waits');
+
+        while (!in_array(needle: fread($client, 65_536), haystack: ['', false], strict: true)) {
+            stream_set_blocking($client, false);
+        }
+
+        $flow->write();
+        self::assertNull($flow->sink());
+        self::assertSame('text', fread($client, 65_536));
+    }
+
     #[Test]
     public function aReaderThatIsGoneBreaksIt(): void
     {

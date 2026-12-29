@@ -153,6 +153,23 @@ final class WatchTest extends TestCase
         self::assertLessThanOrEqual(50_000, $watch->pause(), 'what a message left behind is looked for soon');
     }
 
+    /** The look at the end of a message counts as one too. */
+    #[Test]
+    public function aLookOutsideOfItsTurnMovesTheNextOne(): void
+    {
+        $watch = $this->watch(processes: 1);
+        $watch->idle();
+        self::assertNull($watch->inspect([]));
+        self::assertGreaterThan(500_000, $watch->pause());
+
+        $watch->begin();
+        self::assertNull($watch->inspect([]));
+        $watch->idle();
+        self::assertGreaterThan(10_000, $watch->pause());
+        self::assertLessThanOrEqual(50_000, $watch->pause());
+        self::assertSame(SupervisedEnd::Processes, $watch->inspect([1 => 1, 2 => 1, 3 => 1]));
+    }
+
     #[Test]
     public function aProgramRunsUnderTheSupervisor(): void
     {
@@ -167,6 +184,9 @@ final class WatchTest extends TestCase
         rewind($errors);
         self::assertSame([SupervisedEnd::Finished, 3], [$run->end, $run->exitCode]);
         self::assertSame(["hello back\n", "log\n"], [stream_get_contents($output), stream_get_contents($errors)]);
+
+        // A terminal that stays as the supervisor needs it would fail the next program of its shell.
+        self::assertSame([true, true, true], array_map(static fn($stream): bool => stream_get_meta_data($stream)['blocked'], [$input, $output, $errors]));
     }
 
     #[Test]
