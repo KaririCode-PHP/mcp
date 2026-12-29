@@ -362,6 +362,10 @@ assert($call('drop_table', [], 'another-payment-of-42') === null);
 answer as MCP writes it, with the text of a refusal. A key without 16 to 255 characters of `A-Z a-z 0-9 . _ ~ -` is
 `invalid_arguments` for a tool with an effect. A tool that reads needs none.
 
+`Access` finds the caller with a function of the application. Where a `ContextStorage` of `kariricode/contract` holds the
+identity of the request, that is `static fn(): ?Identity => $context->find(Identity::class)`. This identity keeps the
+roles that it had when the request began, so the authority has to look up a right that can go meanwhile.
+
 What a server does around a call is the work of the application here:
 
 - **The rate.** Nothing counts the calls. Count them for the person and the tenant together.
