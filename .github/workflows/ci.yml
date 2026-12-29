@@ -26,9 +26,31 @@ env:
 
 jobs:
   gates:
-    name: Gates (PHP 8.4)
+    name: Gates (PHP 8.4, PostgreSQL 17, MySQL 8.4)
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    services:
+      postgres:
+        image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325 # 17-alpine
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+          POSTGRES_DB: mcp
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 10
+      mysql:
+        image: mysql:8.4@sha256:2eefa37102820b382a2655dd5f0d3c237dc9e7101881cf8606f0552b134676ac # 8.4
+        env:
+          MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
+          MYSQL_DATABASE: mcp
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      MCP_PGSQL: 'pgsql:host=127.0.0.1;port=5432;dbname=mcp'
+      MCP_PGSQL_USER: postgres
+      MCP_MYSQL: 'mysql:host=127.0.0.1;port=3306;dbname=mcp'
+      MCP_MYSQL_USER: root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +58,7 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.4'
-          extensions: pdo_sqlite, posix, pcntl
+          extensions: pdo_sqlite, pdo_pgsql, pdo_mysql, posix, pcntl
           coverage: pcov
           tools: composer:2.11.4
       - name: Install the packages of composer.lock
@@ -53,6 +75,9 @@ jobs:
         run: |
           python3 tests/test_validate_traceability.py
           python3 tests/validate_traceability.py
+      # The suites skip a database that is not there. Here every one has to be.
+      - name: Two servers on SQLite, PostgreSQL and MySQL
+        run: kcode test --testsuite=integration --filter=TwoServersTest --fail-on-skipped
       - name: Style, PHPStan max, Psalm 1, complexity, loops, the suites, mutation and documents
         run: composer check
       - name: Identify surviving, timed out and errored mutants
@@ -71,9 +96,21 @@ jobs:
           path: sbom.cdx.json
 
   next-php:
-    name: Suites (PHP 8.5)
+    name: Suites (PHP 8.5, MariaDB 10.11)
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    services:
+      mariadb:
+        image: mariadb:10.11@sha256:e5fe75b2b9de0eb9f6f9a4d9c97272fb3a7480e389ccd487a786bab2a12cc0d7 # 10.11
+        env:
+          MARIADB_ALLOW_EMPTY_ROOT_PASSWORD: 'yes'
+          MARIADB_DATABASE: mcp
+        ports: ['3306:3306']
+        options: >-
+          --health-cmd "healthcheck.sh --connect --innodb_initialized" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      MCP_MYSQL: 'mysql:host=127.0.0.1;port=3306;dbname=mcp'
+      MCP_MYSQL_USER: root
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -81,7 +118,7 @@ jobs:
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240 # 2.37.2
         with:
           php-version: '8.5'
-          extensions: pdo_sqlite, posix, pcntl
+          extensions: pdo_sqlite, pdo_mysql, posix, pcntl
           coverage: none
           tools: composer:2.11.4
       - run: composer install --no-interaction --no-progress --no-plugins --no-scripts
@@ -90,6 +127,8 @@ jobs:
           DEVKIT_TAG_TOKEN: ${{ github.token }}
         run: bash tools/ci/install-admitted-devkit.sh
       - run: kcode init
+      - name: Two servers on MariaDB
+        run: kcode test --testsuite=integration --filter='/TwoServersTest.*MariaDB/' --fail-on-skipped
       - name: The three suites
         run: kcode test
 
