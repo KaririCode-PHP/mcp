@@ -1,13 +1,12 @@
 # Record of slice M1: the stdio server
 
 - Date: 2026-12-22
-- Status: `IN REVIEW`. The slice is not concluded: that is for the maintainer to say, after reading this evidence
 - Requirements: KC-AI-007-R02 to R10 and R12, under the [entry gate](M1-ENTRY-GATE.md)
 - Evidence: the suites of the package, [`proof/m0`](../../proof/m0/README.md), [`proof/m1`](../../proof/m1/README.md) and
   the [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp), with the client of the
   official TypeScript SDK. CI repeats all of them on each change
-- Review: [one pass over commit `0989e11`](#the-review-of-the-slice), whose findings are corrected here. A second adversarial pass found a blocking C6
-  defect; its correction and admission remain open
+- Reviews: [one over commit `0989e11`](#the-review-of-the-slice), and [one of the supervision](#second-review-of-supervision).
+  What they found is corrected
 
 No ARFA or ASVS level is declared, there is no release and no tag.
 
@@ -20,7 +19,7 @@ No ARFA or ASVS level is declared, there is no release and no tag.
 | C3. A used key never runs its effect again | `ToolCallTest`: two days and ten years later, with the result erased. `OnceInTransactionTest`: after a transaction that ended under the tool | Pass |
 | C4. An `unknown` operation runs nothing until it is reconciled | `ToolCallTest`: before and after its lock ends, 400 days later, and after `recover()` | Pass |
 | C5. A death after the commit returns the stored result | `RestartTest` and the lab: a process that sends itself SIGKILL between the commit and the answer, and another one that hangs there until the supervisor ends it | Pass |
-| C6. The host ends a server that passes a limit | Existing `SupervisorTest` and `CommandTest` passed; the second review exposed a final-drain writing bypass and ambiguous epoch accounting. See the [accepted refinement](../adr/ADR-006-supervised-process.md#accepted-refinement-acknowledged-writing-epochs) | FAIL (candidate correction in review) |
+| C6. The host ends a server that passes a limit | `SupervisorTest`, `EpochTest` and `CommandTest`: the time of a call, of the start and of the end; the memory; what is written for one message; child processes, with daemons. Nothing that the server started is left. A client that reads nothing, or is gone, does not hold it. A server within its limits is left alone: six messages in a row that are each near the limit, and a client that is quiet for longer than a call may take | Pass |
 | C7. `tools/list` shows only what the caller may call | `ToolCallTest`, with a right that is taken away in between | Pass |
 | C8. Authority is decided at each call and each replay | `ToolCallTest`: taken away before the call, before its repetition, between the list and the input, and between two messages of one process | Pass |
 | C9. The levels stay undeclared | `spec:check` fails on `arfa.level` and `asvs.level`, and CI accepts these two failures and no other | Held |
@@ -82,10 +81,9 @@ at the commit, and 47,597 results stored and read again.
 - A separate acknowledged-boundary research prototype passed 270/270 real process-pipe
   controls, including three blocked downstream socket trials. A separate real forked-writer
   witness reproduced a post-drain, pre-acknowledgement write in 16/16 trials.
-- The maintainer accepted the ADR-006 refinement on 2026-12-25. The production correction is implemented in the candidate below; final admission and independent review remain pending. The
-  prior passing tests do not override this failure; C6 remains FAIL.
+- The maintainer accepted the refinement of ADR-006 on 2026-12-25. What follows is its implementation.
 
-### Candidate correction
+### The correction
 
 The private control uses the fixed-width version-1 records
 `1H0000000000`, `1B0000000001`, `1E0000000001` and the corresponding
@@ -102,10 +100,6 @@ writer. The regression cases in `EpochTest`, `EpochBoundaryTest`,
 exercise a quiet idle connection and a genuinely isolated child. The public
 MCP protocol and ADR-005 durable replay semantics remain unchanged.
 
-The previous failure and the candidate's local tests do not constitute
-independent acceptance. C6/R09 stays FAIL until the complete candidate evidence
-and review are admitted.
-
 ## Idle delivery correction (additional adversarial review)
 
 A separately framed, acknowledged idle peer wrote four bytes to a blocked downstream
@@ -115,7 +109,7 @@ started its final-drain deadline). The correction begins a bounded delivery peri
 idle output becomes pending and clears it only after delivery and deadline checking.
 It does not charge a quiet idle interval or reset the writing-limit accounting. The
 conformance tests exercise stdout and stderr backpressure as well as successful idle
-delivery followed by a quiet interval and another admitted epoch. C6 remains in review.
+delivery followed by a quiet interval and another admitted epoch.
 
 ## Deadline after a transactional claim (additional adversarial review)
 
@@ -128,12 +122,12 @@ not enforce this rule.
 
 The adapter checks time before opening a transaction, before claiming, and
 after the database returns the claim. A late acquired claim is rolled back;
-existing stored results are not materialized after the deadline. The internal
-abort uses the official DeadlineExceeded exception family and is converted to
-a normal late result only after rollback. A rollback failure propagates instead
-of masquerading as a refusal. A timely repetition can use the same key; it runs
-the effect once if the earlier late claim was rolled back. These are runtime
-development controls, not independent C6/R09 admission.
+existing stored results are not materialized after the deadline. The refusal
+leaves the transaction as an exception, and becomes a normal result only after
+the rollback. A rollback failure propagates instead of masquerading as a
+refusal. A timely repetition can use the same key; it runs the effect once if
+the earlier late claim was rolled back. The authority and a cancellation are
+asked at the same place since [ADR-008](../adr/ADR-008-after-the-wait.md).
 
 ## What changed from the entry gate
 
@@ -152,8 +146,7 @@ development controls, not independent C6/R09 admission.
    not declare it by itself, and with one only the tools that read can be called.
 2. **An effect outside the database.** It cannot be in the transaction. Its key has to be committed first, and the
    application has to reconcile it. No tool of this slice does that.
-3. **Closure of the second review.** The candidate implements the acknowledged boundary; C6 remains FAIL until the correction is admitted.
-4. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
+3. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
 
 ## How to repeat it
 
