@@ -10,6 +10,7 @@ parameters:
     level: max
     phpVersion: 80400
     paths:
+        - bin/mcp-supervise
         - src
         - tests
     treatPhpDocTypesAsCertain: false
