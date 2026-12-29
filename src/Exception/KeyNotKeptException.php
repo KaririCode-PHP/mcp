@@ -47,7 +47,7 @@ use KaririCode\Exception\ConfigurationException;
  *
  * References: KC-AI-007-R08; ADR-005.
  *
- * @api
+ * @experimental
  */
 final class KeyNotKeptException extends ConfigurationException implements McpException
 {

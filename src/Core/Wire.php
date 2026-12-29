@@ -38,7 +38,7 @@ use KaririCode\Mcp\Exception\StreamsTakenException;
  *
  * References: MCP 2026-07-28, stdio transport.
  *
- * @api
+ * @experimental
  */
 final class Wire
 {

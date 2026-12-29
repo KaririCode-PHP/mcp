@@ -45,7 +45,7 @@ use KaririCode\Mcp\Exception\InvalidToolException;
  *
  * References: KC-AI-007-R02.
  *
- * @api
+ * @experimental
  */
 final readonly class ToolRegistry
 {

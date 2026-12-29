@@ -80,7 +80,7 @@ use Override;
  *
  * References: KC-AI-007-R04, R07, R09; ASVS 5.0 V8.3.1.
  *
- * @api
+ * @experimental
  */
 final readonly class Access implements Authority
 {

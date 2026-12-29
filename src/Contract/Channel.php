@@ -51,7 +51,7 @@ namespace KaririCode\Mcp\Contract;
  *
  * References: MCP 2026-07-28, cancellation and progress.
  *
- * @api
+ * @experimental
  */
 interface Channel
 {

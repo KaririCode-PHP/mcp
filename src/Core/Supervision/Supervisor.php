@@ -52,7 +52,7 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
 final class Supervisor
 {

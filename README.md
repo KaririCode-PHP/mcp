@@ -327,10 +327,10 @@ start.
 
 | Path | Role |
 | --- | --- |
-| `src/Contract` | The ports: `Authority`, `EffectHandler`, `ToolHandler`, `ToolType`, `Channel`; and `Tool`, which only the package implements |
+| `src/Contract` | The ports: `Authority`, `EffectHandler`, `ToolHandler`, `ToolType`, `Channel`; and `Tool`, which `ReadingTool` and `ChangingTool` implement |
 | `src/Core` | `McpServer`, `ToolRegistry`, `ReadingTool`, `ChangingTool`, `Wire`, and the guard in front of the tools |
 | `src/Core/Codec` | The protocol: frames, reader, writer, stdio server (`@internal`) |
-| `src/Core/Supervision` | `Supervisor`, behind `bin/mcp-supervise` |
+| `src/Core/Supervision` | What runs behind `bin/mcp-supervise` (`@internal`) |
 | `src/ValueObject`, `src/Enum`, `src/Exception` | Data, outcomes and failures |
 | `src/Integration` | The adapters: `OpenApi\TypedObject`, `Authorization\AuthorizerAuthority`, `Idempotency\OnceInTransaction` |
 | `proof` | The compatibility proof of the codec and the differential test of the schemas, outside the package |
@@ -364,7 +364,7 @@ Codes come from the block 5600–5699 of `kariricode/exception`, prefix `MCP`. E
 | MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave |
 | MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart |
 | MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect |
-| MCP_5680 | `SupervisionException` | Runtime | A system without `/proc`, `posix` or `pcntl`, or a command that does not start |
+| MCP_5680 | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start |
 
 A client never reads their messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure that
 is `ClientSafe`, or `Internal error.`
@@ -388,12 +388,22 @@ independent reviews and signed release requirements remain applicable.
 
 ## Compatibility
 
-PHP 8.4 and 8.5 are development test targets. Current types marked `@api`
-are available in the source candidate but are not a stable release promise.
-Once an admitted release exists, Semantic Versioning and Specification §32.3
-govern the public API within its major version. Types marked `@internal`
-are implementation details. The currently reviewed protocol subset is not
-a promise of compatibility with other MCP revisions or transports.
+| | |
+| --- | --- |
+| PHP | 8.4 and 8.5 |
+| MCP | Revision 2026-07-28 over stdio. No other revision and no other transport |
+
+Releases follow Semantic Versioning. The docblock of each type says what a version promises for it
+([ADR-007](docs/adr/ADR-007-public-types.md)):
+
+| Tier | Types | Promise |
+| --- | --- | --- |
+| `@api` | `Authority` | Its signature and the names of its parameters stay within a major version |
+| `@experimental` | The other types that an application uses | They may change in a minor release, and the changelog says how to upgrade |
+| `@internal` | The codec, the types behind `mcp-supervise`, and the helpers of both | None, so another package does not use them |
+
+Require `^0.1`: Composer then takes no other minor release by itself. The texts of messages and the performance are not
+part of the promise.
 
 ## Development
 
@@ -416,7 +426,8 @@ Python 3.10.
 - ADRs: [protocol](docs/adr/ADR-001-protocol-adapter.md), [codec](docs/adr/ADR-002-protocol-codec.md),
   [key](docs/adr/ADR-003-idempotency-key.md), [schemas](docs/adr/ADR-004-closed-tool-schemas.md),
   [identity of an operation](docs/adr/ADR-005-operation-identity.md),
-  [supervised process](docs/adr/ADR-006-supervised-process.md)
+  [supervised process](docs/adr/ADR-006-supervised-process.md),
+  [public types](docs/adr/ADR-007-public-types.md)
 - Records: [slice M0](docs/quality/M0-CODEC-PROOF.md), [entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md),
   [slice M1](docs/quality/M1-RUNTIME.md)
 - [Traceability](tests/traceability.csv) and [admission plan](docs/quality/ADMISSION.md)

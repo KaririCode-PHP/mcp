@@ -30,7 +30,7 @@ use KaririCode\Mcp\Exception\InvalidLimitException;
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
 final readonly class SupervisorLimits
 {

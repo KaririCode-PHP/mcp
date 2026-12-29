@@ -47,7 +47,7 @@ use KaririCode\Mcp\Contract\Channel;
  *
  * References: KC-AI-007-R04, R05, R09.
  *
- * @api
+ * @experimental
  */
 final readonly class Invocation
 {

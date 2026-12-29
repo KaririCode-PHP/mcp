@@ -113,7 +113,7 @@ use Override;
  *
  * @implements EffectHandler<I>
  *
- * @api
+ * @experimental
  */
 final readonly class OnceInTransaction implements EffectHandler
 {

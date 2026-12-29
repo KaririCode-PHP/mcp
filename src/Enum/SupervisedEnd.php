@@ -27,7 +27,7 @@ namespace KaririCode\Mcp\Enum;
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
 enum SupervisedEnd: string
 {

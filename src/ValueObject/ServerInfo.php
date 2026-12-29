@@ -26,7 +26,7 @@ namespace KaririCode\Mcp\ValueObject;
  *
  * References: MCP 2026-07-28, Implementation.
  *
- * @api
+ * @experimental
  */
 final readonly class ServerInfo
 {

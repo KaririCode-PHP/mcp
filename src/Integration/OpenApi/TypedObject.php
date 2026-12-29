@@ -58,7 +58,7 @@ use Override;
  *
  * @implements ToolType<T>
  *
- * @api
+ * @experimental
  */
 final readonly class TypedObject implements ToolType
 {

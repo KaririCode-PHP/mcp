@@ -82,7 +82,7 @@ use Psr\Log\LoggerInterface;
  *
  * References: KC-AI-007; MCP 2026-07-28, stdio transport; ADR-001, ADR-006.
  *
- * @api
+ * @experimental
  */
 final readonly class McpServer
 {

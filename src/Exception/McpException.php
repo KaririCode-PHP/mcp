@@ -31,6 +31,6 @@ use KaririCode\Contract\Exception\ExceptionInterface;
  *
  * References: KaririCode Specification 4.9.0 §8.4.
  *
- * @api
+ * @experimental
  */
 interface McpException extends ExceptionInterface {}

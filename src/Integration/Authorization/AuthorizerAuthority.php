@@ -75,7 +75,7 @@ use Override;
  *
  * References: KC-AI-007-R04, R12; kariricode/authorization, Authorizer.
  *
- * @api
+ * @experimental
  */
 final readonly class AuthorizerAuthority implements Authority
 {

@@ -33,7 +33,7 @@ use KaririCode\Mcp\Enum\CallOutcome;
  *
  * References: ADR-005, ADR-006.
  *
- * @api
+ * @experimental
  */
 final readonly class Recorded
 {

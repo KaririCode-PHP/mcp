@@ -70,7 +70,7 @@ use Throwable;
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *
- * @api
+ * @experimental
  */
 final class InvalidResultException extends RuntimeException implements McpException
 {

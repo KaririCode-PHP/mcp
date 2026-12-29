@@ -30,7 +30,7 @@ namespace KaririCode\Mcp\ValueObject;
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @experimental
  */
 final readonly class Budget
 {

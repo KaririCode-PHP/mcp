@@ -38,7 +38,7 @@ use Override;
  *
  * References: kariricode/exception, CODE-BLOCKS.md.
  *
- * @api
+ * @experimental
  */
 enum McpCode: int implements ErrorCode
 {

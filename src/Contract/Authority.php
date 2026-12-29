@@ -16,7 +16,8 @@ use KaririCode\Contract\Security\Identity;
  * next question on, and no effect starts on a yes that is older than the wait.
  *
  * Preconditions: $caller comes from the context that the host filled, and
- * never from a message.
+ * never from a message. The package calls allows() with the names of its
+ * parameters, so an implementation keeps them.
  *
  * Thread-safety: as the implementation says.
  *

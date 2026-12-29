@@ -7,7 +7,11 @@ namespace KaririCode\Mcp\Core\Codec;
 use KaririCode\Mcp\Core\Supervision\EpochRecord;
 use KaririCode\Mcp\Exception\SupervisionException;
 
-/** Private acknowledged boundaries, not part of the MCP protocol. @internal */
+/**
+ * Private acknowledged boundaries, not part of the MCP protocol.
+ *
+ * @internal
+ */
 final class Pulse
 {
     public const string VARIABLE = 'KARIRICODE_MCP_PULSE';

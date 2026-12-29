@@ -40,7 +40,7 @@ use KaririCode\Exception\RuntimeException;
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
 final class SupervisionException extends RuntimeException implements McpException
 {

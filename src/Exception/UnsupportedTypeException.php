@@ -42,7 +42,7 @@ use KaririCode\Exception\ConfigurationException;
  *
  * References: KC-AI-007-R03; ADR-004.
  *
- * @api
+ * @experimental
  */
 final class UnsupportedTypeException extends ConfigurationException implements McpException
 {

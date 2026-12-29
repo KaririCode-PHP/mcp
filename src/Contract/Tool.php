@@ -25,7 +25,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * References: KC-AI-007-R02; ADR-003.
  *
- * @internal the two implementations are the API
+ * @experimental
  */
 interface Tool
 {

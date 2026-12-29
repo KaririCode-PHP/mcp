@@ -29,7 +29,7 @@ use KaririCode\Mcp\Exception\InvalidToolException;
  *
  * References: MCP 2026-07-28, tool names; KC-AI-007-R02.
  *
- * @api
+ * @experimental
  */
 final readonly class ToolInfo
 {

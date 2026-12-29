@@ -29,7 +29,7 @@ use KaririCode\Mcp\Enum\SupervisedEnd;
  *
  * References: ADR-006.
  *
- * @api
+ * @internal
  */
 final readonly class SupervisedRun
 {

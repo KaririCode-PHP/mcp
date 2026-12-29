@@ -91,7 +91,7 @@ use KaririCode\Mcp\ValueObject\Recorded;
  *
  * @template I of object
  *
- * @api
+ * @experimental
  */
 interface EffectHandler
 {

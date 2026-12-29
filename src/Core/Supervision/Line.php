@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
-/** Bounded nonblocking opaque data delivery and private control. @internal */
+/**
+ * Bounded nonblocking opaque data delivery and private control.
+ *
+ * @internal
+ */
 final class Line
 {
     private bool $closed = false;

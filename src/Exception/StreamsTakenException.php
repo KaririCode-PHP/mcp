@@ -34,7 +34,7 @@ use KaririCode\Exception\RuntimeException;
  *
  * References: MCP 2026-07-28, stdio transport.
  *
- * @api
+ * @experimental
  */
 final class StreamsTakenException extends RuntimeException implements McpException
 {

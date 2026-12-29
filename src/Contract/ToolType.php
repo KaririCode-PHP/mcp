@@ -52,7 +52,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * @template-covariant T of object
  *
- * @api
+ * @experimental
  */
 interface ToolType
 {

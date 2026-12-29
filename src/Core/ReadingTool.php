@@ -83,7 +83,7 @@ use Override;
  * @template I of object
  * @template O of object
  *
- * @api
+ * @experimental
  */
 final readonly class ReadingTool implements Tool
 {

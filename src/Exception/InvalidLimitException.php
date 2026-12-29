@@ -37,7 +37,7 @@ use KaririCode\Exception\ConfigurationException;
  *
  * References: KC-AI-007-R09.
  *
- * @api
+ * @experimental
  */
 final class InvalidLimitException extends ConfigurationException implements McpException
 {

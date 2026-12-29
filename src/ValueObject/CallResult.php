@@ -25,7 +25,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * References: MCP 2026-07-28, tool results; ADR-004, ADR-005.
  *
- * @internal
+ * @experimental
  */
 final readonly class CallResult
 {

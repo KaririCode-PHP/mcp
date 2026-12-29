@@ -38,7 +38,7 @@ use Throwable;
  *
  * References: KC-AI-007-R02; MCP 2026-07-28, tool names.
  *
- * @api
+ * @experimental
  */
 final class InvalidToolException extends ConfigurationException implements McpException
 {

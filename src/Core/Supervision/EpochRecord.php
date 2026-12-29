@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
-/** Fixed-width private control records, independent of MCP framing. @internal */
+/**
+ * Fixed-width private control records, independent of MCP framing.
+ *
+ * @internal
+ */
 final class EpochRecord
 {
     public const int SIZE = 12;

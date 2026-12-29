@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
-/** The supervisor side of the bounded, acknowledged private channel. @internal */
+/**
+ * The supervisor side of the bounded, acknowledged private channel.
+ *
+ * @internal
+ */
 final class ControlPipe
 {
     private string $pending = '';

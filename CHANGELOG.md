@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Say in each docblock what a version promises. `Authority` is `@api`, the other types that an
+  application uses are `@experimental`, and those behind `mcp-supervise` are `@internal`
+  (ADR-007).
+
 - Send progress as the protocol wants it. A report that was not past the last one was sent,
   and so was one of a tool that had kept the invocation of an earlier call. That invocation
   also read the cancellation of the call that ran then, and reads now that it is cancelled.

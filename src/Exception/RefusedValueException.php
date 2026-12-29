@@ -47,7 +47,7 @@ use Override;
  *
  * References: KC-AI-007-R03; ADR-004.
  *
- * @api
+ * @experimental
  */
 final class RefusedValueException extends ValidationException implements McpException, ClientSafe
 {

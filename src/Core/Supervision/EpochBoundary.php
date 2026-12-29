@@ -4,7 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Supervision;
 
-/** A single outstanding request, with acknowledgments coupled to drained output. @internal */
+/**
+ * A single outstanding request, with acknowledgments coupled to drained output.
+ *
+ * @internal
+ */
 final class EpochBoundary
 {
     private EpochPhase $state = EpochPhase::Startup;

@@ -60,7 +60,7 @@ use KaririCode\Mcp\ValueObject\Invocation;
  * @template I of object
  * @template-covariant O of object
  *
- * @api
+ * @experimental
  */
 interface ToolHandler
 {

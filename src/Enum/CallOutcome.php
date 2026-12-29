@@ -29,7 +29,7 @@ namespace KaririCode\Mcp\Enum;
  *
  * References: KC-AI-007-R12; ADR-005.
  *
- * @api
+ * @experimental
  */
 enum CallOutcome: string
 {

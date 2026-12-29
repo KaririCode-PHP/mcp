@@ -38,7 +38,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *
- * @api
+ * @experimental
  */
 final readonly class CheckedResult
 {

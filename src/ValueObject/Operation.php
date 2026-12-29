@@ -71,7 +71,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * References: KC-AI-007-R04, R08, R09; ADR-003, ADR-005; RFC 8785.
  *
- * @api
+ * @experimental
  */
 final readonly class Operation
 {

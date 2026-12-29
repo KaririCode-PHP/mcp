@@ -26,7 +26,7 @@ namespace KaririCode\Mcp\Integration\Authorization;
  *
  * References: KC-AI-007-R04.
  *
- * @api
+ * @experimental
  */
 final readonly class Permission
 {
