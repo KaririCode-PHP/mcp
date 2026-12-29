@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Conformance\Supervision;
 use Closure;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Desk;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
 use KaririCode\Mcp\Tests\Support\Program;
 use KaririCode\Mcp\Tests\Support\Records;
 use PHPUnit\Framework\Attributes\Group;
@@ -25,6 +26,8 @@ use PHPUnit\Framework\TestCase;
 #[RequiresPhpExtension('posix')]
 final class CommandTest extends TestCase
 {
+    use EndsProcesses;
+
     /** They are for a test about something else, so a busy machine does not reach one of them first. */
     private const array LIMITS = ['call-seconds' => 30, 'memory-mib' => 512, 'written-mib' => 8, 'processes' => 0];
 
@@ -285,6 +288,17 @@ final class CommandTest extends TestCase
         self::assertNull($program->line());
         self::assertStringEndsWith("\nmcp-supervise: told to stop, so the server was ended with all that it started\n", $program->end());
         self::assertSame(1, $program->exitCode());
+    }
+
+    /** A program inherits what its host ignores. Without the status of the server its end would look like a crash. */
+    #[Test]
+    public function aHostThatIgnoresTheEndOfItsChildrenStillReadsTheStatusOfTheServer(): void
+    {
+        $host = 'pcntl_signal(SIGCHLD, SIG_IGN); pcntl_exec($argv[1], array_slice($argv, 2));';
+        $program = new Program([PHP_BINARY, '-r', $host, '--', ...self::command(), PHP_BINARY, __DIR__ . '/../../Support/misbehave.php']);
+
+        self::assertSame('', $program->end());
+        self::assertSame(7, $program->exitCode());
     }
 
     /**

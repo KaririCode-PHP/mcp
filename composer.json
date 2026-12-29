@@ -78,6 +78,7 @@
         "test-fail-closed": "kcode test --group=fail-closed",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
+            "kcode test --filter=UnderInfectionTest",
             "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
         ],
         "coverage": [

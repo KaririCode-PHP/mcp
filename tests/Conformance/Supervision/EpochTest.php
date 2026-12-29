@@ -6,6 +6,7 @@ namespace KaririCode\Mcp\Tests\Conformance\Supervision;
 
 use KaririCode\Mcp\Core\Supervision\Supervisor;
 use KaririCode\Mcp\Enum\SupervisedEnd;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
 use PHPUnit\Framework\Attributes\Group;
@@ -20,6 +21,8 @@ use PHPUnit\Framework\TestCase;
 #[RequiresPhpExtension('posix')]
 final class EpochTest extends TestCase
 {
+    use EndsProcesses;
+
     /** A server that is ready for its first message. */
     private const string WAITS = <<<'PEER'
         $events = fopen("php://fd/3", "wb");

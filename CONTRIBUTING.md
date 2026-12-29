@@ -49,6 +49,11 @@ Without these variables the tests are skipped. In CI a skipped one is a failure.
 
 No gate has a list of accepted errors, and none gets one.
 
+A mutant of `ProcessTree` can take every process of your user for a part of the server, and end it. So a test that makes a
+`Supervisor`, starts `mcp-supervise` or calls `kill()` uses the trait `EndsProcesses`, which skips it under Infection.
+`composer mutation` begins with `UnderInfectionTest`, which finds a test without it. A mutant that only such a test could find
+counts as not found.
+
 Two comparisons are outside of the package, each with locks of its own. CI runs both, and puts defects into the code to
 see that they are noticed:
 

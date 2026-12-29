@@ -8,6 +8,7 @@ use KaririCode\Mcp\Core\Supervision\Supervisor;
 use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Desk;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
 use KaririCode\Mcp\Tests\Support\Program;
 use KaririCode\Mcp\Tests\Support\Records;
 use KaririCode\Mcp\Tests\Support\Talk;
@@ -29,6 +30,8 @@ use PHPUnit\Framework\TestCase;
 #[RequiresPhpExtension('posix')]
 final class SupervisorTest extends TestCase
 {
+    use EndsProcesses;
+
     private const int MEBIBYTE = 1_048_576;
 
     /** The seconds that the children of this test sleep: no other process has them. */

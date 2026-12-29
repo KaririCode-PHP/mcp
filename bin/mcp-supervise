@@ -47,6 +47,8 @@ try {
 
     pcntl_async_signals(true);
     array_map(static fn(int $signal): bool => pcntl_signal($signal, $supervisor->stop(...)), [SIGTERM, SIGINT, SIGHUP]);
+    // A host that ignores the end of its children gives that to what it starts, and the status of the server would be lost.
+    pcntl_signal(SIGCHLD, SIG_DFL);
 
     $run = $supervisor->run($command, STDIN, STDOUT, STDERR);
 } catch (InvalidLimitException $refused) {

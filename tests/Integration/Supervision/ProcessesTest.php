@@ -6,9 +6,9 @@ namespace KaririCode\Mcp\Tests\Integration\Supervision;
 
 use KaririCode\Mcp\Core\Supervision\ProcessTree;
 use KaririCode\Mcp\Core\Supervision\Supervisor;
-use KaririCode\Mcp\Core\Supervision\Watch;
 use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
@@ -22,8 +22,10 @@ use PHPUnit\Framework\TestCase;
  */
 #[RequiresOperatingSystemFamily('Linux')]
 #[RequiresPhpExtension('posix')]
-final class WatchTest extends TestCase
+final class ProcessesTest extends TestCase
 {
+    use EndsProcesses;
+
     /** @var list<resource> */
     private array $processes = [];
 
@@ -98,79 +100,6 @@ final class WatchTest extends TestCase
     }
 
     #[Test]
-    public function theTimeIsOfTheMessageThatIsServed(): void
-    {
-        $watch = $this->watch(callMilliseconds: 60);
-
-        self::assertNull($watch->passed(0));
-        usleep(70_000);
-        self::assertSame(SupervisedEnd::Time, $watch->passed(0), 'before its first pulse it is starting');
-
-        $watch->idle();
-        self::assertNull($watch->passed(0), 'nothing is served');
-        $watch->begin();
-        self::assertNull($watch->passed(0));
-        usleep(40_000);
-        $watch->begin();
-        usleep(30_000);
-        self::assertSame(SupervisedEnd::Time, $watch->passed(0), 'end/drain does not reset the call deadline');
-        $watch->idle();
-        self::assertNull($watch->passed(0));
-        $watch->begin();
-        self::assertNull($watch->passed(0), 'a subsequent acknowledged call has its own deadline');
-    }
-
-    #[Test]
-    public function theBytesHaveTheirLimit(): void
-    {
-        $watch = $this->watch(writtenBytes: 10);
-
-        self::assertNull($watch->passed(10));
-        self::assertSame(SupervisedEnd::Writing, $watch->passed(11));
-    }
-
-    #[Test]
-    public function theProcessesAndTheirMemoryAreCounted(): void
-    {
-        self::assertNull($this->watch(processes: 1)->passed(0));
-        self::assertSame(SupervisedEnd::Processes, $this->watch(processes: 0)->passed(0));
-        self::assertSame(SupervisedEnd::Memory, $this->watch(memoryBytes: 100_000)->passed(0));
-    }
-
-    /** /proc is not read again at once, and sooner while a message is served. */
-    #[Test]
-    public function aWatchPausesBetweenTwoLooks(): void
-    {
-        $watch = $this->watch(processes: 1);
-        $watch->idle();
-        self::assertNull($watch->passed(0));
-        self::assertGreaterThan(500_000, $watch->pause());
-        self::assertLessThanOrEqual(1_000_000, $watch->pause());
-
-        $watch->begin();
-        self::assertSame(10_000, $watch->pause());
-        $watch->idle();
-        self::assertLessThanOrEqual(50_000, $watch->pause(), 'what a message left behind is looked for soon');
-    }
-
-    /** The look at the end of a message counts as one too. */
-    #[Test]
-    public function aLookOutsideOfItsTurnMovesTheNextOne(): void
-    {
-        $watch = $this->watch(processes: 1);
-        $watch->idle();
-        self::assertNull($watch->inspect([]));
-        self::assertGreaterThan(500_000, $watch->pause());
-
-        $watch->begin();
-        self::assertNull($watch->inspect([]));
-        $watch->idle();
-        self::assertGreaterThan(10_000, $watch->pause());
-        self::assertLessThanOrEqual(50_000, $watch->pause());
-        self::assertSame(SupervisedEnd::Processes, $watch->inspect([1 => 1, 2 => 1, 3 => 1]));
-    }
-
-    #[Test]
     public function aProgramRunsUnderTheSupervisor(): void
     {
         [$input, $output, $errors] = [Talk::file(), Talk::file(), Talk::file()];
@@ -214,17 +143,9 @@ final class WatchTest extends TestCase
         new Supervisor(self::limits())->run(['/no/such/command'], Talk::file(), Talk::file(), Talk::file());
     }
 
-    private function watch(int $callMilliseconds = 5_000, int $memoryBytes = 1_073_741_824, int $writtenBytes = 1_000, int $processes = 5): Watch
+    private static function limits(int $callMilliseconds = 5_000): SupervisorLimits
     {
-        $root = $this->start(['sh', '-c', 'sleep 60 & wait'], []);
-        usleep(50_000);
-
-        return new Watch(self::limits($callMilliseconds, $memoryBytes, $writtenBytes, $processes), new ProcessTree($root, 'none'));
-    }
-
-    private static function limits(int $callMilliseconds = 5_000, int $memoryBytes = 1_073_741_824, int $writtenBytes = 1_000, int $processes = 5): SupervisorLimits
-    {
-        return new SupervisorLimits($callMilliseconds, $memoryBytes, $writtenBytes, $processes);
+        return new SupervisorLimits($callMilliseconds, memoryBytes: 1_073_741_824, writtenBytes: 1_000, processes: 5);
     }
 
     /**
@@ -234,10 +155,6 @@ final class WatchTest extends TestCase
      */
     private function start(array $command, array $environment, array $more = []): int
     {
-        if (getenv('INFECTION') !== false) {
-            self::markTestSkipped('A mutant of ProcessTree can end every process of its user, so none of them runs.');
-        }
-
         $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w'], ...$more], $this->pipes, env_vars: ['PATH' => (string) getenv('PATH'), ...$environment]);
         self::assertIsResource($process);
         $this->processes[] = $process;
