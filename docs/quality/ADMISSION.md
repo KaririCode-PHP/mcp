@@ -108,3 +108,21 @@ and Serializer 5.0.0. Its SDK peer remains independently locked and the
 protocol schema, proof inputs and comparison criteria remain unchanged.
 The original M0 record still refers to its historical proof lock; new
 proof results must be recorded separately.
+
+The dependency successor `bdd74742cff7fa83f6847879fd3452b8c484f623`
+also completed the full local mutation campaign and the independently
+locked M0 proof. The mutation campaign produced 1,822 mutants: 1,576
+were killed by tests, 194 escaped, one errored and 51 timed out.
+Infection reported MSI and covered-code MSI of 89.35%, with 100%
+mutation code coverage; direct kills alone account for 86.50% of the
+total. The unchanged 80% gates passed. Errors and timeouts are reported
+separately rather than represented as direct kills.
+
+On PHP 8.4.29 and Node 24, the M0 proof passed all 371 frame/schema
+checks, 51 official conformance checks in each process model (five
+skipped per model), and 22 SDK checks with official PHP SDK 0.10.0.
+The proof runner reported manifest SHA-256
+`79bb4d34aa8ca69e3426b14a64e27abe494ae2adbb280ca7e1cb0cae7c6ca27e`.
+The hosted Node 22 and PHP 8.5 lanes remain independent evidence.
+This update records results without changing the measured source,
+dependencies, proof inputs or thresholds.
