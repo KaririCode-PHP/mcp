@@ -325,8 +325,9 @@ A policy finds the input of the call in the attribute `input`. A tool without a 
 **How often?** Your `RateLimiter` answers, for each person of each tenant.
 
 The tenant is the claim `tenant_id` of the identity, a text of 1 to 128 characters. The log names it beside the person,
-and a tool with an effect refuses an identity without one. When your claim has another name, give it as `tenantClaim` to
-`Access` and to `OnceInTransaction`.
+and a tool with an effect refuses an identity without one. An identity whose claim is anything else, such as a number, is
+nobody. When your claim has another name, give it as `tenantClaim` to `Access` and to `OnceInTransaction`: nothing compares
+the two, and with one of them left out the rate, the log and the key are not of the same tenant.
 
 ## Tools with an effect
 
@@ -527,13 +528,14 @@ same version of this package ([ADR-006](docs/adr/ADR-006-supervised-process.md))
 A host that stops the supervisor with a signal stops the server too. When the supervisor is killed it can do nothing, and
 there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor.
 
-The exit status is the one of the server when the server finished by itself, after its input ended. Otherwise it is 1,
-and one line on standard error says why:
+The exit status is the one of the server when the server ended by itself between two messages, as it does after its input
+ended, or after your check said that the process is not healthy. Otherwise it is 1, and one line on standard error says
+why:
 
 | `mcp-supervise:` | What happened |
 | --- | --- |
 | `the server passed its limit of time` | It passed the limit that the line names: `time`, `memory`, `writing` or `child processes` |
-| `the server ended before it was ready, or while it served a message` | An error at its start, or a tool that ended the process. What PHP says of it is in the lines before |
+| `the server ended before it was ready, while it served a message, or by a signal` | An error at its start, a tool that ended the process, or a crash of PHP. What PHP says of it is in the lines before |
 | `a process that a tool left can still write to the client` | It was started in the background and has the streams of the server. Work that goes on after its call belongs in a queue |
 | `the server does not follow the protocol of this supervisor` | The two are not of the same version of this package |
 | `the client is gone` | It closed the output of the server |
@@ -558,11 +560,12 @@ The server writes to your PSR-3 logger. A call has two records, at the level `in
 - `trace` is the `traceparent` that the client sent, or null when it sent none in the form of W3C Trace Context.
 - A call over the rate starts nothing and has only the second record.
 - So has a call to a tool that the caller does not have, with the outcome `not_allowed` or `unknown_tool` and without the
-  last three members. A name that nobody registered is a text of the client, so `tool` is null then.
+  last three members. A name that nobody registered is a text of the client, so `tool` is null then. When your rules or
+  the function that finds the person failed, the outcome is `failed`.
 
 A request that failed has a record at the level `error`, `MCP request failed`, because its client only reads
-`Internal error.` It has the class of the `exception`, the file and the line where it was thrown as `at`, and the `rule`
-when the result of a tool did not fit its schema, such as `result.total is less than 1`.
+`Internal error.` It has the class of the `exception`, the file and the line where it was thrown as `at`, the `trace`, and
+the `rule` when the result of a tool did not fit its schema, such as `result.total is less than 1`.
 
 No record has an argument, a result or a message of an exception. A call whose first record cannot be written does not
 start.
@@ -593,12 +596,13 @@ Types and values:
 The server:
 
 - `Limits` holds what the server keeps by itself: 30 s to start something in a call, 1 MiB and 10,000 names for a
-  message, 1 MiB for a result or for the text of a refusal, and 10 s to write one answer. A client that reads so slowly
-  that an answer needs longer is gone for the server, which ends.
+  message, 1 MiB for a result or for the text of a refusal, and 10 s to write one answer or one report of progress. A
+  client that reads so slowly that this needs longer is gone for the server: the call reads as cancelled, the log says
+  `MCP client gone`, and the server ends.
 - When the client closes the input, the server still answers the messages that it was sent before, and then ends. A
   waiting call with an effect runs too.
-- While a tool runs, the server reads up to 1,024 lines or 8 MiB ahead. A cancellation behind more than that is seen
-  late, and the log says `MCP lines waiting`.
+- While a tool runs, the server reads up to 1,024 lines or 8 MiB ahead, whatever the lines are. A cancellation behind more
+  than that is seen late, and the log says `MCP lines waiting`.
 - A request that the protocol refuses, such as one without the key that its tool needs, leaves no record. Neither does
   one that the client cancels before the server starts it.
 - What a tool prints goes to standard error as it is. The library takes nothing out of it.
@@ -661,11 +665,11 @@ wrong or that something failed. Each failure is one final class with one code, a
 | `MCP_5602` | `InvalidLimitException` | Configuration | A limit out of its range | `$limit`, `$least`, `$most` |
 | `MCP_5603` | `InvalidServerInfoException` | Configuration | A name or a version of the server that no client can read | `$member` |
 | `MCP_5620` | `RefusedValueException` | Validation | Arguments that do not fit their schema | `$violation` |
-| `MCP_5621` | `InvalidResultException` | Runtime | A result that may not leave | `$violation`, `$bytes` |
+| `MCP_5621` | `InvalidResultException` | Configuration | A result that may not leave, which is a defect of the tool | `$violation`, `$bytes` |
 | `MCP_5640` | `StreamsTakenException` | Runtime | No standard streams to set apart | |
 | `MCP_5660` | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect | `$claim` |
 | `MCP_5661` | `OperationRefusedException` | Conflict | Only inside the transaction of an effect: it undoes the claim of a call that may no longer run, and the client reads the reason | `$refusal` |
-| `MCP_5680` | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start | |
+| `MCP_5680` | `SupervisionException` | Configuration | In `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start. From `McpServer::serve()`: the supervisor is gone, or is of another version of this package | |
 
 A message begins with the code and says which rule was broken. It is the same each time, so it is safe in a log. Where
 that happened is in the properties:

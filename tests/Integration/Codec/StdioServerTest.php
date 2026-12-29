@@ -160,6 +160,36 @@ final class StdioServerTest extends TestCase
         self::assertGreaterThan(0, strlen(Talk::readExpected($client, 8_192)), 'what fitted was written');
     }
 
+    /** One limit for all that it does not read: each report would wait for the same client again. */
+    #[Test]
+    public function aToolLearnsThatItsClientWasGivenUp(): void
+    {
+        [$client, $server] = Talk::pair();
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$seen): JsonObject {
+            $reports = 0;
+
+            while ($reports < 40 && !$call->isCancelled()) {
+                $call->progress(++$reports, 40);
+            }
+
+            $seen = [$reports < 40, $call->isCancelled()];
+
+            return Scripted::text('done');
+        }));
+        $input = Talk::file();
+        fwrite($input, self::work(1, ',"progressToken":"' . str_repeat('t', 50_000) . '"') . "\n" . self::work(2) . "\n");
+        rewind($input);
+        $began = hrtime(true);
+
+        $talk->over($input, $server, writeMilliseconds: 200)->run($talk->healthy);
+
+        self::assertSame([true, true], $seen);
+        self::assertLessThan(5_000, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertSame(['MCP client gone'], array_column($talk->log->all, 'message'));
+        self::assertGreaterThan(0, strlen(Talk::readExpected($client, 8_192)));
+    }
+
     #[Test]
     #[Group('fail-closed')]
     public function aLineThatIsTooLongIsDroppedAndTheNextOneIsServed(): void
@@ -194,7 +224,7 @@ final class StdioServerTest extends TestCase
         self::assertStringNotContainsString('hunter2', $lines[0] . $talk->log->text());
         self::assertSame(RuntimeException::class, $talk->log->all[0]['context']['exception'] ?? null);
         self::assertMatchesRegularExpression('/\AStdioServerTest\.php:\d+\z/', self::text($talk->log->all[0]['context']['at'] ?? null));
-        self::assertSame(['rule' => null], array_diff_key($talk->log->all[0]['context'], ['exception' => true, 'at' => true]));
+        self::assertSame(['rule' => null, 'trace' => null], array_diff_key($talk->log->all[0]['context'], ['exception' => true, 'at' => true]));
     }
 
     /** A transaction that stayed open, or a database that is gone: the next message would find the same. */
@@ -270,6 +300,29 @@ final class StdioServerTest extends TestCase
         $lines = $talk->lines(implode("\n", array_map(static fn(int $id): string => self::work($id), range(1, Inbox::MAX_LINES + 50))) . "\n");
 
         self::assertSame(range(1, Inbox::MAX_LINES + 50), array_map(self::id(...), $lines), 'what was read ahead comes before what is still in the pipe');
+        self::assertSame(['MCP lines waiting'], array_column($talk->log->all, 'message'));
+    }
+
+    /** It reads no further than the limit, whether a line has an answer or not. */
+    #[Test]
+    #[Group('fail-closed')]
+    #[TestWith([''])]
+    #[TestWith(['{"jsonrpc":"2.0","method":"notifications/progress","params":{}}'])]
+    #[TestWith(['{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}'])]
+    #[TestWith(['{"jsonrpc":"2.0","id":7,"result":{}}'])]
+    public function linesWithoutAnAnswerCountToo(string $line): void
+    {
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$seen): JsonObject {
+            $seen[] = $call->isCancelled();
+
+            return Scripted::text('done');
+        }));
+
+        $lines = $talk->lines(self::work(1) . "\n" . str_repeat("{$line}\n", Inbox::MAX_LINES) . self::cancel('1') . "\n" . self::work(2) . "\n");
+
+        self::assertSame([false, false], $seen, 'the cancellation is behind the lines that are read ahead');
+        self::assertSame([1, 2], array_map(self::id(...), $lines));
         self::assertSame(['MCP lines waiting'], array_column($talk->log->all, 'message'));
     }
 

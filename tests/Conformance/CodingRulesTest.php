@@ -22,6 +22,7 @@ final class CodingRulesTest extends TestCase
     /** What reads, writes or watches a stream changes while it does. One process has one of each, or one for each call. */
     private const array WITH_STATE = [
         'Core\Codec\Call', 'Core\Codec\Frames', 'Core\Codec\Inbox', 'Core\Codec\Pulse', 'Core\Codec\StdioServer',
+        'Core\Decisions',
         'Core\Supervision\ControlPipe', 'Core\Supervision\EpochBoundary', 'Core\Supervision\Flow', 'Core\Supervision\Line',
         'Core\Supervision\ProcessTree', 'Core\Supervision\Supervisor', 'Core\Supervision\Watch', 'Core\Wire',
     ];

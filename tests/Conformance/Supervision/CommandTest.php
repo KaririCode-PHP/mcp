@@ -136,14 +136,14 @@ final class CommandTest extends TestCase
         $program = new Program([...self::command(), PHP_BINARY, '-d', 'display_errors=stderr', '-r', 'require "/no/such/autoload.php";']);
 
         self::assertNull($program->line());
-        self::assertMatchesRegularExpression('~Failed opening required \'/no/such/autoload\.php\'.*\nmcp-supervise: the server ended before it was ready, or while it served a message\n\z~s', $program->end());
+        self::assertMatchesRegularExpression('~Failed opening required \'/no/such/autoload\.php\'.*\nmcp-supervise: the server ended before it was ready, while it served a message, or by a signal\n\z~s', $program->end());
         self::assertSame(1, $program->exitCode());
     }
 
     /** The supervisor knows the process and not the call, so the server writes the call down before it runs. */
     #[Test]
     #[TestWith(['hang', 'the server passed its limit of time, so it was ended with all that it started'])]
-    #[TestWith(['exit', 'the server ended before it was ready, or while it served a message'])]
+    #[TestWith(['exit', 'the server ended before it was ready, while it served a message, or by a signal'])]
     public function aCallThatIsCutLeavesTheRecordOfItsStartAndTheReason(string $how, string $reason): void
     {
         $trace = '00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01';
@@ -158,6 +158,30 @@ final class CommandTest extends TestCase
         self::assertSame(1, $program->exitCode());
         self::assertSame(['MCP tool call started'], $log->messages());
         self::assertSame([['tool' => 'misbehave', 'caller' => 'ana', 'tenant' => 'acme', 'trace' => $trace]], $log->of('MCP tool call started'));
+    }
+
+    /** Between two messages nothing is in work, and the client still asks: it has to read that the server is gone. */
+    #[Test]
+    #[TestWith([SIGKILL])]
+    #[TestWith([SIGSEGV])]
+    public function aServerThatASignalEndsIsNoServerThatFinished(int $signal): void
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'mcp-');
+        $program = self::supervised('misbehave.php', ['MISBEHAVE_PID' => $file]);
+
+        try {
+            $program->write(Desk::line('misbehave', '{"how":"behave"}'));
+            self::assertNotNull($program->line());
+            self::assertTrue($program->isSilent(0.3), 'the message is over, and the server waits');
+
+            posix_kill((int) file_get_contents($file), $signal);
+
+            self::assertNull($program->line());
+            self::assertStringEndsWith("\nmcp-supervise: the server ended before it was ready, while it served a message, or by a signal\n", $program->end());
+            self::assertSame(1, $program->exitCode());
+        } finally {
+            unlink($file);
+        }
     }
 
     /** Its client is gone, so nobody else would end it. The second time the client does not even read any more. */

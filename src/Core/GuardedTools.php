@@ -69,14 +69,7 @@ final readonly class GuardedTools implements ToolSet
     #[Override]
     public function has(string $name, ?string $trace): bool
     {
-        $caller = $this->access->caller();
-        $there = $this->visible($name, $caller) !== null;
-
-        if (!$there) {
-            $this->missing(name: $name, caller: $caller, trace: $trace);
-        }
-
-        return $there;
+        return $this->find($name, $trace) !== null;
     }
 
     #[Override]
@@ -96,15 +89,13 @@ final readonly class GuardedTools implements ToolSet
     public function call(string $name, Call $call): ?JsonObject
     {
         $started = hrtime(true);
-        $caller = $this->access->caller();
-        $tool = $this->visible($name, $caller);
+        $found = $this->find($name, $call->meta->trace);
 
-        if ($caller === null || $tool === null) {
-            $this->missing(name: $name, caller: $caller, trace: $call->meta->trace);
-
+        if ($found === null) {
             return null;
         }
 
+        [$caller, $tool] = $found;
         [$outcome, $replayed] = [CallOutcome::Failed, false];
 
         try {
@@ -123,13 +114,31 @@ final readonly class GuardedTools implements ToolSet
         }
     }
 
-    /** A call to a tool that the caller does not have, for the log. A name that nobody registered is the text of the client. */
-    private function missing(string $name, ?Identity $caller, ?string $trace): void
+    /**
+     * Who calls, and the tool of this name; null when that person does not have it. A call that ends here has its record
+     * from here, a decision that failed included. A name that nobody registered is the text of the client.
+     *
+     * @return array{Identity, Tool}|null
+     */
+    private function find(string $name, ?string $trace): ?array
     {
         $tool = $this->tools->find($name);
-        $outcome = $tool === null ? CallOutcome::UnknownTool : CallOutcome::NotAllowed;
+        [$caller, $outcome] = [null, CallOutcome::Failed];
 
-        $this->log->info('MCP tool call', [...$this->who(tool: $tool, caller: $caller, trace: $trace), 'outcome' => $outcome->value]);
+        try {
+            $caller = $this->access->caller();
+            $outcome = match (true) {
+                $tool === null => CallOutcome::UnknownTool,
+                $this->visible($name, $caller) === null => CallOutcome::NotAllowed,
+                default => null,
+            };
+
+            return $tool !== null && $caller !== null && $outcome === null ? [$caller, $tool] : null;
+        } finally {
+            if ($outcome !== null) {
+                $this->log->info('MCP tool call', [...$this->who(tool: $tool, caller: $caller, trace: $trace), 'outcome' => $outcome->value]);
+            }
+        }
     }
 
     /**
@@ -155,11 +164,14 @@ final readonly class GuardedTools implements ToolSet
 
         $this->log->info('MCP tool call started', $this->who(tool: $tool, caller: $caller, trace: $call->meta->trace));
 
+        $decisions = new Decisions($this->access);
+
         try {
-            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->meta->key);
+            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $decisions, key: $call->meta->key);
         } catch (ClientSafe $failure) {
-            return match (Category::of($failure)) {
-                // Faults of the server, whatever text they have (Specification ADR-001, decision 3). Internal is a failure of no family.
+            return match ($decisions->isDeciding ? Category::Internal : Category::of($failure)) {
+                // Faults of the server, whatever text they have (Specification ADR-001, decision 3). Internal is a failure of no
+                // family, or of the rules: they deny, and the text is not one of the tool.
                 Category::Runtime, Category::Configuration, Category::ContainerFailure, Category::Internal => throw $failure,
                 default => $this->refusal($failure->clientMessage()),
             };

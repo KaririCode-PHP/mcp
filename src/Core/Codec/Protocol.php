@@ -35,10 +35,13 @@ final readonly class Protocol
     /**
      * What fails here is written to the log by its class and place only: a
      * message can hold data of the tool. The rule that a result broke has
-     * none. The client reads "Internal error."
+     * none. The trace leads to the record of the call. The client reads
+     * "Internal error."
      */
     public function answer(Request $request, Connection $connection): Success|Failure
     {
+        $meta = null;
+
         try {
             $meta = RequestMeta::of($request);
 
@@ -48,6 +51,7 @@ final readonly class Protocol
                 'exception' => $thrown::class,
                 'at' => basename($thrown->getFile()) . ':' . $thrown->getLine(),
                 'rule' => $thrown instanceof InvalidResultException ? $thrown->violation?->message : null,
+                'trace' => $meta instanceof RequestMeta ? $meta->trace : null,
             ]);
 
             return Failure::internal($request->id);

@@ -42,7 +42,7 @@ final readonly class Shape
      * Schema takes them from: literals, classes that list their characters,
      * plain groups, alternatives, anchors and quantifiers.
      */
-    private const string PORTABLE = '~\A(?:[^\\\\^$.*+?()\[\]{}|]|\\\\[\\\\^$.*+?()\[\]{}|/]|[\^$|)]|\((?![?*])|\(\?:|\[\^?(?:[^\\\\\[\]]|\\\\[\\\\^$.*+?()\[\]{}|/-])+\]|(?:[*+?]|\{\d+(?:,\d*)?\})\??(?![*+?{]))*+\z~u';
+    private const string PORTABLE = '~\A(?:[^\\\\^$.*+?()\[\]{}|]|\\\\[\\\\^$.*+?()\[\]{}|/]|[\^$|)]|\((?![?*])|\(\?:|\[\^?+(?:[^\\\\\[\]]|\\\\[\\\\^$.*+?()\[\]{}|/-])+\]|(?:[*+?]|\{\d+(?:,\d*)?\})\??(?![*+?{]))*+\z~u';
 
     /**
      * The characters of a text whose pattern repeats a group. PCRE keeps

@@ -54,6 +54,27 @@ final class InboxTest extends TestCase
     }
 
     #[Test]
+    public function aLineThatHasNoAnswerHasItsPlaceUntilItsTurn(): void
+    {
+        $inbox = new Inbox();
+        $inbox->pass(new Frame(str_repeat('x', Inbox::MAX_BYTES - 1)));
+        $inbox->add(new Frame('1'), 1);
+        self::assertTrue($inbox->isFull());
+
+        self::assertSame('1', $inbox->take()?->text);
+        self::assertNull($inbox->take());
+
+        for ($line = 0; $line < Inbox::MAX_LINES; ++$line) {
+            self::assertFalse($inbox->isFull());
+            $inbox->pass(new Frame(''));
+        }
+
+        self::assertTrue($inbox->isFull());
+        self::assertNull($inbox->take(), 'and none of them is served');
+        self::assertFalse($inbox->isFull());
+    }
+
+    #[Test]
     public function itIsFullAtItsNumberOfBytes(): void
     {
         $inbox = new Inbox();

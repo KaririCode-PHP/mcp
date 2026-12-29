@@ -10,6 +10,7 @@ use KaririCode\Mcp\Core\Codec\MessageReader;
 use KaririCode\Mcp\Core\Codec\Protocol;
 use KaririCode\Mcp\Core\Codec\Pulse;
 use KaririCode\Mcp\Core\Codec\StdioServer;
+use KaririCode\Mcp\Exception\McpException;
 use KaririCode\Mcp\ValueObject\Access;
 use KaririCode\Mcp\ValueObject\Limits;
 use KaririCode\Mcp\ValueObject\Operation;
@@ -101,6 +102,8 @@ final readonly class McpServer
     /**
      * Returns when the client ended its input and has every answer, when it
      * stopped reading, or when the host said that the process is not healthy.
+     *
+     * @throws McpException when its supervisor is gone, or is of another version of this package
      */
     public function serve(Wire $wire): void
     {

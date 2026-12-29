@@ -65,15 +65,15 @@ final class McpCodeTest extends TestCase
         yield 'a limit' => [static fn(): McpException => InvalidLimitException::outOfRange('l', 1, 2), McpCode::InvalidLimit, Configuration::class, ['limit' => 'l', 'least' => 1, 'most' => 2]];
         yield 'the name of the server' => [static fn(): McpException => InvalidServerInfoException::unreadable('name'), McpCode::InvalidServerInfo, Configuration::class, ['member' => 'name']];
         yield 'a value' => [static fn(): McpException => RefusedValueException::doesNotFit($violation), McpCode::RefusedValue, Validation::class, ['violation' => $violation]];
-        yield 'a result' => [static fn(): McpException => InvalidResultException::doesNotFit($violation), McpCode::InvalidResult, Runtime::class, ['violation' => $violation]];
-        yield 'a result that is no JSON' => [static fn(): McpException => InvalidResultException::notJson(new RuntimeException('why')), McpCode::InvalidResult, Runtime::class];
-        yield 'a large result' => [static fn(): McpException => InvalidResultException::tooLarge(1), McpCode::InvalidResult, Runtime::class, ['bytes' => 1]];
+        yield 'a result' => [static fn(): McpException => InvalidResultException::doesNotFit($violation), McpCode::InvalidResult, Configuration::class, ['violation' => $violation]];
+        yield 'a result that is no JSON' => [static fn(): McpException => InvalidResultException::notJson(new RuntimeException('why')), McpCode::InvalidResult, Configuration::class];
+        yield 'a large result' => [static fn(): McpException => InvalidResultException::tooLarge(1), McpCode::InvalidResult, Configuration::class, ['bytes' => 1]];
         yield 'the streams' => [static fn(): McpException => StreamsTakenException::forTheProtocol(), McpCode::StreamsTaken, Runtime::class];
         yield 'a store' => [static fn(): McpException => KeyNotKeptException::storeOutsideTheTransaction(), McpCode::KeyNotKept, Configuration::class];
         yield 'a tenant' => [static fn(): McpException => KeyNotKeptException::callerWithoutTenant('tenant_id'), McpCode::KeyNotKept, Configuration::class, ['claim' => 'tenant_id']];
-        yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Runtime::class];
-        yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Runtime::class];
-        yield 'a supervisor without signals' => [static fn(): McpException => SupervisionException::signalsNotSupported(), McpCode::Supervision, Runtime::class];
+        yield 'the supervisor' => [static fn(): McpException => SupervisionException::systemNotSupported(), McpCode::Supervision, Configuration::class];
+        yield 'a server that does not start' => [static fn(): McpException => SupervisionException::serverNotStarted(), McpCode::Supervision, Configuration::class];
+        yield 'a supervisor without signals' => [static fn(): McpException => SupervisionException::signalsNotSupported(), McpCode::Supervision, Configuration::class];
         yield 'a claim that is undone' => [static fn(): McpException => OperationRefusedException::afterTheClaim($refusal), McpCode::OperationRefused, Conflict::class, ['refusal' => $refusal]];
         yield 'a claim' => [static fn(): McpException => KeyNotKeptException::claimLost(), McpCode::KeyNotKept, Configuration::class];
     }

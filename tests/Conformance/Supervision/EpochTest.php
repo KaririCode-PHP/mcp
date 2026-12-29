@@ -196,10 +196,10 @@ final class EpochTest extends TestCase
     /** The kernel ends it, as it does when the memory of the host is used up, and what it wrote is still in the pipe. */
     #[Test]
     #[TestWith(['STDERR', '', SupervisedEnd::Crashed])]
-    #[TestWith(['STDERR', self::WAITS, SupervisedEnd::Finished])]
+    #[TestWith(['STDERR', self::WAITS, SupervisedEnd::Crashed])]
     #[TestWith(['STDERR', self::SERVES, SupervisedEnd::Crashed])]
     #[TestWith(['STDOUT', '', SupervisedEnd::Crashed])]
-    #[TestWith(['STDOUT', self::WAITS, SupervisedEnd::Finished])]
+    #[TestWith(['STDOUT', self::WAITS, SupervisedEnd::Crashed])]
     #[TestWith(['STDOUT', self::SERVES, SupervisedEnd::Crashed])]
     public function whatAServerWroteBeforeItDiedIsDelivered(string $stream, string $before, SupervisedEnd $end): void
     {

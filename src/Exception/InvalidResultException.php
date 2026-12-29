@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Exception;
 
 use KaririCode\Contract\Result\ValidationError;
-use KaririCode\Exception\RuntimeException;
+use KaririCode\Exception\ConfigurationException;
 use Throwable;
 
 /**
@@ -74,7 +74,7 @@ use Throwable;
  *
  * @experimental
  */
-final class InvalidResultException extends RuntimeException implements McpException
+final class InvalidResultException extends ConfigurationException implements McpException
 {
     private function __construct(
         string $message,

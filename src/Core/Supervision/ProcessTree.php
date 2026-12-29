@@ -55,6 +55,8 @@ final class ProcessTree
         private readonly array $outputInodes = [],
     ) {
         $this->page = posix_sysconf(POSIX_SC_PAGESIZE);
+        // With its start: the number alone can be the one of another process once the server has ended.
+        $this->known = [$root . ':' . (self::processes()[$root]['start'] ?? '') => true];
     }
 
     /**
@@ -65,7 +67,7 @@ final class ProcessTree
     public function members(): array
     {
         [$processes, $known] = [self::processes(), []];
-        $inside = array_filter(array: $processes, callback: fn(array $process, int $pid): bool => $pid === $this->root || $this->belongs($pid, $process['start']), mode: ARRAY_FILTER_USE_BOTH);
+        $inside = array_filter(array: $processes, callback: fn(array $process, int $pid): bool => $this->belongs($pid, $process['start']), mode: ARRAY_FILTER_USE_BOTH);
 
         // A child that got another environment has no mark, but it has a parent.
         do {

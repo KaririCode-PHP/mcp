@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Exception;
 
-use KaririCode\Exception\RuntimeException;
+use KaririCode\Exception\ConfigurationException;
 
 /**
  * The supervisor cannot do its work here, so it does not start the server.
@@ -42,7 +42,7 @@ use KaririCode\Exception\RuntimeException;
  *
  * @internal
  */
-final class SupervisionException extends RuntimeException implements McpException
+final class SupervisionException extends ConfigurationException implements McpException
 {
     private function __construct(string $message)
     {

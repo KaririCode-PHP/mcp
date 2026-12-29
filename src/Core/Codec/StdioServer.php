@@ -59,7 +59,7 @@ final class StdioServer implements Connection
     {
         $pulse->idle();
 
-        while (!$this->abandoned && !$this->ended && ($line = $this->next()) !== null) {
+        while (!$this->ended && ($line = $this->next()) !== null) {
             $pulse->busy();
             $message = $this->read($line);
 
@@ -67,11 +67,14 @@ final class StdioServer implements Connection
                 $this->serve($message, $healthy);
             }
 
-            $pulse->idle();
-        }
+            if ($this->abandoned) {
+                // The supervisor would wait for the same client before it says that the message is over.
+                $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
 
-        if ($this->abandoned) {
-            $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
+                return;
+            }
+
+            $pulse->idle();
         }
     }
 
@@ -85,7 +88,8 @@ final class StdioServer implements Connection
             $this->log->warning('MCP lines waiting', ['reason' => 'a cancellation behind them is seen late', 'lines' => Inbox::MAX_LINES, 'bytes' => Inbox::MAX_BYTES]);
         }
 
-        return $this->cancelled;
+        // A client that is given up reads neither the answer nor another report.
+        return $this->cancelled || $this->abandoned;
     }
 
     #[Override]
@@ -156,7 +160,9 @@ final class StdioServer implements Connection
         while (!$this->inbox->isFull() && ($line = $this->frames->poll()) !== null) {
             $message = $this->read($line);
 
-            if ($message !== null) {
+            if ($message === null) {
+                $this->inbox->pass($line);
+            } else {
                 $this->inbox->add($line, $message->id);
             }
         }

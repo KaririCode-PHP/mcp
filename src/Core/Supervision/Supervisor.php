@@ -152,11 +152,17 @@ final class Supervisor
             }
 
             if ($exit !== null && $this->drained($line)) {
-                return $boundary->isClosed()
-                    ? new SupervisedRun(SupervisedEnd::Finished, $exit)
-                    : new SupervisedRun(SupervisedEnd::Crashed, null);
+                return self::over($boundary, $exit);
             }
         }
+    }
+
+    /** PHP gives -1 for a process that a signal ended: that is no end by itself. */
+    private static function over(EpochBoundary $boundary, int $exit): SupervisedRun
+    {
+        return $boundary->isClosed() && $exit >= 0
+            ? new SupervisedRun(SupervisedEnd::Finished, $exit)
+            : new SupervisedRun(SupervisedEnd::Crashed, null);
     }
 
     private function drained(Line $line): bool

@@ -85,6 +85,19 @@ final class AccessTest extends TestCase
         self::assertSame($tenant, Access::tenantOf(Caller::claiming(['org' => $claim]), 'org'));
     }
 
+    /** Its rate, its records and the check of the same tenant would all say "no tenant". */
+    #[Test]
+    #[DataProvider('claims')]
+    public function whoHasAClaimThatNamesNoTenantIsNobody(mixed $claim, ?string $tenant): void
+    {
+        $caller = Caller::claiming(['org' => $claim]);
+        $rights = new Rights();
+        $access = new Access(static fn(): Caller => $caller, $rights, new Rate(), tenantClaim: 'org');
+
+        self::assertSame($claim === null || $tenant !== null ? $caller : null, $access->caller());
+        self::assertSame($claim === null || $tenant !== null, $access->allows($caller, 'find_invoice'));
+    }
+
     /**
      * @return iterable<string, array{mixed, string|null}>
      */

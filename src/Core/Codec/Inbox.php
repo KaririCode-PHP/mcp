@@ -19,7 +19,7 @@ final class Inbox
     /** The bytes of their text, 8 MiB. The line that reaches it is still taken. */
     public const int MAX_BYTES = 8_388_608;
 
-    /** @var list<array{id: int|string|null, line: Frame}> */
+    /** @var list<array{id: int|string|null, line: Frame, passed: bool}> */
     private array $waiting = [];
 
     private int $bytes = 0;
@@ -34,17 +34,29 @@ final class Inbox
      */
     public function add(Frame $line, int|string|null $id): void
     {
-        $this->waiting[] = ['id' => $id, 'line' => $line];
+        $this->waiting[] = ['id' => $id, 'line' => $line, 'passed' => false];
+        $this->bytes += $line->bytes();
+    }
+
+    /**
+     * Keeps the place of a line that has no answer, until what came before it is served. A client that sends nothing else
+     * would hold a call for ever if such a line had no place.
+     */
+    public function pass(Frame $line): void
+    {
+        $this->waiting[] = ['id' => null, 'line' => $line, 'passed' => true];
         $this->bytes += $line->bytes();
     }
 
     /** @phpstan-impure */
     public function take(): ?Frame
     {
-        $line = array_shift($this->waiting)['line'] ?? null;
-        $this->bytes -= $line?->bytes() ?? 0;
+        do {
+            $next = array_shift($this->waiting);
+            $this->bytes -= $next === null ? 0 : $next['line']->bytes();
+        } while ($next !== null && $next['passed']);
 
-        return $line;
+        return $next['line'] ?? null;
     }
 
     /**

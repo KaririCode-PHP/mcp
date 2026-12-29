@@ -8,6 +8,7 @@ use Closure;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Contract\Authority;
 use RuntimeException;
+use Throwable;
 
 /**
  * An authority whose rights change while the server runs. It remembers what it
@@ -25,6 +26,9 @@ final class Rights implements Authority
     private array $revoked = [];
 
     public bool $broken = false;
+
+    /** What a decision over an input throws, or null. */
+    public ?Throwable $fault = null;
 
     /** The milliseconds that each decision over an input takes. */
     public int $takes = 0;
@@ -56,6 +60,10 @@ final class Rights implements Authority
 
         if ($this->broken) {
             throw new RuntimeException('password=hunter2');
+        }
+
+        if ($this->fault !== null && $input !== null) {
+            throw $this->fault;
         }
 
         if ($this->yes !== null && $this->yes-- <= 0) {

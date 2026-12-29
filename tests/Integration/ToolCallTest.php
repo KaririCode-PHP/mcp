@@ -278,6 +278,24 @@ final class ToolCallTest extends TestCase
         self::assertStringNotContainsString('hunter2', $desk->log->text());
     }
 
+    /** Whatever text it has: it can be of the account that the rules looked up, and no tool said it. */
+    #[Test]
+    #[Group('fail-closed')]
+    #[TestWith(['open_invoice', self::ARGUMENTS])]
+    #[TestWith(['find_invoice', '{"id":1}'])]
+    public function aFailureOfTheRulesIsNoRefusalOfTheTool(string $tool, string $arguments): void
+    {
+        $desk = new Desk();
+        $desk->rights->fault = new InvoiceMissing();
+
+        $answer = $desk->call($tool, $arguments, Desk::KEY);
+
+        self::assertSame([-32_603, 'Internal error.'], [$answer->error(), $answer->at('error', 'message')]);
+        self::assertSame([0, 0, 0], [$desk->openInvoice->runs, $desk->findInvoice->runs, $desk->rows('idempotency_keys')]);
+        self::assertSame(['failed'], $desk->log->outcomes());
+        self::assertSame([InvoiceMissing::class], array_column($desk->log->of('MCP request failed'), 'exception'));
+    }
+
     #[Test]
     #[Group('fail-closed')]
     public function withoutAnIdentityThereIsNoTool(): void
@@ -571,6 +589,25 @@ final class ToolCallTest extends TestCase
             ['tool' => null, ...$who, 'outcome' => 'unknown_tool'],
         ], $desk->log->of('MCP tool call'));
         self::assertSame([], $desk->log->of('MCP tool call started'));
+    }
+
+    /** Nobody was refused and nothing ran, so without the record an operator would not learn which call it was. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aCallThatCouldNotBeDecidedIsRecordedToo(): void
+    {
+        $desk = new Desk();
+        $desk->rights->broken = true;
+        $desk->say(self::traced('find_invoice', '{"id":1}'));
+        $desk->identity = static fn(): never => throw new RuntimeException('password=hunter2');
+        $desk->say(self::traced('find_invoice', '{"id":1}'));
+
+        self::assertSame([
+            ['tool' => 'find_invoice', 'caller' => 'ana', 'tenant' => 'acme', 'trace' => self::TRACE, 'outcome' => 'failed'],
+            ['tool' => 'find_invoice', 'caller' => null, 'tenant' => null, 'trace' => self::TRACE, 'outcome' => 'failed'],
+        ], $desk->log->of('MCP tool call'));
+        self::assertSame([self::TRACE, self::TRACE], array_column($desk->log->of('MCP request failed'), 'trace'));
+        self::assertSame(0, $desk->findInvoice->runs);
     }
 
     /** What the authority takes is time of the call too. */

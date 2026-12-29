@@ -106,12 +106,18 @@ final readonly class Access implements Authority
         return is_string($tenant) && preg_match('/\A.{1,128}\z/su', $tenant) === 1 ? $tenant : null;
     }
 
-    /** Who the client is now, or null when that is nobody. */
+    /**
+     * Who the client is now, or null when that is nobody. An identity whose
+     * tenant claim is there and names no tenant is nobody: as a person without
+     * a tenant, two tenants would share one rate and one name in the log.
+     */
     public function caller(): ?Identity
     {
         $caller = ($this->identity)();
 
-        return $caller === null || $caller->isAnonymous() ? null : $caller;
+        return $caller === null || $caller->isAnonymous() || ($caller->claim($this->tenantClaim) !== null && self::tenantOf($caller, $this->tenantClaim) === null)
+            ? null
+            : $caller;
     }
 
     /** Whether the one that made the call is still the caller, and may make it now. */
