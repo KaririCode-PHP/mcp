@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Unit\Core\Codec;
 use KaririCode\Mcp\Core\Codec\Frame;
 use KaririCode\Mcp\Core\Codec\Frames;
 use KaririCode\Mcp\Tests\Support\Talk;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -136,5 +137,24 @@ final class FramesTest extends TestCase
         self::assertGreaterThanOrEqual(150, $milliseconds);
         self::assertLessThan(1_000, $milliseconds);
         self::assertSame('x', Talk::readExpected($client, 1));
+    }
+
+    /** It takes 4 KiB every 50 ms. If each piece had the time of the limit, the answer would hold the server for 1.5 s. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function aReaderThatTakesALittleNowAndThenHasOneTimeForAll(): void
+    {
+        $reader = proc_open([PHP_BINARY, '-r', 'stream_set_read_buffer(STDIN, 0); while (fread(STDIN, 4_096) !== "") { usleep(50_000); }'], [['pipe', 'r']], $pipes);
+        self::assertIsResource($reader);
+        $began = hrtime(true);
+
+        self::assertFalse(new Frames(Talk::file(), $pipes[0], writeMilliseconds: 300)->write(str_repeat('x', 65_536 + 30 * 4_096)));
+
+        $milliseconds = intdiv(hrtime(true) - $began, 1_000_000);
+        proc_terminate($reader);
+        fclose($pipes[0]);
+        proc_close($reader);
+        self::assertGreaterThanOrEqual(300, $milliseconds);
+        self::assertLessThan(1_000, $milliseconds);
     }
 }

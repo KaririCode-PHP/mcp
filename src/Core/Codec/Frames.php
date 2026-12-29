@@ -81,16 +81,17 @@ final class Frames
     }
 
     /**
-     * Writes one line whole. False when the client is gone, or took nothing
-     * for as long as the limit allows: the server gives up on the client.
+     * Writes one line whole. False when the client is gone, or did not take
+     * all of it in the time of the limit: the server gives up on the client.
      */
     public function write(string $json): bool
     {
         $bytes = $json . "\n";
+        $deadline = hrtime(true) + $this->writeMilliseconds * 1_000_000;
         $sent = 0;
 
         while ($sent < strlen($bytes)) {
-            $written = $this->hasRoom() ? @fwrite($this->output, substr(string: $bytes, offset: $sent, length: self::PIECE)) : false;
+            $written = $this->hasRoom($deadline) ? @fwrite($this->output, substr(string: $bytes, offset: $sent, length: self::PIECE)) : false;
 
             if ($written === false || $written === 0) {
                 return false;
@@ -103,21 +104,21 @@ final class Frames
     }
 
     /**
-     * Waits until the output takes a piece, and no longer than the limit.
+     * Waits until the output takes a piece, and no longer than the deadline.
      */
-    private function hasRoom(): bool
+    private function hasRoom(int $deadline): bool
     {
-        $end = hrtime(true) + $this->writeMilliseconds * 1_000_000;
-
-        do {
-            $left = max(0, $end - hrtime(true));
+        while (($left = $deadline - hrtime(true)) > 0) {
             $read = null;
             $write = [$this->output];
             $except = null;
-            $ready = (int) @stream_select(read: $read, write: $write, except: $except, seconds: intdiv($left, 1_000_000_000), microseconds: intdiv($left % 1_000_000_000, 1_000));
-        } while ($ready === 0 && $left > 0);
 
-        return $ready > 0;
+            if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: intdiv($left, 1_000_000_000), microseconds: intdiv($left % 1_000_000_000, 1_000)) > 0) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function take(): ?Frame

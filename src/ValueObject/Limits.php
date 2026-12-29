@@ -44,7 +44,7 @@ final readonly class Limits
      * @param int $messageBytes      the bytes of one line of the client; a longer one is dropped while it arrives
      * @param int $messageNames      the names in one message, because many of them that collide cost far more time than their bytes
      * @param int $resultBytes       the bytes of one result, before the answer repeats it as text, or of the text of a refusal
-     * @param int $writeMilliseconds how long an answer waits for a client that reads nothing, before the server gives up on it
+     * @param int $writeMilliseconds the time in which the client has to take one answer, before the server gives up on it
      *
      * @throws InvalidLimitException
      */

@@ -437,7 +437,8 @@ start.
 
 - One client and one call at a time, over stdio. Remote transport is another slice.
 - `Limits` holds what the server keeps by itself: 30 s to start something in a call, 1 MiB and 10,000 names for a
-  message, 1 MiB for a result or for the text of a refusal, and 10 s for an answer that nobody reads.
+  message, 1 MiB for a result or for the text of a refusal, and 10 s to write one answer. A client that reads so slowly
+  that an answer needs longer is gone for the server, which ends.
 - A tool cannot use dates, unions, maps, recursive types or a pattern that PCRE and ECMA-262 could read in two ways. It
   is refused when it is registered.
 - A text whose pattern repeats a group, such as `^(?:a|b)+$`, has at most 10,000 characters, and the schema says so. A
