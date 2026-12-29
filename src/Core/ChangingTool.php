@@ -65,7 +65,7 @@ use Override;
  * assert(str_contains(CanonicalJson::of($tool->definition), '"readOnlyHint":false'));
  * ```
  *
- * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005.
+ * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005, ADR-008.
  *
  * @template I of object
  * @template O of object

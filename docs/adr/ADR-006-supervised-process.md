@@ -3,7 +3,7 @@
 - Status: Accepted
 - Date: 2026-12-22
 - Refinement accepted: 2026-12-25 (maintainer decision); implementation and admission are pending.
-- Item 4 of the refinement completed: 2026-12-29, for a server that does not end after its input did.
+- Refined by: [ADR-008](ADR-008-after-the-wait.md)
 
 ## Context
 
@@ -71,9 +71,6 @@ stdio wire format remain unchanged.
    and acknowledgements are bounded. A quiet connected client does not consume a call
    deadline. Idle memory, process and output limits remain enforced. Backpressure
    must not grow unbounded memory, extend the deadline or cause false success.
-   When the client closed its input, no message can follow, so an idle server is on its
-   way out and has the time of one call for it. Without this, a server that hangs after
-   its last answer stayed for good: its client is gone, and nobody else would end it.
 5. The cooperative call must have no undrained independent writer at the end boundary.
    The reference supervisor rejects an ending boundary with a tracked surviving writer
    sharing the server output streams unless its streams are independently isolated by

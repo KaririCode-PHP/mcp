@@ -69,7 +69,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * assert($operation->stored('{"total":"2500"}') === null);   // no longer fits the type
  * ```
  *
- * References: KC-AI-007-R04, R08, R09; ADR-003, ADR-005; RFC 8785.
+ * References: KC-AI-007-R04, R08, R09; ADR-003, ADR-005, ADR-008; RFC 8785.
  *
  * @experimental
  */

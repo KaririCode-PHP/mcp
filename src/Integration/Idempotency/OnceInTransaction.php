@@ -108,7 +108,8 @@ use Override;
  * assert($open->runs === 1 && $repeated->result?->json === '{"total":2500}');
  * ```
  *
- * References: KC-AI-007-R04, R08, R09; ADR-005; ASVS 5.0 V2.3.3, V2.3.4, V8.3.1.
+ * References: KC-AI-007-R04, R08, R09; ADR-005, ADR-008; ASVS 5.0
+ * V2.3.3, V2.3.4, V8.3.1.
  *
  * @template I of object
  * @template O of object

@@ -78,7 +78,7 @@ use Override;
  * assert($access->caller() === null && !$access->allows($ana, 'find_invoice'));
  * ```
  *
- * References: KC-AI-007-R04, R07, R09; ASVS 5.0 V8.3.1.
+ * References: KC-AI-007-R04, R07, R09; ADR-008; ASVS 5.0 V8.3.1.
  *
  * @experimental
  */

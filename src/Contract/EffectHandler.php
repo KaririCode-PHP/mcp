@@ -89,7 +89,8 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * assert($recorded->result?->json === '{"number":42}');
  * ```
  *
- * References: KC-AI-007-R04, R08, R09; ADR-005, ADR-006; ASVS 5.0 V2.3.3, V2.3.4, V8.3.1.
+ * References: KC-AI-007-R04, R08, R09; ADR-005, ADR-006, ADR-008;
+ * ASVS 5.0 V2.3.3, V2.3.4, V8.3.1.
  *
  * @template I of object
  *

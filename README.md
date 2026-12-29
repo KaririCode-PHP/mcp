@@ -553,7 +553,8 @@ Python 3.10.
   [key](docs/adr/ADR-003-idempotency-key.md), [schemas](docs/adr/ADR-004-closed-tool-schemas.md),
   [identity of an operation](docs/adr/ADR-005-operation-identity.md),
   [supervised process](docs/adr/ADR-006-supervised-process.md),
-  [public types](docs/adr/ADR-007-public-types.md)
+  [public types](docs/adr/ADR-007-public-types.md),
+  [after the wait for a key](docs/adr/ADR-008-after-the-wait.md)
 - Records: [slice M0](docs/quality/M0-CODEC-PROOF.md), [entry gate of slice M1](docs/quality/M1-ENTRY-GATE.md),
   [slice M1](docs/quality/M1-RUNTIME.md)
 - [Traceability](tests/traceability.csv) and [admission plan](docs/quality/ADMISSION.md)

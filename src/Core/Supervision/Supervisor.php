@@ -50,7 +50,7 @@ use KaririCode\Mcp\ValueObject\SupervisorLimits;
  * assert($run->end === SupervisedEnd::Finished || $run->end === SupervisedEnd::Control);
  * ```
  *
- * References: KC-AI-007-R09; ADR-006.
+ * References: KC-AI-007-R09; ADR-006, ADR-008.
  *
  * @internal
  */

@@ -13,7 +13,7 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * refusal out of it. OnceInTransaction catches it after the rollback and
  * returns the refusal; a rollback that fails is what the server sees instead.
  *
- * References: KC-AI-007-R04, R09; ADR-005; Specification §8.4.
+ * References: KC-AI-007-R04, R09; ADR-008; Specification §8.4.
  *
  * @internal
  */
