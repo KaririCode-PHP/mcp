@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Integration;
 
+use KaririCode\Exception\Failure;
 use KaririCode\Idempotency\Exception\StoreUnavailableException;
 use KaririCode\Mcp\Contract\Tool;
 use KaririCode\Mcp\Enum\CallOutcome;
@@ -134,6 +135,7 @@ final class InProcessCallTest extends TestCase
             self::fail('The refusal did not arrive.');
         } catch (InvoiceMissing $missing) {
             self::assertSame('There is no such invoice.', $missing->clientMessage());
+            self::assertSame('There is no such invoice.', Failure::of($missing)->message);
         }
 
         self::assertSame([0, 0], [$desk->rows('invoices'), $desk->rows('idempotency_keys')]);

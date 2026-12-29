@@ -5,12 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Tests\Integration;
 
 use Closure;
+use KaririCode\Contract\Exception\ClientSafe;
+use KaririCode\Exception\ConfigurationException;
+use KaririCode\Exception\RuntimeException as ServerFault;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Core\ReadingTool;
 use KaririCode\Mcp\Core\RequestDigest;
 use KaririCode\Mcp\Core\Wire;
 use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\Exception\InvalidToolException;
+use KaririCode\Mcp\Exception\McpCode;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Caller;
@@ -27,6 +31,7 @@ use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use LogicException;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
@@ -437,6 +442,41 @@ final class ToolCallTest extends TestCase
         self::assertSame([0, 0], [$desk->rows('invoices'), $desk->rows('idempotency_keys')]);
         self::assertSame(['refused_by_tool'], $desk->log->outcomes());
         self::assertStringNotContainsString('hunter2', $desk->log->text());
+    }
+
+    /** Nobody outside can act on it, so its text stays inside. The families are those of Specification ADR-001, decision 3. */
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('faults')]
+    public function aFaultOfTheServerIsNoRefusalWhateverTextItHas(ClientSafe $fault): void
+    {
+        $desk = new Desk();
+        $desk->openInvoice->after = static fn(): never => throw $fault;
+
+        $answer = $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
+
+        self::assertSame([-32603, 'Internal error.'], [$answer->error(), $answer->at('error', 'message')]);
+        self::assertSame(['failed'], $desk->log->outcomes());
+        self::assertSame([$fault::class], array_column($desk->log->of('MCP request failed'), 'exception'));
+    }
+
+    /**
+     * @return iterable<string, array{ClientSafe}>
+     */
+    public static function faults(): iterable
+    {
+        yield 'a configuration' => [new class (McpCode::InvalidLimit, 'why') extends ConfigurationException implements ClientSafe {
+            public function clientMessage(): string
+            {
+                return 'The password of the ledger is out of date.';
+            }
+        }];
+        yield 'a dependency' => [new class (McpCode::InvalidResult, 'why') extends ServerFault implements ClientSafe {
+            public function clientMessage(): string
+            {
+                return 'The ledger on 10.0.0.7 does not answer.';
+            }
+        }];
     }
 
     /** It goes to the client as a result does, so it has the same limit. */

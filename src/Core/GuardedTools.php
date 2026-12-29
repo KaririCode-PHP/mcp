@@ -6,6 +6,7 @@ namespace KaririCode\Mcp\Core;
 
 use KaririCode\Contract\Exception\ClientSafe;
 use KaririCode\Contract\Security\Identity;
+use KaririCode\Exception\Category;
 use KaririCode\Mcp\Contract\Tool;
 use KaririCode\Mcp\Core\Codec\Call;
 use KaririCode\Mcp\Core\Codec\ToolSet;
@@ -156,13 +157,21 @@ final readonly class GuardedTools implements ToolSet
 
         try {
             return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->meta->key);
-        } catch (ClientSafe $refusal) {
-            $text = $refusal->clientMessage();
-
-            return strlen($text) <= $this->limits->resultBytes
-                ? CallResult::refused(CallOutcome::RefusedByTool, $text)
-                : throw InvalidResultException::tooLarge($this->limits->resultBytes);
+        } catch (ClientSafe $failure) {
+            return match (Category::of($failure)) {
+                // Faults of the server, whatever text they have: decision 3 of Specification ADR-001.
+                Category::Runtime, Category::Configuration, Category::ContainerFailure, Category::Internal => throw $failure,
+                default => $this->refusal($failure->clientMessage()),
+            };
         }
+    }
+
+    /** The text goes to the client as a result does, so it has the same limit. */
+    private function refusal(string $text): CallResult
+    {
+        return strlen($text) <= $this->limits->resultBytes
+            ? CallResult::refused(CallOutcome::RefusedByTool, $text)
+            : throw InvalidResultException::tooLarge($this->limits->resultBytes);
     }
 
     private function tenant(?Identity $caller): ?string

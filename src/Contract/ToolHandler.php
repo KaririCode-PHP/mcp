@@ -12,7 +12,9 @@ use KaririCode\Mcp\ValueObject\Invocation;
  *
  * It runs only after the arguments fit the input type and the authority said
  * yes to them. A failure that is ClientSafe reaches the client as its
- * clientMessage(). Any other one reaches it as "Internal error."
+ * clientMessage(), except one of the family Configuration, ContainerFailure or
+ * Runtime itself, which is a fault of the server. That one, and any other
+ * failure, reaches the client as "Internal error."
  *
  * Preconditions: $input is of the type that the tool was registered with.
  *
@@ -55,7 +57,7 @@ use KaririCode\Mcp\ValueObject\Invocation;
  * assert($invoice->total === 2_500);
  * ```
  *
- * References: KC-AI-007-R02, R03; ADR-004.
+ * References: KC-AI-007-R02, R03, R10; ADR-004; KaririCode Specification ADR-001, decision 3.
  *
  * @template I of object
  * @template-covariant O of object

@@ -373,8 +373,8 @@ What a server does around a call is the work of the application here:
   [The log](#the-log), without the arguments and the result.
 - **The time.** The budget is asked before the handler starts, and nothing ends one that hangs. Give the driver of the
   database a time limit of its own.
-- **A failure.** What the handler throws reaches the application as it is. Only the `clientMessage()` of one that is
-  `ClientSafe` is written for a model.
+- **A failure.** What the handler throws reaches the application as it is. `Failure::of($thrown)->message`, of
+  `kariricode/exception`, is what a model may read of it.
 - **Transactions.** `OnceInTransaction` begins its own, and refuses a call while the connection has another one open.
   After a failure ask the connection whether one stayed open, and close the connection then.
 
@@ -527,7 +527,8 @@ A `$violation` is the `ValidationError` of `kariricode/contract`: `$field` is th
 such as `arguments.number is less than 1`. It never has the value.
 
 A client reads none of these messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure
-that is `ClientSafe`, or `Internal error.`
+that is `ClientSafe`, or `Internal error.` A failure of the family Configuration, ContainerFailure or Runtime itself is a
+fault of the server, so a client reads `Internal error.` even when it has a text for it.
 
 ## Conformance
 
