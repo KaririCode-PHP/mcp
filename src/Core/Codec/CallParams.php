@@ -38,7 +38,7 @@ final readonly class CallParams
 
         $broken = self::shape()->broken($request->params, 'params');
 
-        return $broken === null ? new self($name, $arguments) : Failure::invalidParams($request->id, $broken);
+        return $broken === null ? new self($name, $arguments) : Failure::invalidParams($request->id, $broken->message);
     }
 
     /**

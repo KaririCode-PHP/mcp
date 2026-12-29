@@ -5,15 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Exception;
 
 use KaririCode\Contract\Exception\ClientSafe;
+use KaririCode\Contract\Result\ValidationError;
 use KaririCode\Exception\ValidationException;
 use Override;
 
 /**
- * A value that breaks a rule of the schema that was published for it. The rule
- * names the place in the words of the schema, and never repeats the value or a
- * name that the client chose.
+ * A value that breaks a rule of the schema that was published for it. The
+ * violation names the place in the words of the schema, and never repeats the
+ * value or a name that the client chose, so the client may read it.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
  * MCP_5620. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -39,8 +40,8 @@ use Override;
  * try {
  *     TypedObject::of(InvoiceNumber::class)->read(new JsonObject(['number' => '42']));
  * } catch (RefusedValueException $refused) {
- *     assert($refused->rule === 'arguments.number is not an integer');
- *     assert($refused->clientMessage() === "Invalid arguments: {$refused->rule}.");
+ *     assert($refused->violation->field === 'arguments.number' && $refused->violation->code === 'type');
+ *     assert($refused->clientMessage() === 'Invalid arguments: arguments.number is not an integer.');
  * }
  * assert(isset($refused));
  * ```
@@ -51,19 +52,21 @@ use Override;
  */
 final class RefusedValueException extends ValidationException implements McpException, ClientSafe
 {
-    private function __construct(public readonly string $rule)
-    {
-        parent::__construct(errorCode: McpCode::RefusedValue, message: "A value does not fit its schema: {$rule}.");
+    private function __construct(
+        /** The member, the keyword of JSON Schema that it breaks, and both in words. */
+        public readonly ValidationError $violation,
+    ) {
+        parent::__construct(errorCode: McpCode::RefusedValue, message: 'A value does not fit its schema.');
     }
 
-    public static function because(string $rule): self
+    public static function doesNotFit(ValidationError $violation): self
     {
-        return new self($rule);
+        return new self($violation);
     }
 
     #[Override]
     public function clientMessage(): string
     {
-        return "Invalid arguments: {$this->rule}.";
+        return "Invalid arguments: {$this->violation->message}.";
     }
 }

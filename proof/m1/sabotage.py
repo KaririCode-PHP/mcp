@@ -20,9 +20,9 @@ READER = "src/Integration/OpenApi/TypeReader.php"
 DEFECTS = [
     ("none", SHAPE, "namespace KaririCode\\Mcp\\Core;", "namespace KaririCode\\Mcp\\Core;"),
     ("a name that is not declared is ignored", SHAPE, "self::undeclared($value, $members) ?", "false ?"),
-    ("a member that is missing is not noticed", SHAPE, "return $missing === null ? null : \"{$path} has no {$missing}\";", "return null;"),
-    ("1.0 is not an integer", SHAPE, "!is_int($value) && !(is_float($value) && floor($value) === $value) => \"{$path} is not an integer\"", "!is_int($value) => \"{$path} is not an integer\""),
-    ("a number with a fraction is an integer", SHAPE, "!is_int($value) && !(is_float($value) && floor($value) === $value) => \"{$path} is not an integer\"", "!is_int($value) && !is_float($value) => \"{$path} is not an integer\""),
+    ("a member that is missing is not noticed", SHAPE, "return $missing === null ? null :", "return null; return"),
+    ("1.0 is not an integer", SHAPE, "!is_int($value) && !(is_float($value) && floor($value) === $value) =>", "!is_int($value) =>"),
+    ("a number with a fraction is an integer", SHAPE, "!is_int($value) && !(is_float($value) && floor($value) === $value) =>", "!is_int($value) && !is_float($value) =>"),
     ("any large number is a value of an enum", SHAPE, " && abs($value) <= self::MOST ? (int) $value", " ? (int) $value"),
     ("a length counts bytes", SHAPE, "return strlen($value) - (int) preg_match_all('/[\\x80-\\xBF]/', $value);", "return strlen($value);"),
     ("a lower bound is not in the range", SHAPE, "$value < $least =>", "$value <= $least =>"),

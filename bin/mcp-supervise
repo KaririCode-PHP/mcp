@@ -14,6 +14,7 @@ declare(strict_types=1);
 // is killed.
 
 use KaririCode\Mcp\Core\Supervision\Supervisor;
+use KaririCode\Mcp\Exception\InvalidLimitException;
 use KaririCode\Mcp\Exception\McpException;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
@@ -46,6 +47,9 @@ try {
     array_map(static fn(int $signal): bool => pcntl_signal($signal, $supervisor->stop(...)), [SIGTERM, SIGINT, SIGHUP]);
 
     $run = $supervisor->run($command, STDIN, STDOUT, STDERR);
+} catch (InvalidLimitException $refused) {
+    fwrite(STDERR, "mcp-supervise: {$refused->getMessage()} {$refused->limit} goes from {$refused->least} to {$refused->most}.\n");
+    exit(1);
 } catch (McpException $failure) {
     fwrite(STDERR, "mcp-supervise: {$failure->getMessage()}\n");
     exit(1);

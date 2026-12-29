@@ -8,6 +8,8 @@ use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Core\ReadingTool;
 use KaririCode\Mcp\Core\RequestDigest;
 use KaririCode\Mcp\Core\Wire;
+use KaririCode\Mcp\Exception\InvalidResultException;
+use KaririCode\Mcp\Exception\InvalidToolException;
 use KaririCode\Mcp\Integration\OpenApi\TypedObject;
 use KaririCode\Mcp\Tests\Support\Answer;
 use KaririCode\Mcp\Tests\Support\Caller;
@@ -399,6 +401,8 @@ final class ToolCallTest extends TestCase
 
         self::assertSame(-32_603, $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->error());
         self::assertSame([1, 0, 0], [$desk->openInvoice->runs, $desk->rows('invoices'), $desk->rows('idempotency_keys')]);
+        self::assertSame([InvalidResultException::class], array_column($desk->log->of('MCP request failed'), 'exception'));
+        self::assertSame(['result.total is less than 1'], array_column($desk->log->of('MCP request failed'), 'rule'), 'the client is not told, so the log is');
 
         $desk->openInvoice->after = null;
         self::assertTrue($desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->isAnswer(), 'so the same key can run it');
@@ -624,8 +628,12 @@ final class ToolCallTest extends TestCase
         $desk = new Desk();
         $twice = new Desk(more: [new ReadingTool(new ToolInfo('find_invoice', 'Another one.'), TypedObject::of(InvoiceNumber::class), TypedObject::of(Invoice::class), new FindInvoice($desk->pdo))]);
 
-        $this->expectExceptionMessage('Two tools have the name find_invoice.');
-        $twice->server();
+        try {
+            $twice->server();
+            self::fail('a client could not tell them apart');
+        } catch (InvalidToolException $refused) {
+            self::assertSame('find_invoice', $refused->tool);
+        }
     }
 
     /** One tools/call that belongs to a trace of the client. */

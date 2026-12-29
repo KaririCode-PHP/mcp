@@ -29,7 +29,7 @@ use KaririCode\Contract\Exception\ExceptionInterface;
  * assert(isset($failure));
  * ```
  *
- * References: KaririCode Specification 4.9.0 §8.4.
+ * References: KaririCode Specification 4.11.0 §8.4.
  *
  * @experimental
  */

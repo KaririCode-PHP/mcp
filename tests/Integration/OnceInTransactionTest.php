@@ -269,7 +269,7 @@ final class OnceInTransactionTest extends TestCase
             $handler->handle(new NewInvoice('Bia', 2500), self::operation($caller === 'no claim' ? Caller::withoutTenant() : Caller::of('ana', '')));
             self::fail('there is no tenant');
         } catch (KeyNotKeptException $refused) {
-            self::assertStringContainsString('has no text in the claim tenant_id', $refused->getMessage());
+            self::assertSame('tenant_id', $refused->claim);
         }
 
         self::assertSame(0, $desk->openInvoice->runs);

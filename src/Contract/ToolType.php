@@ -22,6 +22,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * Example:
  *
  * ```php
+ * use KaririCode\Contract\Result\ValidationError;
  * use KaririCode\Mcp\Contract\ToolType;
  * use KaririCode\Mcp\Exception\RefusedValueException;
  * use KaririCode\Serializer\Core\CanonicalJson;
@@ -39,7 +40,12 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *     {
  *         $members = $value->members;
  *         return array_keys($members) === ['sku'] && is_string($members['sku'])
- *             ? (object) $members : throw RefusedValueException::because('arguments is {sku}');
+ *             ? (object) $members
+ *             : throw RefusedValueException::doesNotFit(new class implements ValidationError {
+ *                 public string $field = 'arguments';
+ *                 public string $code = 'required';
+ *                 public string $message = 'arguments has one text with the name sku';
+ *             });
  *     }
  *     public function write(object $value): JsonObject { return new JsonObject((array) $value); }
  * };

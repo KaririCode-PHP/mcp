@@ -90,7 +90,7 @@ final readonly class RequestMeta
 
         $broken = self::shape()->broken($meta, '_meta');
 
-        return $broken === null ? new self(capabilities: $capabilities, progressToken: $token, key: Operation::key($meta->members[Operation::KEY_NAME] ?? null), trace: self::trace($meta->members['traceparent'] ?? null)) : self::refused($request, $broken);
+        return $broken === null ? new self(capabilities: $capabilities, progressToken: $token, key: Operation::key($meta->members[Operation::KEY_NAME] ?? null), trace: self::trace($meta->members['traceparent'] ?? null)) : self::refused($request, $broken->message);
     }
 
     /** The trace of the client, for the log. A text of another form is not one, and is left out. */
@@ -108,7 +108,7 @@ final readonly class RequestMeta
         $any = Shape::object();
         $text = Shape::text();
         $icon = Shape::object(
-            members: ['src' => $text, 'mimeType' => $text, 'sizes' => Shape::listOf($text), 'theme' => Shape::oneOf('dark', 'light')],
+            members: ['src' => $text, 'mimeType' => $text, 'sizes' => Shape::listOf($text), 'theme' => Shape::oneOf(['dark', 'light'])],
             required: ['src'],
         );
 
@@ -124,7 +124,7 @@ final readonly class RequestMeta
                 members: ['name' => $text, 'version' => $text, 'title' => $text, 'description' => $text, 'websiteUrl' => $text, 'icons' => Shape::listOf($icon)],
                 required: ['name', 'version'],
             ),
-            self::PREFIX . 'logLevel' => Shape::oneOf('debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'),
+            self::PREFIX . 'logLevel' => Shape::oneOf(['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency']),
         ]);
     }
 

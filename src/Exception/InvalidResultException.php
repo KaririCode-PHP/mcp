@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Exception;
 
+use KaririCode\Contract\Result\ValidationError;
 use KaririCode\Exception\RuntimeException;
 use Throwable;
 
 /**
  * A result that may not leave: it breaks its schema, is too large, or holds
  * what JSON cannot carry. It is a defect of the tool, so the client reads
- * "Internal error." and the rule stays in the log.
+ * "Internal error.", and the log of the server names the rule.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
  * MCP_5621. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -64,6 +65,7 @@ use Throwable;
  *     $operation->check(new Total(-1));   // a defect of the tool: the result breaks its schema
  * } catch (InvalidResultException $refused) {
  *     assert($refused->errorCode === McpCode::InvalidResult);
+ *     assert($refused->violation?->message === 'result.cents is less than 0');
  * }
  * assert(isset($refused));
  * ```
@@ -74,23 +76,30 @@ use Throwable;
  */
 final class InvalidResultException extends RuntimeException implements McpException
 {
-    private function __construct(string $message, ?Throwable $previous = null)
-    {
+    private function __construct(
+        string $message,
+        /** The member of the result, the keyword of JSON Schema that it breaks, and both in words; null when the result fits. */
+        public readonly ?ValidationError $violation = null,
+        /** The bytes that a result may have, when it had more. */
+        public readonly ?int $bytes = null,
+        ?Throwable $previous = null,
+    ) {
         parent::__construct(errorCode: McpCode::InvalidResult, message: $message, previous: $previous);
     }
 
-    public static function because(string $rule): self
+    public static function doesNotFit(ValidationError $violation): self
     {
-        return new self("A result does not fit its schema: {$rule}.");
+        return new self('A result does not fit its schema.', $violation);
     }
 
-    public static function notJson(Throwable $previous): self
+    /** The cause says what cannot be sent, and where. */
+    public static function notJson(Throwable $cause): self
     {
-        return new self('A result holds what JSON cannot carry.', $previous);
+        return new self(message: 'A result holds what JSON cannot carry.', previous: $cause);
     }
 
     public static function tooLarge(int $bytes): self
     {
-        return new self("A result has at most {$bytes} bytes.");
+        return new self(message: 'A result has more bytes than its limit.', bytes: $bytes);
     }
 }

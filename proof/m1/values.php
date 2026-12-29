@@ -212,7 +212,7 @@ function compare(int $number, TypedObject $type, string $json): void
         say(type: $number, value: $json, accepted: $object !== null);
     } catch (RefusedValueException $refused) {
         $object = null;
-        say(type: $number, value: $json, accepted: false, rule: $refused->rule);
+        say(type: $number, value: $json, accepted: false, rule: $refused->violation->message);
     }
 
     if ($object !== null) {

@@ -193,7 +193,7 @@ final class CommandTest extends TestCase
     {
         $program = new Program([PHP_BINARY, __DIR__ . '/../../../bin/mcp-supervise', '--call-seconds=0', '--memory-mib=1', '--written-mib=1', '--processes=0', '--', PHP_BINARY]);
 
-        self::assertSame("mcp-supervise: [MCP_5602] callMilliseconds goes from 1 to 86400000.\n", $program->end());
+        self::assertSame("mcp-supervise: [MCP_5602] A limit is out of its range. callMilliseconds goes from 1 to 86400000.\n", $program->end());
         self::assertSame(1, $program->exitCode());
     }
 

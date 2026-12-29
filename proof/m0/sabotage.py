@@ -42,7 +42,7 @@ DEFECTS = [
      "                'sampling' => Shape::object(['context' => $any, 'tools' => $any]),\n", "",
      "table", "a capability is declared by an object, not by its name"),
     ("any text is a log level (M0-A5)", "src/Core/Codec/RequestMeta.php",
-     "Shape::oneOf('debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency')", "$text",
+     "Shape::oneOf(['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'])", "$text",
      "table", "a log level is one of the schema"),
     ("only 64 lines are read ahead (M0-A6)", "src/Core/Codec/Inbox.php", "MAX_LINES = 1_024", "MAX_LINES = 64",
      "cancellation", "a cancellation behind 64 requests is seen"),

@@ -191,6 +191,7 @@ final class StdioServerTest extends TestCase
         self::assertStringNotContainsString('hunter2', $lines[0] . $talk->log->text());
         self::assertSame(RuntimeException::class, $talk->log->all[0]['context']['exception'] ?? null);
         self::assertMatchesRegularExpression('/\AStdioServerTest\.php:\d+\z/', self::text($talk->log->all[0]['context']['at'] ?? null));
+        self::assertSame(['rule' => null], array_diff_key($talk->log->all[0]['context'], ['exception' => true, 'at' => true]));
     }
 
     /** A transaction that stayed open, or a database that is gone: the next message would find the same. */

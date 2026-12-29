@@ -28,7 +28,7 @@ final class LimitsTest extends TestCase
                 new Limits(...[$limit => $value]);
                 self::fail("{$limit} takes {$value}");
             } catch (InvalidLimitException $refused) {
-                self::assertStringEndsWith("{$limit} goes from 1 to {$most}.", $refused->getMessage());
+                self::assertSame([$limit, 1, $most], [$refused->limit, $refused->least, $refused->most]);
             }
         }
     }

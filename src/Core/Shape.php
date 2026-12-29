@@ -12,8 +12,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  * What a JSON Schema asks of a value, in two forms made together: the schema,
  * and the rule that runs. It has only what the types of a tool and the members
  * of a request need, so it is not a validator of JSON Schema. A broken rule
- * comes back as text with the path of the member, in names of the schema: a
- * name that the client chose is written as "*".
+ * comes back with the path of the member, in names of the schema: a name that
+ * the client chose is written as "*".
  *
  * Preconditions: a value comes from StrictJsonReader, which keeps {} apart
  * from [], or from ToolType::write().
@@ -26,7 +26,7 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  *     $shape = Shape::closed(['number' => Shape::integer(least: 1)], required: ['number']);
  *     $shape->schema;                                             // {"type":"object","properties":{"number":…},"required":["number"],"additionalProperties":false}
- *     $shape->broken(new JsonObject(['number' => 0]), 'input');   // input.number is less than 1
+ *     $shape->broken(new JsonObject(['number' => 0]), 'input')?->message;   // input.number is less than 1
  *
  * References: JSON Schema 2020-12 validation §6; RFC 7493 §2.2; ADR-004.
  *
@@ -52,7 +52,7 @@ final readonly class Shape
     private const int LONGEST = 10_000;
 
     /**
-     * @param Closure(mixed, string): ?string $rule
+     * @param Closure(mixed, string): ?Violation $rule
      */
     private function __construct(
         public JsonObject $schema,
@@ -68,14 +68,14 @@ final readonly class Shape
         $most = $pattern === null ? $most : self::longest($pattern, $most);
         $schema = ['type' => 'string', 'minLength' => $least, 'maxLength' => $most, 'pattern' => $pattern];
 
-        return new self(self::schema($schema, omit: ['minLength' => 0]), static fn(mixed $value, string $path): ?string => match (true) {
-            !is_string($value) => "{$path} is not a string",
-            $least > 0 && self::length($value) < $least => "{$path} has less than {$least} characters",
-            $most !== null && self::length($value) > $most => "{$path} has more than {$most} characters",
+        return new self(self::schema($schema, omit: ['minLength' => 0]), static fn(mixed $value, string $path): ?Violation => match (true) {
+            !is_string($value) => new Violation(field: $path, code: 'type', rule: 'is not a string'),
+            $least > 0 && self::length($value) < $least => new Violation(field: $path, code: 'minLength', rule: "has less than {$least} characters"),
+            $most !== null && self::length($value) > $most => new Violation(field: $path, code: 'maxLength', rule: "has more than {$most} characters"),
             $expression !== null => match (self::matches($expression, $value)) {
                 true => null,
-                false => "{$path} does not match {$pattern}",
-                null => "{$path} cannot be checked against {$pattern}",
+                false => new Violation(field: $path, code: 'pattern', rule: "does not match {$pattern}"),
+                null => new Violation(field: $path, code: 'pattern', rule: "cannot be checked against {$pattern}"),
             },
             default => null,
         });
@@ -87,8 +87,8 @@ final readonly class Shape
      */
     public static function integer(int $least = -self::MOST, int $most = self::MOST): self
     {
-        return new self(self::schema(['type' => 'integer', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
-            !is_int($value) && !(is_float($value) && floor($value) === $value) => "{$path} is not an integer",
+        return new self(self::schema(['type' => 'integer', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?Violation => match (true) {
+            !is_int($value) && !(is_float($value) && floor($value) === $value) => new Violation(field: $path, code: 'type', rule: 'is not an integer'),
             default => self::outside(value: $value, least: $least, most: $most, path: $path),
         });
     }
@@ -99,15 +99,15 @@ final readonly class Shape
      */
     public static function number(int|float|null $least = null, int|float|null $most = null): self
     {
-        return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?string => match (true) {
-            !is_int($value) && !(is_float($value) && is_finite($value)) => "{$path} is not a number",
+        return new self(self::schema(['type' => 'number', 'minimum' => $least, 'maximum' => $most]), static fn(mixed $value, string $path): ?Violation => match (true) {
+            !is_int($value) && !(is_float($value) && is_finite($value)) => new Violation(field: $path, code: 'type', rule: 'is not a number'),
             default => self::outside(value: (float) $value, least: $least, most: $most, path: $path),
         });
     }
 
     public static function flag(): self
     {
-        return new self(self::schema(['type' => 'boolean']), static fn(mixed $value, string $path): ?string => is_bool($value) ? null : "{$path} is not true or false");
+        return new self(self::schema(['type' => 'boolean']), static fn(mixed $value, string $path): ?Violation => is_bool($value) ? null : new Violation(field: $path, code: 'type', rule: 'is not true or false'));
     }
 
     /**
@@ -115,18 +115,19 @@ final readonly class Shape
      */
     public static function id(): self
     {
-        return new self(self::schema(['type' => ['string', 'integer']]), static fn(mixed $value, string $path): ?string => is_int($value) || is_string($value)
+        return new self(self::schema(['type' => ['string', 'integer']]), static fn(mixed $value, string $path): ?Violation => is_int($value) || is_string($value)
             ? null
-            : "{$path} is not a string or a 64-bit integer in plain digits");
+            : new Violation(field: $path, code: 'type', rule: 'is not a string or a 64-bit integer in plain digits'));
     }
 
-    public static function oneOf(int|string ...$values): self
+    /**
+     * @param list<int|string> $values
+     */
+    public static function oneOf(array $values): self
     {
-        $values = array_values($values);
-
-        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?string => in_array(needle: self::plain($value), haystack: $values, strict: true)
+        return new self(self::schema(['enum' => $values]), static fn(mixed $value, string $path): ?Violation => in_array(needle: self::plain($value), haystack: $values, strict: true)
             ? null
-            : "{$path} is not one of: " . implode(', ', $values));
+            : new Violation(field: $path, code: 'enum', rule: 'is not one of: ' . implode(', ', $values)));
     }
 
     /**
@@ -141,9 +142,9 @@ final readonly class Shape
 
     public static function listOf(self $item): self
     {
-        return new self(self::schema(['type' => 'array', 'items' => $item->schema]), static fn(mixed $value, string $path): ?string => is_array($value) && array_is_list($value)
+        return new self(self::schema(['type' => 'array', 'items' => $item->schema]), static fn(mixed $value, string $path): ?Violation => is_array($value) && array_is_list($value)
             ? self::brokenItem(items: $value, item: $item, path: $path)
-            : "{$path} is not an array");
+            : new Violation(field: $path, code: 'type', rule: 'is not an array'));
     }
 
     /**
@@ -157,7 +158,7 @@ final readonly class Shape
     {
         $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => $others?->schema]);
 
-        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
+        return new self($schema, static fn(mixed $value, string $path): ?Violation => self::missing(value: $value, required: $required, path: $path)
             ?? self::brokenMember(value: $value, members: $members, others: $others, path: $path));
     }
 
@@ -172,8 +173,8 @@ final readonly class Shape
         $schema = self::members(members: $members, required: $required, others: ['additionalProperties' => false]);
         $names = $members === [] ? 'it takes none' : 'it takes: ' . implode(', ', array_keys($members));
 
-        return new self($schema, static fn(mixed $value, string $path): ?string => self::missing(value: $value, required: $required, path: $path)
-            ?? (self::undeclared($value, $members) ? "{$path} has a name that is not declared; {$names}" : self::brokenMember(value: $value, members: $members, others: null, path: $path)));
+        return new self($schema, static fn(mixed $value, string $path): ?Violation => self::missing(value: $value, required: $required, path: $path)
+            ?? (self::undeclared($value, $members) ? new Violation(field: $path, code: 'additionalProperties', rule: "has a name that is not declared; {$names}") : self::brokenMember(value: $value, members: $members, others: null, path: $path)));
     }
 
     /** The same value, or null. */
@@ -181,7 +182,7 @@ final readonly class Shape
     {
         $null = new JsonObject(['type' => 'null']);
 
-        return new self(new JsonObject(['anyOf' => [$this->schema, $null]]), fn(mixed $value, string $path): ?string => $value === null ? null : $this->broken($value, $path));
+        return new self(new JsonObject(['anyOf' => [$this->schema, $null]]), fn(mixed $value, string $path): ?Violation => $value === null ? null : $this->broken($value, $path));
     }
 
     /**
@@ -197,16 +198,16 @@ final readonly class Shape
     /**
      * The first rule that the value breaks, or null when it has this shape.
      */
-    public function broken(mixed $value, string $path): ?string
+    public function broken(mixed $value, string $path): ?Violation
     {
         return ($this->rule)($value, $path);
     }
 
-    private static function outside(int|float $value, int|float|null $least, int|float|null $most, string $path): ?string
+    private static function outside(int|float $value, int|float|null $least, int|float|null $most, string $path): ?Violation
     {
         return match (true) {
-            $least !== null && $value < $least => "{$path} is less than {$least}",
-            $most !== null && $value > $most => "{$path} is more than {$most}",
+            $least !== null && $value < $least => new Violation(field: $path, code: 'minimum', rule: "is less than {$least}"),
+            $most !== null && $value > $most => new Violation(field: $path, code: 'maximum', rule: "is more than {$most}"),
             default => null,
         };
     }
@@ -229,7 +230,7 @@ final readonly class Shape
 
         return $most <= self::LONGEST
             ? $most
-            : throw UnsupportedTypeException::because("The pattern {$pattern}", 'a group that repeats is for texts of at most ' . self::LONGEST . ' characters');
+            : throw UnsupportedTypeException::repeatedGroupInALongText($pattern);
     }
 
     /**
@@ -259,7 +260,7 @@ final readonly class Shape
 
         return preg_match(self::PORTABLE, $pattern) === 1 && @preg_match($expression, '') !== false
             ? $expression
-            : throw UnsupportedTypeException::because("The pattern {$pattern}", 'it has to mean the same in PCRE and in ECMA-262: list the characters of each class, and escape only what has a meaning');
+            : throw UnsupportedTypeException::patternWithTwoMeanings($pattern);
     }
 
     /**
@@ -289,16 +290,16 @@ final readonly class Shape
     /**
      * @param list<string> $required
      */
-    private static function missing(mixed $value, array $required, string $path): ?string
+    private static function missing(mixed $value, array $required, string $path): ?Violation
     {
         if (!$value instanceof JsonObject) {
-            return "{$path} is not an object";
+            return new Violation(field: $path, code: 'type', rule: 'is not an object');
         }
 
         /** @var string|null $missing Psalm 6.19 has no signature for array_find() */
         $missing = array_find($required, static fn(string $name): bool => !array_key_exists($name, $value->members));
 
-        return $missing === null ? null : "{$path} has no {$missing}";
+        return $missing === null ? null : new Violation(field: $path, code: 'required', rule: "has no {$missing}");
     }
 
     /**
@@ -312,7 +313,7 @@ final readonly class Shape
     /**
      * @param list<mixed> $items
      */
-    private static function brokenItem(array $items, self $item, string $path): ?string
+    private static function brokenItem(array $items, self $item, string $path): ?Violation
     {
         /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($items as $value) {
@@ -329,7 +330,7 @@ final readonly class Shape
     /**
      * @param array<array-key, self> $members
      */
-    private static function brokenMember(mixed $value, array $members, ?self $others, string $path): ?string
+    private static function brokenMember(mixed $value, array $members, ?self $others, string $path): ?Violation
     {
         /** @var mixed $member Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($value instanceof JsonObject ? $value->members : [] as $name => $member) {

@@ -132,7 +132,7 @@ foreach ($cases as [$arguments, $expectedRule]) {
         $type->read(new JsonObject($arguments));
         throw new LogicException('An invalid value was accepted.');
     } catch (RefusedValueException $refused) {
-        assert($refused->rule === $expectedRule);
+        assert($refused->violation->message === $expectedRule);
     }
 }
 ```
@@ -426,6 +426,10 @@ The server writes to the PSR-3 logger of the host. A call has two records, at th
 - So has a call to a tool that the caller does not have, with the outcome `not_allowed` or `unknown_tool` and without the
   last three members. A name that nobody registered is a text of the client, so `tool` is null then.
 
+A request that failed has a record at the level `error`, `MCP request failed`, because its client only reads
+`Internal error.` It has the class of the `exception`, the file and the line where it was thrown as `at`, and the `rule`
+when the result of a tool did not fit its schema, such as `result.total is less than 1`.
+
 No record has an argument, a result or a message of an exception. A call whose first record cannot be written does not
 start.
 
@@ -479,21 +483,49 @@ This is one of the optional AI components, with [AI Platform](https://github.com
 
 ## Errors
 
-Codes come from the block 5600–5699 of `kariricode/exception`, prefix `MCP`. Every exception implements `McpException`.
+Each failure is one final class with one code of the block 5600–5699 of `kariricode/exception`, prefix `MCP`. All of them
+implement `McpException`.
 
-| Code | Class | Family | When |
-| --- | --- | --- | --- |
-| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no canonical JSON |
-| MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express |
-| MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range |
-| MCP_5620 | `RefusedValueException` | Validation | A value that breaks its schema |
-| MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave |
-| MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart |
-| MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect |
-| MCP_5680 | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start |
+| Code | Class | Family | When | What it holds |
+| --- | --- | --- | --- | --- |
+| MCP_5600 | `InvalidToolException` | Configuration | A name out of form or taken, no description, or a definition that is no JSON | `$tool` |
+| MCP_5601 | `UnsupportedTypeException` | Configuration | A type that the schema and the reader cannot both express | `$type`, `$keywords` |
+| MCP_5602 | `InvalidLimitException` | Configuration | A limit out of its range | `$limit`, `$least`, `$most` |
+| MCP_5620 | `RefusedValueException` | Validation | Arguments that do not fit their schema | `$violation` |
+| MCP_5621 | `InvalidResultException` | Runtime | A result that may not leave | `$violation`, `$bytes` |
+| MCP_5640 | `StreamsTakenException` | Runtime | No standard streams to set apart | |
+| MCP_5660 | `KeyNotKeptException` | Configuration | A key that cannot commit with its effect | `$claim` |
+| MCP_5661 | `OperationRefusedException` | Conflict | Only inside the transaction of an effect: it undoes the claim of a call that may no longer run, and the client reads the reason | `$refusal` |
+| MCP_5680 | `SupervisionException` | Runtime | Only from `mcp-supervise`, on its standard error: a system without `/proc`, `posix` or `pcntl`, or a command that does not start | |
 
-A client never reads their messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure that
-is `ClientSafe`, or `Internal error.`
+A message begins with the code and says which rule was broken. It is the same each time, so it is safe in a log. Where
+that happened is in the properties:
+
+```php
+use KaririCode\Mcp\Exception\UnsupportedTypeException;
+use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+
+final readonly class Order
+{
+    /** @param list<string> $lines */
+    public function __construct(public array $lines) {}
+}
+
+try {
+    TypedObject::of(Order::class);
+} catch (UnsupportedTypeException $refused) {
+    assert($refused->getMessage() === '[MCP_5601] A list says what its items are, with #[Property(items: …)].');
+    assert($refused->type === 'Order::$lines');
+}
+assert(isset($refused));
+```
+
+A `$violation` is the `ValidationError` of `kariricode/contract`: `$field` is the path of the member, such as
+`arguments.number`, `$code` is the keyword of JSON Schema that it breaks, such as `minimum`, and `$message` says both,
+such as `arguments.number is less than 1`. It never has the value.
+
+A client reads none of these messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure
+that is `ClientSafe`, or `Internal error.`
 
 ## Conformance
 

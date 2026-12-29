@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
+use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use Psr\Log\LoggerInterface;
@@ -33,7 +34,8 @@ final readonly class Protocol
 
     /**
      * What fails here is written to the log by its class and place only: a
-     * message can hold data of the tool. The client reads "Internal error."
+     * message can hold data of the tool. The rule that a result broke has
+     * none. The client reads "Internal error."
      */
     public function answer(Request $request, Connection $connection): Success|Failure
     {
@@ -42,7 +44,11 @@ final readonly class Protocol
 
             return $meta instanceof Failure ? $meta : $this->served(request: $request, meta: $meta, connection: $connection);
         } catch (Throwable $thrown) {
-            $this->log->error('MCP request failed', ['exception' => $thrown::class, 'at' => basename($thrown->getFile()) . ':' . $thrown->getLine()]);
+            $this->log->error('MCP request failed', [
+                'exception' => $thrown::class,
+                'at' => basename($thrown->getFile()) . ':' . $thrown->getLine(),
+                'rule' => $thrown instanceof InvalidResultException ? $thrown->violation?->message : null,
+            ]);
 
             return Failure::internal($request->id);
         }

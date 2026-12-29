@@ -11,6 +11,9 @@ namespace KaririCode\Mcp\Integration\OpenApi;
  */
 final readonly class Field
 {
+    /**
+     * @param Binding<mixed, mixed> $type
+     */
     public function __construct(
         public string $property,
         public Binding $type,
