@@ -99,6 +99,12 @@ final readonly class ChangingTool implements Tool
     #[Override]
     public function serve(JsonObject $arguments, Invocation $invocation, Authority $authority, ?string $key): CallResult
     {
+        $key = Operation::key($key);
+
+        if ($key === null) {
+            return CallResult::refused(CallOutcome::InvalidArguments, 'The idempotency key is not a text of 16 to 255 letters, digits, "-", ".", "_" or "~".');
+        }
+
         try {
             $input = $this->input->read($arguments);
         } catch (RefusedValueException $refused) {
@@ -107,7 +113,7 @@ final readonly class ChangingTool implements Tool
 
         $operation = new Operation(
             tool: $this->name,
-            key: (string) $key,
+            key: $key,
             digest: RequestDigest::of($this->name, $arguments),
             invocation: $invocation,
             output: $this->output,

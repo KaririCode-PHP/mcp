@@ -21,6 +21,7 @@ use KaririCode\Mcp\ValueObject\ToolInfo;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -80,7 +81,21 @@ final class ChangingToolTest extends TestCase
         self::assertSame([], $this->operations);
     }
 
-    private function call(int $milliseconds): CallResult
+    #[Test]
+    #[TestWith([null])]
+    #[TestWith([''])]
+    #[TestWith(['fifteen-letters'])]
+    #[TestWith(['a space in the key'])]
+    public function aCallWithoutAKeyThatFitsIsRefusedBeforeAnythingIsAsked(?string $key): void
+    {
+        $result = $this->call(milliseconds: 5_000, key: $key);
+
+        self::assertSame(CallOutcome::InvalidArguments, $result->outcome);
+        self::assertEquals(CallResult::refused(CallOutcome::InvalidArguments, 'The idempotency key is not a text of 16 to 255 letters, digits, "-", ".", "_" or "~".'), $result);
+        self::assertSame([[], []], [$this->operations, $this->rights->asked]);
+    }
+
+    private function call(int $milliseconds, ?string $key = 'open-invoice-42-for-ana'): CallResult
     {
         $handler = self::createStub(EffectHandler::class);
         $handler->method('handle')->willReturnCallback(function (object $input, Operation $operation): Recorded {
@@ -90,6 +105,6 @@ final class ChangingToolTest extends TestCase
         });
         $tool = new ChangingTool(new ToolInfo('open_invoice', 'Opens an invoice.'), TypedObject::of(InvoiceNumber::class), TypedObject::of(Invoice::class), $handler);
 
-        return $tool->serve(new JsonObject(['id' => 42]), new Invocation(Caller::of(), Budget::of($milliseconds, 1_024)), $this->rights, 'open-invoice-42-for-ana');
+        return $tool->serve(new JsonObject(['id' => 42]), new Invocation(Caller::of(), Budget::of($milliseconds, 1_024)), $this->rights, $key);
     }
 }

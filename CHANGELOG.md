@@ -5,6 +5,11 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Make `Tool` and `CallResult` public, so an application can call a tool in its own process.
+  `CallResult` has the checked result and says whether it is a stored one. A tool with an
+  effect answers `invalid_arguments` to a call whose key has not the form of ADR-003. Before,
+  such a call reached the handler with an empty key.
+
 - Say in each docblock what a version promises. `Authority` is `@api`, the other types that an
   application uses are `@experimental`, and those behind `mcp-supervise` are `@internal`
   (ADR-007).

@@ -32,6 +32,7 @@ production readiness is made.
 - [Installation](#installation)
 - [Usage](#usage)
 - [Tools with an effect](#tools-with-an-effect)
+- [Call a tool in the same process](#call-a-tool-in-the-same-process)
 - [The supervisor](#the-supervisor)
 - [The log](#the-log)
 - [Limits](#limits)
@@ -251,6 +252,122 @@ A rollback can fail too. Its transaction then stays open until the connection en
 what was never committed. This is why the check of the host asks for an open transaction.
 
 A client that does not know the extension can call the tools that read, and no other.
+
+## Call a tool in the same process
+
+An application that runs a model itself, or an agent, calls its registered tools without a server. It finds the tool by
+the name that the model proposed and gives it the proposed arguments. The input type, the authority, the key, the time
+and the output type are checked as in a server:
+
+```php
+<?php
+require_once getcwd() . '/vendor/autoload.php';
+
+use KaririCode\Contract\Resilience\{RateLimitDecision, RateLimiter};
+use KaririCode\Contract\Security\Identity;
+use KaririCode\Idempotency\Core\Idempotency;
+use KaririCode\Idempotency\Core\Store\PdoStore;
+use KaririCode\Mcp\Contract\{Authority, ToolHandler};
+use KaririCode\Mcp\Core\{ChangingTool, ToolRegistry};
+use KaririCode\Mcp\Enum\CallOutcome;
+use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
+use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+use KaririCode\Mcp\ValueObject\{Access, Budget, CallResult, Invocation, ToolInfo};
+use KaririCode\Serializer\ValueObject\JsonObject;
+
+final readonly class Payment
+{
+    public function __construct(public int $invoice, public int $cents) {}
+}
+
+final readonly class PayInvoice implements ToolHandler
+{
+    public function __construct(private PDO $pdo) {}
+
+    public function handle(object $input, Invocation $invocation): Payment
+    {
+        $insert = $this->pdo->prepare('INSERT INTO payments (tenant, invoice, cents) VALUES (?, ?, ?)');
+        $insert->execute([$invocation->caller->claim('tenant_id'), $input->invoice, $input->cents]);
+
+        return $input;
+    }
+}
+
+// Stand-ins for what the application has: who is signed in, what a person may do, and how often.
+$ana = new class implements Identity {
+    public string $subject = 'ana';
+    public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'acme'];
+    public function hasRole(string $role): bool { return false; }
+    public function hasScope(string $scope): bool { return false; }
+    public function hasAnyRole(string ...$roles): bool { return false; }
+    public function hasAllScopes(string ...$scopes): bool { return false; }
+    public function claim(string $key, mixed $default = null): mixed { return $this->claims[$key] ?? $default; }
+    public function isAnonymous(): bool { return false; }
+};
+$rights = new class implements Authority {
+    public function allows(Identity $caller, string $tool, ?object $input = null): bool { return $tool === 'pay_invoice'; }
+};
+$limiter = new class implements RateLimiter {
+    public function attempt(string $key, int $cost = 1): RateLimitDecision { throw new LogicException('Only a server asks.'); }
+    public function peek(string $key): RateLimitDecision { return $this->attempt($key); }
+    public function reset(string $key): void {}
+};
+$access = new Access(static fn(): ?Identity => $ana, $rights, $limiter);
+
+// The tools, once.
+$pdo = new PDO('sqlite::memory:', options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$pdo->exec('CREATE TABLE payments (tenant TEXT, invoice INTEGER, cents INTEGER)');
+$pdo->exec(PdoStore::createTable('sqlite'));
+$store = new PdoStore($pdo);
+$tools = new ToolRegistry(new ChangingTool(
+    new ToolInfo('pay_invoice', 'Records the payment of an invoice.'),
+    input: TypedObject::of(Payment::class),
+    output: TypedObject::of(Payment::class),
+    handler: new OnceInTransaction(new PayInvoice($pdo), new Idempotency($store), $store->transactional(...)),
+));
+
+// Each call. The key is of the application: one for each effect that it intends.
+$call = static function (string $name, array $arguments, string $key) use ($access, $tools): ?CallResult {
+    $caller = $access->caller();
+    $tool = $tools->find($name);
+
+    return $caller === null || $tool === null || !$access->allows($caller, $name)
+        ? null   // this caller has no such tool
+        : $tool->serve(
+            arguments: new JsonObject($arguments),
+            invocation: new Invocation($caller, Budget::of(milliseconds: 5_000, resultBytes: 65_536)),
+            authority: $access,   // it finds the caller again after the wait for the key
+            key: $key,
+        );
+};
+
+$paid = $call('pay_invoice', ['invoice' => 42, 'cents' => 2_500], 'payment-of-invoice-42');
+assert($paid?->outcome === CallOutcome::Answered && $paid->result?->json === '{"cents":2500,"invoice":42}');
+
+$again = $call('pay_invoice', ['invoice' => 42, 'cents' => 2_500], 'payment-of-invoice-42');
+assert($again?->replayed && $again->result?->json === $paid->result->json);
+assert($pdo->query('SELECT COUNT(*) FROM payments')->fetchColumn() === 1);
+
+assert($call('pay_invoice', ['invoice' => '42', 'cents' => 1], 'another-payment-of-42')?->outcome === CallOutcome::InvalidArguments);
+assert($call('pay_invoice', ['invoice' => 42, 'cents' => 1], 'short')?->outcome === CallOutcome::InvalidArguments);
+assert($call('drop_table', [], 'another-payment-of-42') === null);
+```
+
+`$outcome` says how the call ended, `$result` has the checked result when there is one, and `$members` is the whole
+answer as MCP writes it, with the text of a refusal. A key without 16 to 255 characters of `A-Z a-z 0-9 . _ ~ -` is
+`invalid_arguments` for a tool with an effect. A tool that reads needs none.
+
+What a server does around a call is the work of the application here:
+
+- **The rate.** Nothing counts the calls. Count them for the person and the tenant together.
+- **The record.** Nothing is written to a log. Write one record before `serve()` and one after it, as in
+  [The log](#the-log), without the arguments and the result.
+- **The time.** The budget is asked before the handler starts, and nothing ends one that hangs. Give the driver of the
+  database a time limit of its own.
+- **A failure.** What the handler throws reaches the application as it is. Only the `clientMessage()` of one that is
+  `ClientSafe` is written for a model.
+- **Transactions.** `OnceInTransaction` begins its own, and refuses a call while the connection has another one open.
+  After a failure ask the connection whether one stayed open, and close the connection then.
 
 ## The supervisor
 

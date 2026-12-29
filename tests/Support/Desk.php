@@ -99,17 +99,27 @@ final class Desk
     {
         return new McpServer(
             info: new ServerInfo('invoices', '1.0.0'),
-            tools: new ToolRegistry(
-                new ReadingTool(new ToolInfo('find_invoice', 'Finds one invoice.'), TypedObject::of(InvoiceNumber::class), TypedObject::of(Invoice::class), $this->findInvoice),
-                new ChangingTool(new ToolInfo('open_invoice', 'Opens an invoice.'), TypedObject::of(NewInvoice::class), TypedObject::of(Invoice::class), $this->once()),
-                new ReadingTool(new ToolInfo('tenant_report', 'Counts the invoices of a tenant.'), TypedObject::of(ReportOf::class), TypedObject::of(Report::class), $this->writeReport),
-                ...$this->more,
-            ),
-            access: new Access($this->identity ?? fn(): ?Identity => $this->caller, $this->rights, $this->rate),
+            tools: $this->tools(),
+            access: $this->access(),
             log: $this->log,
             healthy: fn(): bool => !$this->pdo->inTransaction(),
             limits: $this->limits,
         );
+    }
+
+    public function tools(): ToolRegistry
+    {
+        return new ToolRegistry(
+            new ReadingTool(new ToolInfo('find_invoice', 'Finds one invoice.'), TypedObject::of(InvoiceNumber::class), TypedObject::of(Invoice::class), $this->findInvoice),
+            new ChangingTool(new ToolInfo('open_invoice', 'Opens an invoice.'), TypedObject::of(NewInvoice::class), TypedObject::of(Invoice::class), $this->once()),
+            new ReadingTool(new ToolInfo('tenant_report', 'Counts the invoices of a tenant.'), TypedObject::of(ReportOf::class), TypedObject::of(Report::class), $this->writeReport),
+            ...$this->more,
+        );
+    }
+
+    public function access(): Access
+    {
+        return new Access($this->identity ?? fn(): ?Identity => $this->caller, $this->rights, $this->rate);
     }
 
     /**

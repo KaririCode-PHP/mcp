@@ -79,6 +79,10 @@ a version date orders or proves supported behavior.
 - A progress notification belongs to a request that is being served and that
   asked for it with a token. Each one has a greater value than the one before,
   and none follows the answer. What a tool reports beyond that is not sent.
+- A registered tool can be called without a transport, in the process of the
+  application. R03, R04, R08 and R10 hold there as they do behind a server. The
+  rate, the records and the end of a tool that hangs (R09, R12) belong to the
+  application then.
 - Only newline-framed stdio belongs to initial admission. Standard Streamable
   HTTP is a future separate gate; legacy HTTP+SSE is not part of the modern
   target. Request-scoped SSE on Streamable HTTP is a different mechanism.
