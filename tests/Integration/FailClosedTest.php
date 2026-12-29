@@ -11,13 +11,13 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
- * What the slice has to refuse, over the whole server. Each test looks at what
+ * What a call is refused for, over the whole server. Each test looks at what
  * did not happen too: no handler, no key, no row.
  */
 #[Group('fail-closed')]
 final class FailClosedTest extends TestCase
 {
-    /** NEG-03, for a tool that declares no tenant: none does. */
+    /** For a tool that declares no tenant: none does. */
     #[Test]
     #[TestWith(['{"customer":"Bia","total":2500,"tenant_id":"globex"}'])]
     #[TestWith(['{"customer":"Bia","total":2500,"lines":[{"text":"rent","tenant_id":"globex"}]}'])]
@@ -34,7 +34,7 @@ final class FailClosedTest extends TestCase
         self::assertUntouched($desk);
     }
 
-    /** NEG-03, for a tool that declares one: the authority compares it with the caller. */
+    /** For a tool that declares one: the authority compares it with the caller. */
     #[Test]
     public function aTenantInTheArgumentsGivesNoRight(): void
     {
@@ -47,7 +47,6 @@ final class FailClosedTest extends TestCase
         self::assertSame(['not_allowed', 'answered'], $desk->log->outcomes());
     }
 
-    /** NEG-04. */
     #[Test]
     public function aKeyOfAnotherRequestIsAConflictAndRunsNothing(): void
     {
@@ -63,7 +62,6 @@ final class FailClosedTest extends TestCase
         self::assertSame(1, $desk->rows('invoices'));
     }
 
-    /** NEG-08, a value of another type. */
     #[Test]
     #[TestWith(['{"customer":"Bia","total":"2500"}', 'total is not an integer'])]
     #[TestWith(['{"customer":"Bia","total":2500.5}', 'total is not an integer'])]
@@ -81,7 +79,6 @@ final class FailClosedTest extends TestCase
         self::assertUntouched($desk);
     }
 
-    /** NEG-08, a name that is there twice. */
     #[Test]
     public function aRepeatedNameIsNotResolved(): void
     {
@@ -93,7 +90,7 @@ final class FailClosedTest extends TestCase
         self::assertUntouched($desk);
     }
 
-    /** NEG-09: the client is gone in the middle of a message, wherever that is. */
+    /** The client is gone in the middle of a message, wherever that is. */
     #[Test]
     public function argumentsThatWereCutEnterNoHandler(): void
     {

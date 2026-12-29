@@ -183,9 +183,8 @@ final class CommandTest extends TestCase
     }
 
     /**
-     * REUSE-NEG-05 once more, with the end that the supervisor makes: the
-     * server hangs after the commit and never answers, and the next one has the
-     * result.
+     * As in RestartTest, with the end that the supervisor makes: the server
+     * hangs after the commit and never answers, and the next one has the result.
      */
     #[Test]
     public function aSupervisedEndLosesNoEffect(): void

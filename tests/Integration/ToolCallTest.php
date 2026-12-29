@@ -73,7 +73,7 @@ final class ToolCallTest extends TestCase
         );
     }
 
-    /** C7, with a right that is taken away in between. */
+    /** With a right that is taken away in between. */
     #[Test]
     #[Group('fail-closed')]
     public function theListHasOnlyWhatTheCallerMayCallNow(): void
@@ -128,7 +128,7 @@ final class ToolCallTest extends TestCase
         self::assertStringNotContainsString('no_such_tool', $desk->log->text(), 'without the name that the client made up');
     }
 
-    /** C8: the right is taken away between the call and its repetition. */
+    /** The right is taken away between the call and its repetition. */
     #[Test]
     #[Group('fail-closed')]
     public function aRepeatedCallIsDecidedAgainBeforeTheStoredResultIsRead(): void
@@ -147,8 +147,8 @@ final class ToolCallTest extends TestCase
     }
 
     /**
-     * C8 in one process: over stdio a server lives as long as its client, so
-     * who calls is found again for each message.
+     * In one process: over stdio a server lives as long as its client, so who
+     * calls is found again for each message.
      */
     #[Test]
     #[Group('fail-closed')]
@@ -235,7 +235,7 @@ final class ToolCallTest extends TestCase
         self::assertSame(['not_allowed'], $desk->log->outcomes());
     }
 
-    /** C8: the right is taken away after the tool was found and before its handler starts. */
+    /** The right is taken away after the tool was found and before its handler starts. */
     #[Test]
     #[Group('fail-closed')]
     #[TestWith(['open_invoice', self::ARGUMENTS, 2])]
@@ -317,7 +317,7 @@ final class ToolCallTest extends TestCase
         self::assertTrue($desk->call('find_invoice', '{"id":1}')->isAnswer(), 'a tool that reads needs neither');
     }
 
-    /** C3: the result expires and the operation does not. */
+    /** The result expires and the operation does not. */
     #[Test]
     #[Group('fail-closed')]
     #[TestWith(['P2D'])]
@@ -339,7 +339,7 @@ final class ToolCallTest extends TestCase
         self::assertSame('conflict', $desk->call('open_invoice', '{"customer":"Bia","total":1}', Desk::KEY)->state(), 'and the key is still the one of that request');
     }
 
-    /** C4: a key that was claimed and has no result, before and after its lock ends. */
+    /** A key that was claimed and has no result, before and after its lock ends. */
     #[Test]
     #[Group('fail-closed')]
     public function anUnknownOperationRunsNothingUntilItIsReconciled(): void

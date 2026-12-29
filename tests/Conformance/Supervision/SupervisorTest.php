@@ -21,8 +21,8 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C6: one test for each limit, against a server that is a process and passes
- * it. What the server started has to be gone each time.
+ * One test for each limit, against a server that is a process and passes it.
+ * What the server started has to be gone each time.
  */
 #[Group('fail-closed')]
 #[RequiresOperatingSystemFamily('Linux')]
