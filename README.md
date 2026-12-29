@@ -538,9 +538,10 @@ A `$violation` is the `ValidationError` of `kariricode/contract`: `$field` is th
 `arguments.number`, `$code` is the keyword of JSON Schema that it breaks, such as `minimum`, and `$message` says both,
 such as `arguments.number is less than 1`. It never has the value.
 
-A client reads none of these messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure
-that is `ClientSafe`, or `Internal error.` A failure of the family Configuration, ContainerFailure or Runtime itself is a
-fault of the server, so a client reads `Internal error.` even when it has a text for it.
+A client reads none of these messages. It reads the rule that its arguments broke, the `clientMessage()` of a failure of
+a tool that is `ClientSafe`, or `Internal error.` The family of `kariricode/contract` decides which: a client can act on
+NotFound, Validation, Conflict and the like. A failure of Configuration, ContainerFailure or Runtime itself, or of no
+family, is a fault of the server, and its text stays there even when it is `ClientSafe`.
 
 ## Conformance
 

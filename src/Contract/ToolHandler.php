@@ -12,9 +12,10 @@ use KaririCode\Mcp\ValueObject\Invocation;
  *
  * It runs only after the arguments fit the input type and the authority said
  * yes to them. A failure that is ClientSafe reaches the client as its
- * clientMessage(), except one of the family Configuration, ContainerFailure or
- * Runtime itself, which is a fault of the server. That one, and any other
- * failure, reaches the client as "Internal error."
+ * clientMessage(), when its family is one that a client can act on, such as
+ * NotFound or Conflict. One of Configuration, ContainerFailure or Runtime
+ * itself, or of no family, is a fault of the server. That one, and any failure
+ * that is not ClientSafe, reaches the client as "Internal error."
  *
  * Preconditions: $input is of the type that the tool was registered with.
  *

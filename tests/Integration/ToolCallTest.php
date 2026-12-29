@@ -477,6 +477,12 @@ final class ToolCallTest extends TestCase
                 return 'The ledger on 10.0.0.7 does not answer.';
             }
         }];
+        yield 'no family' => [new class ('why') extends RuntimeException implements ClientSafe {
+            public function clientMessage(): string
+            {
+                return 'Line 7 of the ledger is broken.';
+            }
+        }];
     }
 
     /** It goes to the client as a result does, so it has the same limit. */

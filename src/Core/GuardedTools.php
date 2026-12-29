@@ -159,7 +159,7 @@ final readonly class GuardedTools implements ToolSet
             return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->meta->key);
         } catch (ClientSafe $failure) {
             return match (Category::of($failure)) {
-                // Faults of the server, whatever text they have: decision 3 of Specification ADR-001.
+                // Faults of the server, whatever text they have (Specification ADR-001, decision 3). Internal is a failure of no family.
                 Category::Runtime, Category::Configuration, Category::ContainerFailure, Category::Internal => throw $failure,
                 default => $this->refusal($failure->clientMessage()),
             };
