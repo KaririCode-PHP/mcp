@@ -1,106 +1,82 @@
-# Application MCP trust boundaries
+# Trust boundaries
 
-Status: proposed draft v0.3.0
+Who is trusted with what when a model calls a tool of your application, and what happens between its request and its
+answer. [KC-AI-007](../spec/KC-AI-007.md) has the requirements behind it, and [SECURITY.md](../../SECURITY.md) the
+threats and their tests.
 
-## 1. Separation of proposal, authorization, execution and evidence
+## Who is trusted with what
 
-A model-generated tool proposal is untrusted data. Authentication identifies
-an actor; an authorization decision binds that actor and tenant to an action,
-resource, canonical argument digest and expiration. Only an independently
-validated policy decision can open the execution boundary. A successful
-execution does not establish that the remote result is true or authorized to
-change policy. Evidence must retain provenance, scope and uncertainty.
+| Part | Trusted with | Not trusted with |
+| --- | --- | --- |
+| The model | Nothing. It proposes a tool and its arguments | A permission. A proposal is data |
+| The client | The key of an effect. It creates one for each effect that it intends, and keeps it until it has the answer | Who the caller is, which tenant it is for and what it may do. Its name and its capabilities are its own words |
+| Your application | The caller, the rules, the rate, the log, and the tools, which are its code and have its rights | |
+| The database | The key, the effect and the result, in one transaction | |
+| The host | The start of the server under its supervisor, with the credential in the environment | |
+| The supervisor | The end of a server that passes a limit | What a message says. It passes the bytes on and reads none of them |
 
-The canonical shared invocation, reconciliation, usage and evidence schemas
-are defined by their owning AI components. This component does not copy or
-rewrite them.
+Four things are kept apart: what a model proposed, what your rules decided, what a tool did, and what its result says.
+That somebody is signed in is not a permission. That a handler ran does not make its result true.
 
-## 2. Request processing
+## The steps of a call
 
-1. Verify byte limits, framing, protocol revision, metadata, authentication
-   and requested operation.
-2. Resolve a registered handler, parse strict JSON and validate the pinned
-   input schema. Detect duplicate keys before canonicalization. Reject unknown
-   or unexpected keys according to the registered schema.
-3. Derive tenant and actor from the authenticated context. Check least
-   privilege, resource scope, approval and revocation at the effect boundary.
-   Approval cannot substitute for authorization.
-4. Before a write or external effect, persist invocation identity, request
-   digest and idempotency key. Apply a fencing token only to a resource capable
-   of checking it atomically; do not pretend that an external service accepts
-   fencing. On returned data, enforce the result schema and redact secrets.
+1. **Read the message.** One whole line, within the limits of bytes and names, is read as strict JSON. The request has
+   to name the revision and the capabilities of its client.
+2. **Find the caller.** Your application says who is there. For nobody, and for an anonymous identity, there is no tool.
+3. **Find the tool.** The name selects a registered tool that your rules allow this caller. A tool that is hidden and
+   one that does not exist have the same answer.
+4. **Look at the key.** A tool with an effect needs the extension, and a key in its form.
+5. **Count.** Your rate limiter counts the call for the person and the tenant together.
+6. **Record the start.** A call that cannot be recorded goes no further.
+7. **Read the arguments** as the input type of the tool. Nothing is converted, and a name that the type does not have is
+   refused.
+8. **Decide.** Your rules see the caller, the tool and the input. A deadline that passed ends the call here too, and so
+   does a cancellation of an effect.
+9. **Claim the key,** for a tool with an effect. A transaction begins and claims it, which can wait for another call
+   with the same key. After that the caller is found and the rules are asked once more. A no undoes the claim.
+10. **Run.** The handler runs, or the stored result of an earlier call is read.
+11. **Check the result** against the output type and the limit of bytes. The one of an effect is stored with its key,
+    and the transaction commits.
+12. **Record the end,** with the outcome.
+13. **Ask whether the process is healthy.** On a no the client reads an internal error, and the server ends.
+14. **Answer,** unless the client cancelled the request.
 
-The handler MUST NOT be entered for rejected requests. A complete and
-authorized request may still fail. Outputs must be sanitized within the
-response boundary and treated as data, never executable instructions. Partial
-streamed model arguments must not execute a tool before validation gates
-finish.
+A refusal in the first nine steps means that no handler runs. The client reads the refusal, and
+[The log](../../README.md#the-log) says which refusals have a record.
 
-## 3. Modern and compatibility protocol boundaries
+[A call in your own process](../../README.md#call-a-tool-in-the-same-process) has the steps 7 to 11. The others are the
+work of your application there.
 
-Use the [MCP protocol versioning rules](https://modelcontextprotocol.io/specification/2026-07-28/basic/versioning)
-for revision negotiation. For modern requests, use
-`io.modelcontextprotocol/protocolVersion` and
-`io.modelcontextprotocol/clientCapabilities` in `params._meta`.
-Do not bind tenant authority to stdio process identity or connection history.
-A client can omit discovery, but the server must offer it. Legacy
-`initialize`-based lifecycles cannot authorize modern requests or cause an
-automatic fallback after a failed authentication/authorization attempt.
+## The process
 
-Initial stdio operation uses explicitly provisioned process credentials and
-trusted host context, not the HTTP OAuth flow. Do not run tool descriptions
-as shell commands, and do not let discovered names expose arbitrary handlers.
-Keep protocol frames on the data stream and diagnostics separate; never
-include credentials in either result or diagnostic metadata.
+The credential belongs to the process, and the rights do not. They are looked up for each message, because a server
+lives as long as its client.
 
-For a future Streamable HTTP adapter, require the modern version/body/header
-agreement and standard routing, origin and transport validation rules.
-Protocol revision metadata, routing headers, tool annotations and declared
-capabilities are not authority and remain untrusted.
+The protocol has its own copies of standard input and output. The numbers 0 and 1 lead to nothing and to standard error
+before the rest of the application is loaded, so what PHP, a tool or a child process prints never becomes a message. It
+is on standard error as it was printed, and nobody takes a secret out of it. A child process inherits the copies, so one
+that a tool leaves behind ends the server ([ADR-006](../adr/ADR-006-supervised-process.md)).
 
-## 4. Remote HTTP authorization (future admission)
+The description of a tool is a text for a model. Nothing here runs it, and nothing in it is a rule.
 
-Use the
-[MCP authorization specification](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
-and its referenced OAuth standards. The protocol flow applies to
-HTTP-based transport, not stdio. A protected MCP endpoint is an OAuth
-resource server, not a generic token forwarder.
+## Tenants
 
-- Use externally managed identity and validated issuer metadata, protected
-  resource metadata (RFC 9728), discovery, PKCE and least-privilege scopes.
-- Send the intended canonical resource in both authorization and token
-  requests ([RFC 8707](https://www.rfc-editor.org/rfc/rfc8707)).
-- Validate token integrity, expiry, issuer and intended audience at the
-  resource server for every protected request. An invalid or wrong-audience
-  bearer token receives HTTP 401 without reaching a tool. JWT token profiles,
-  when used, follow [RFC 9068](https://www.rfc-editor.org/rfc/rfc9068); opaque
-  tokens require equivalent authoritative introspection.
-- In the callback, compare a present `iss` with the previously established
-  issuer exactly; reject its absence where supported as advertised, and never
-  exchange the code when validation fails
-  ([RFC 9207](https://www.rfc-editor.org/rfc/rfc9207)).
-- Do not pass third-party tokens through to unrelated resources. Delegation
-  uses verified identity and purpose-specific credentials issued for the
-  destination. A static proxy client cannot imply user consent: bind grants
-  to the actual client and intended resource to prevent confused-deputy attacks.
-- Apply bounded retries for explicit authorization challenges; timeout/unknown
-  external effects are not authorization challenges and MUST NOT retry blindly.
-  Do not invoke callbacks, open redirects, resolve remote schema references,
-  or fetch external URLs without trusted origin and egress policy validation.
+The tenant comes from the claim `tenant_id` of the identity, or from the claim that you name. A tenant among the
+arguments is refused, unless the tool declares such a member. Then it is an input that your rules see, and no right.
 
-## 5. Tenancy, cancellation and governance
+The rate, the key of an effect and the records name the tenant beside the person. The list of the tools is made for the
+caller of the message. It is marked as private and stale, so that no client keeps it for somebody else.
 
-`tenant_id` comes only from trusted identity context. Tool and RAG arguments,
-handles, cached tool lists, subscriptions, and explicit multi-round-trip
-continuation state must be isolated and checked again; handles are identifiers,
-not permissions. Default cache scope is private with no freshness guarantee
-until the policy proves safe sharing.
+## Effects that nobody is sure about
 
-A local cancellation or transport disconnect is not evidence of remote
-rollback. If the effect may have occurred, preserve `unknown` and require
-reconciliation. Persist authoritative results independently of caller claims.
-Keep audit records redacted, linked to invocation identity and scoped to the
-tenant. Irreversible or privileged effects require explicit trusted approval
-and policy-defined step-up outside the model's own dialogue; owner-managed
-emergency stop and audit durability are governance requirements, not a
-library-level attestation.
+A cancellation, a closed connection and the end of a server do not undo an effect. Its transaction says whether it
+happened. When the client asks again with the same key, it reads that the effect ran, with the stored result, or the
+effect runs now because it had not happened.
+
+An effect outside your database, such as an order at another company, is in no transaction with its key. When its answer
+is lost it stays `unknown`, and nothing runs under this key before your application found out what happened. A deadline
+is not an answer, and nothing here tries such an effect again by itself.
+
+## HTTP
+
+There is no transport over HTTP. One would have to meet KC-AI-007-R11.
