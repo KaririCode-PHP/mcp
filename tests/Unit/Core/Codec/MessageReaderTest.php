@@ -52,6 +52,16 @@ final class MessageReaderTest extends TestCase
         self::assertLessThan(2_000, intdiv(hrtime(true) - $began, 1_000_000));
     }
 
+    /** What an escape stands for is a text, also when it reads like another escape. */
+    #[Test]
+    public function aTextIsDecodedOnce(): void
+    {
+        $request = new MessageReader()->read('{"jsonrpc":"2.0","id":1,"method":"m","params":{"text":"\u005cu0041 %41 &amp;"}}');
+
+        self::assertInstanceOf(Request::class, $request);
+        self::assertSame(['text' => '\u0041 %41 &amp;'], $request->params->members);
+    }
+
     #[Test]
     #[TestWith([''])]
     #[TestWith([" \t\r"])]

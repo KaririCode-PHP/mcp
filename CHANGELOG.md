@@ -26,7 +26,7 @@ the revision `2026-07-28` over standard input and output.
   with what it started, daemons included. [The README](README.md#the-supervisor) says which process it does not find. It
   needs Linux and the extensions `posix` and `pcntl`.
 - Two log records for each call, without its arguments and its result: one before the tool starts and one with the
-  outcome. A message that is refused before a tool is looked for has one with the reason, and without its text.
+  outcome. A message that the protocol refuses has one with the reason, and without its text.
 - One exception class with one code for each failure, from `MCP_5600` on. All of them implement `McpException`.
 
 ### Before you start

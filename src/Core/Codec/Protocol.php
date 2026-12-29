@@ -33,19 +33,26 @@ final readonly class Protocol
     ) {}
 
     /**
+     * The answer to a request, or to a message that the reader refused.
+     *
      * What fails here is written to the log by its class and place only: a
      * message can hold data of the tool. The rule that a result broke has
      * none. The trace leads to the record of the call. The client reads
-     * "Internal error."
+     * "Internal error." When this record cannot be written either, the
+     * exception of the log ends the server.
      */
-    public function answer(Request $request, Connection $connection): Success|Failure
+    public function answer(Request|Failure $message, Connection $connection): Success|Failure
     {
         $meta = null;
 
         try {
-            $meta = RequestMeta::of($request);
+            if ($message instanceof Failure) {
+                return $this->refuse($message);
+            }
 
-            return $meta instanceof Failure ? $this->refuse($meta) : $this->served(request: $request, meta: $meta, connection: $connection);
+            $meta = RequestMeta::of($message);
+
+            return $meta instanceof Failure ? $this->refuse($meta) : $this->served(request: $message, meta: $meta, connection: $connection);
         } catch (Throwable $thrown) {
             $this->log->error('MCP request failed', [
                 'exception' => $thrown::class,
@@ -54,15 +61,15 @@ final readonly class Protocol
                 'trace' => $meta instanceof RequestMeta ? $meta->trace : null,
             ]);
 
-            return Failure::internal($request->id);
+            return Failure::internal($message->id);
         }
     }
 
     /**
-     * Refuses a message before a tool is looked for, and leaves one record of it. Every text of a Failure is one of this
-     * library, so the record has none of the client. Nobody was asked who the client is, so it names no person.
+     * Refuses a message whose call did not begin, and leaves one record of it. The text of a Failure is one of this library,
+     * so only the trace is of the client. Most messages end here before anybody asks for the person: the record names none.
      */
-    public function refuse(Failure $failure, ?RequestMeta $meta = null): Failure
+    private function refuse(Failure $failure, ?RequestMeta $meta = null): Failure
     {
         $this->log->notice('MCP message refused', ['code' => $failure->code->value, 'reason' => $failure->message, 'trace' => $meta?->trace]);
 

@@ -119,7 +119,7 @@ final class StdioServer implements Connection
 
         // What arrived behind the message can already cancel it.
         if (!$this->isCancelled()) {
-            $answer = $message instanceof Request ? $this->answer($message, $healthy) : $this->protocol->refuse($message);
+            $answer = $message instanceof Request ? $this->answer($message, $healthy) : $this->protocol->answer($message, $this);
 
             if (!$this->isCancelled()) {
                 $this->send($answer);

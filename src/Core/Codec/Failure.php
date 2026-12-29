@@ -64,7 +64,7 @@ final readonly class Failure
         return new self(id: $id, code: RpcErrorCode::MethodNotFound, message: 'Method not found.');
     }
 
-    public static function internal(int|string $id): self
+    public static function internal(int|string|null $id): self
     {
         return new self(id: $id, code: RpcErrorCode::InternalError, message: 'Internal error.');
     }

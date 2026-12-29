@@ -78,8 +78,8 @@ time.
 - **KC-AI-007-R12, records.** Each call of a tool MUST be recorded with the tool, the person, the tenant and the trace,
   and without its arguments and its result: once before the tool starts, so that a call which is cut leaves a record,
   and once with its outcome. The second record MUST say whether the client had cancelled the call and whether the result
-  is a stored one. A call that cannot be recorded MUST NOT start. A message that is refused before a tool is looked for MUST
-  leave a record with the reason, and without a text of the client.
+  is a stored one. A call that cannot be recorded MUST NOT start. A message that the protocol refuses MUST leave a record
+  with the reason, and without a text of the client other than the trace.
 
 ## Scope of 0.1
 
