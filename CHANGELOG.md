@@ -5,6 +5,10 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Send progress as the protocol wants it. A report that was not past the last one was sent,
+  and so was one of a tool that had kept the invocation of an earlier call. That invocation
+  also read the cancellation of the call that ran then, and reads now that it is cancelled.
+
 - Record a call before its tool starts too. A call that the supervisor ended, or that ended
   its own process, left nothing in the log. The record of the end says now whether the client
   had cancelled the call and whether the result is a stored one, and a refused call has its

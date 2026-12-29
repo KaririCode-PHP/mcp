@@ -9,7 +9,7 @@ use KaririCode\Mcp\Contract\Channel;
 
 /**
  * One call, as its tool sees it: who makes it, what it may use, and the client
- * behind it.
+ * behind it. It is over when the tool returns.
  *
  * Preconditions: $caller comes from the context of the host.
  *
@@ -57,12 +57,17 @@ final readonly class Invocation
         private ?Channel $channel = null,
     ) {}
 
+    /**
+     * Whether the client gave the call up. A tool that takes long asks between two steps, and stops.
+     *
+     * @phpstan-impure
+     */
     public function isCancelled(): bool
     {
         return $this->channel?->isCancelled() ?? false;
     }
 
-    /** Reports progress to a client that asked for it, and does nothing for any other. */
+    /** Reports progress to a client that asked for it, and does nothing for any other. $done has to grow each time. */
     public function progress(int $done, int $total): void
     {
         $this->channel?->progress($done, $total);

@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Mcp\Contract;
 
 /**
- * What a tool may do with the client while its call runs.
+ * What a tool may do with the client while its call runs. A tool that keeps it
+ * longer reads that the call is cancelled, and reports to nobody.
  *
  * Preconditions: none.
  *
@@ -54,8 +55,16 @@ namespace KaririCode\Mcp\Contract;
  */
 interface Channel
 {
-    /** @phpstan-impure */
+    /**
+     * Whether nobody waits for the answer any more.
+     *
+     * @phpstan-impure
+     */
     public function isCancelled(): bool;
 
+    /**
+     * Says how far the call is. The protocol wants a greater $done each time,
+     * so a report that is not past the last one is not sent.
+     */
     public function progress(int $done, int $total): void;
 }

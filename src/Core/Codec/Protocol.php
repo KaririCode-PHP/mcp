@@ -89,13 +89,13 @@ final readonly class Protocol
             return $refusal;
         }
 
-        $result = $this->tools->call($params->name, new Call(
-            arguments: $params->arguments,
-            connection: $connection,
-            progressToken: $meta->progressToken,
-            key: $meta->key,
-            trace: $meta->trace,
-        ));
+        $call = new Call(arguments: $params->arguments, meta: $meta, connection: $connection);
+
+        try {
+            $result = $this->tools->call($params->name, $call);
+        } finally {
+            $call->end();
+        }
 
         return $result === null ? Failure::unknownTool($request->id) : $this->success($request, $result->members);
     }

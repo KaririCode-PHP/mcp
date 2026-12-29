@@ -98,7 +98,7 @@ final readonly class GuardedTools implements ToolSet
         $tool = $this->visible($name, $caller);
 
         if ($caller === null || $tool === null) {
-            $this->missing(name: $name, caller: $caller, trace: $call->trace);
+            $this->missing(name: $name, caller: $caller, trace: $call->meta->trace);
 
             return null;
         }
@@ -112,7 +112,7 @@ final readonly class GuardedTools implements ToolSet
             return $result->members;
         } finally {
             $this->log->info('MCP tool call', [
-                ...$this->who(tool: $tool, caller: $caller, trace: $call->trace),
+                ...$this->who(tool: $tool, caller: $caller, trace: $call->meta->trace),
                 'outcome' => $outcome->value,
                 'cancelled' => $call->isCancelled(),
                 'replayed' => $replayed,
@@ -151,10 +151,10 @@ final readonly class GuardedTools implements ToolSet
             return CallResult::refused(CallOutcome::TooManyCalls, "There were too many calls. Try again in {$rate->retryAfter} seconds.");
         }
 
-        $this->log->info('MCP tool call started', $this->who(tool: $tool, caller: $caller, trace: $call->trace));
+        $this->log->info('MCP tool call started', $this->who(tool: $tool, caller: $caller, trace: $call->meta->trace));
 
         try {
-            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->key);
+            return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->meta->key);
         } catch (ClientSafe $refusal) {
             return CallResult::refused(CallOutcome::RefusedByTool, $refusal->clientMessage());
         }

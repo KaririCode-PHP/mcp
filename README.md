@@ -159,6 +159,10 @@ final readonly class FindInvoice implements ToolHandler
 new FindInvoice($invoices)->handle(new InvoiceNumber(42), new Invocation($caller, Budget::of(milliseconds: 1_000, resultBytes: 65_536)));
 ```
 
+A handler that takes long asks `$invocation->isCancelled()` between two steps, and stops when the client gave the call
+up. `$invocation->progress($done, $total)` tells a client that asked for it how far the call is. The protocol wants a
+greater `$done` each time, so a report that is not past the last one is not sent.
+
 The program of the server sets the standard streams apart before it loads anything else, so that not even a failure of
 the autoloader can write among the messages. The host gives the identity: over stdio its credential comes from the
 environment, and never from a message. The process lives as long as its client, so the server asks for the identity at

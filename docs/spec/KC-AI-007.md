@@ -76,6 +76,9 @@ a version date orders or proves supported behavior.
   removed, by the 2026 revision. They and other optional features remain
   disabled in KaririCode's initial supported subset. Do not advertise their
   capabilities before implementation and homologation.
+- A progress notification belongs to a request that is being served and that
+  asked for it with a token. Each one has a greater value than the one before,
+  and none follows the answer. What a tool reports beyond that is not sent.
 - Only newline-framed stdio belongs to initial admission. Standard Streamable
   HTTP is a future separate gate; legacy HTTP+SSE is not part of the modern
   target. Request-scoped SSE on Streamable HTTP is a different mechanism.

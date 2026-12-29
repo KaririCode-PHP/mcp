@@ -12,26 +12,37 @@ use Override;
  * One call of a tool, as the protocol read it. Its arguments are what the
  * client sent, and no tool sees them before they fit its input type.
  *
+ * It lasts as long as the tool runs. A tool that keeps it longer has no client
+ * any more: the token of its progress is only good for an active request, and
+ * the request that the connection serves then is another one.
+ *
  * @internal
  */
-final readonly class Call implements Channel
+final class Call implements Channel
 {
+    private bool $ended = false;
+
+    /** The last progress that was reported. */
+    private ?int $reached = null;
+
     /**
-     * @param string|null $key   the idempotency key of a call to a tool that changes something
-     * @param string|null $trace the trace that the client says the call belongs to
+     * @param RequestMeta $meta its key, its trace and the token of its progress
      */
     public function __construct(
-        public JsonObject $arguments,
-        private Connection $connection,
-        private int|string|null $progressToken = null,
-        public ?string $key = null,
-        public ?string $trace = null,
+        public readonly JsonObject $arguments,
+        public readonly RequestMeta $meta,
+        private readonly Connection $connection,
     ) {}
+
+    public function end(): void
+    {
+        $this->ended = true;
+    }
 
     #[Override]
     public function isCancelled(): bool
     {
-        return $this->connection->isCancelled();
+        return $this->ended || $this->connection->isCancelled();
     }
 
     /**
@@ -40,8 +51,13 @@ final readonly class Call implements Channel
     #[Override]
     public function progress(int $done, int $total): void
     {
-        if ($this->progressToken !== null) {
-            $this->connection->report(new Progress(token: $this->progressToken, done: $done, total: $total));
+        $token = $this->meta->progressToken;
+
+        if ($this->ended || $token === null || ($this->reached !== null && $done <= $this->reached)) {
+            return;
         }
+
+        $this->reached = $done;
+        $this->connection->report(new Progress(token: $token, done: $done, total: $total));
     }
 }

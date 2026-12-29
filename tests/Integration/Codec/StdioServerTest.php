@@ -93,6 +93,53 @@ final class StdioServerTest extends TestCase
         self::assertCount(1, $talk->lines(self::work(1) . "\n"));
     }
 
+    /** "The progress value MUST increase with each notification." */
+    #[Test]
+    public function aReportThatIsNotPastTheLastOneDoesNotLeave(): void
+    {
+        $talk = new Talk(new Scripted(static function (Call $call): JsonObject {
+            foreach ([5, 3, 5, -1, 6] as $done) {
+                $call->progress($done, 10);
+            }
+
+            return Scripted::text('done');
+        }));
+
+        self::assertSame(
+            ['"progress":5,"total":10', '"progress":6,"total":10'],
+            self::reports($talk->lines(self::work(1, ',"progressToken":"t"') . "\n")),
+        );
+    }
+
+    /** "Progress notifications MUST stop after completion", and only tokens of active requests are used. */
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function aCallThatEndedReportsNothingAndIsCancelledForWhoKeptIt(bool $fails): void
+    {
+        $kept = null;
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$kept, &$seen, $fails): JsonObject {
+            if ($kept instanceof Call) {
+                $kept->progress(9, 10);
+                $seen = ['kept' => $kept->isCancelled(), 'now' => $call->isCancelled()];
+
+                return Scripted::text('done');
+            }
+
+            $kept = $call;
+            $call->progress(1, 10);
+
+            return $fails ? throw new RuntimeException('The first call fails.') : Scripted::text('done');
+        }));
+
+        $lines = $talk->lines(self::work(1, ',"progressToken":"t"') . "\n" . self::work(2, ',"progressToken":"u"') . "\n");
+
+        self::assertSame(['"progress":1,"total":10'], self::reports($lines));
+        self::assertSame([null, 1, 2], array_map(self::id(...), $lines));
+        self::assertSame(['kept' => true, 'now' => false], $seen);
+    }
+
     #[Test]
     public function aClientThatReadsNothingIsGivenUp(): void
     {
@@ -277,6 +324,18 @@ final class StdioServerTest extends TestCase
     private static function cancel(string $id): string
     {
         return '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":' . $id . '}}';
+    }
+
+    /**
+     * @param list<string> $lines
+     *
+     * @return list<string> what the notifications of progress say
+     */
+    private static function reports(array $lines): array
+    {
+        $reports = array_filter($lines, static fn(string $line): bool => str_contains($line, '"notifications/progress"'));
+
+        return array_values(array_map(static fn(string $line): string => rtrim(substr($line, (int) strpos($line, '"progress":')), '}'), $reports));
     }
 
     private static function id(string $line): mixed

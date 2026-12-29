@@ -21,6 +21,10 @@ final readonly class RequestMeta
     /** A traceparent of W3C Trace Context. */
     private const string TRACE = '/\A[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}\z/';
 
+    /**
+     * @param string|null $key   the idempotency key of a call to a tool that changes something
+     * @param string|null $trace the trace that the client says the request belongs to
+     */
     private function __construct(
         private JsonObject $capabilities,
         public int|string|null $progressToken,

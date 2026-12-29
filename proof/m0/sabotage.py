@@ -87,7 +87,7 @@ DEFECTS = [
     ("a waiting request cannot be cancelled", "src/Core/Codec/StdioServer.php", "        $this->inbox->drop($id);\n", "", "cancellation", "a waiting request that is cancelled never starts"),
     ("a line that is too long is kept", "src/Core/Codec/Frames.php", "$tooLong = strlen($line) > $this->limit;", "$tooLong = false;", "limits", "an endless line is refused before it ends"),
     ("the last line needs its break", "src/Core/Codec/Frames.php", "$last = $this->ended && $line !== '';", "$last = false;", "framing", "the last line may miss its break"),
-    ("progress is sent under another token", "src/Core/Codec/Call.php", "new Progress(token: $this->progressToken,", "new Progress(token: 'other',", "table", "progress is sent before the result, under the token of the request"),
+    ("progress is sent under another token", "src/Core/Codec/Call.php", "new Progress(token: $token,", "new Progress(token: 'other',", "table", "progress is sent before the result, under the token of the request"),
     ("standard output is not set apart", "src/Core/Wire.php", "        fclose($stdout);\n", "", "purity", "only messages reach standard output"),
 ]
 
