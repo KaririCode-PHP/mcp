@@ -1,10 +1,14 @@
 #!/usr/bin/env bash
-# Criterion C9 of slice M1: the ARFA and ASVS levels stay undeclared until the maintainer approves
-# their evidence. spec:check asks for both, so it has to fail on these two points and on no other.
+# The configuration that the KaririCode Specification asks for, except for the ARFA and the ASVS level,
+# which nobody declared yet. spec:check has to fail on these two and on nothing else, so this script fails
+# when anything else is wrong, and also once the levels are declared: spec:check takes its place then.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-report=$(kcode --no-docker spec:check 2>&1 | sed 's/\x1b\[[0-9;]*m//g' || true)
-echo "$report"
-diff <(printf '%s\n' extra.kariricode.arfa.level extra.kariricode.asvs.level) <(grep '^✗' <<< "$report" | sed 's/^✗ \([^:]*\):.*/\1/' | sort)
-echo "The two levels are undeclared, and nothing else fails."
+if report=$(kcode --no-docker spec:check --json); then
+    echo 'The levels are declared. Run this in the place of the script: kcode --no-docker spec:check' >&2
+    exit 1
+fi
+
+jq --raw-output '.checks[] | "\(.status) \(.check): \(.message)"' <<< "$report"
+jq --exit-status '[.checks[] | select(.status != "passed") | .check] == ["extra.kariricode.arfa.level", "extra.kariricode.asvs.level"]' <<< "$report" > /dev/null

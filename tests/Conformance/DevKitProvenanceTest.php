@@ -4,19 +4,21 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Conformance;
 
+use KaririCode\Mcp\Tests\Support\SourceTree;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
+/** Specification §32.1: the workflow runs no tool that it did not check. */
 #[Group('fail-closed')]
 final class DevKitProvenanceTest extends TestCase
 {
+    private const string INSTALL = 'run: bash tools/ci/install-admitted-devkit.sh';
+
     #[Test]
-    public function theWorkflowChecksTheDevKitBeforeItRunsAnyGate(): void
+    public function theDevKitAndItsVerifierArePinned(): void
     {
-        $root = dirname(__DIR__, 2);
-        $workflow = (string) file_get_contents($root . '/.github/workflows/ci.yml');
-        $installer = (string) file_get_contents($root . '/tools/ci/install-admitted-devkit.sh');
+        $workflow = SourceTree::read('.github/workflows/ci.yml');
 
         foreach (['GH_CLI_SHA256', 'KCODE_SHA256', 'KCODE_BUNDLE_SHA256'] as $digest) {
             self::assertMatchesRegularExpression("/^  $digest: '[a-f0-9]{64}'$/m", $workflow);
@@ -24,11 +26,31 @@ final class DevKitProvenanceTest extends TestCase
         foreach (['KCODE_TAG_OBJECT', 'KCODE_SOURCE_COMMIT'] as $revision) {
             self::assertMatchesRegularExpression("/^  $revision: '[a-f0-9]{40}'$/m", $workflow);
         }
-        self::assertMatchesRegularExpression("/^  GH_CLI_VERSION: '[0-9]+\\.[0-9]+\\.[0-9]+'$/m", $workflow);
-        self::assertMatchesRegularExpression("/^  KCODE_VERSION: '[0-9]+\\.[0-9]+\\.[0-9]+'$/m", $workflow);
-        self::assertSame(2, substr_count($workflow, 'run: bash tools/ci/install-admitted-devkit.sh'));
-        self::assertMatchesRegularExpression('/run: bash tools\/ci\/install-admitted-devkit\.sh\s+- name: Install the tools of devkit\.lock\s+run: kcode init/', $workflow);
-        self::assertMatchesRegularExpression('/run: bash tools\/ci\/install-admitted-devkit\.sh\s+- run: kcode init/', $workflow);
+        foreach (['GH_CLI_VERSION', 'KCODE_VERSION'] as $version) {
+            self::assertMatchesRegularExpression("/^  $version: '[0-9]+\\.[0-9]+\\.[0-9]+'$/m", $workflow);
+        }
+    }
+
+    #[Test]
+    public function aJobRunsTheDevKitOnlyAfterItWasChecked(): void
+    {
+        $jobs = preg_split('/^  (?=[a-z-]+:$)/m', (string) strstr(SourceTree::read('.github/workflows/ci.yml'), "\njobs:\n"), flags: PREG_SPLIT_NO_EMPTY);
+        self::assertIsArray($jobs);
+        self::assertNotSame([], preg_grep('/' . preg_quote(self::INSTALL, '/') . '/', $jobs));
+
+        foreach ($jobs as $job) {
+            // The names of the steps may name it: they run nothing.
+            $before = (string) preg_replace('/^ *(- )?name: .*$/m', '', explode(self::INSTALL, $job, 2)[0]);
+
+            self::assertDoesNotMatchRegularExpression('/kcode|composer (check|coverage|mutation|perf-|sbom|security|test)|spec_check|count-instructions/', $before);
+        }
+    }
+
+    #[Test]
+    public function theInstallerChecksTheTagTheDigestAndTheAttestation(): void
+    {
+        $installer = SourceTree::read('tools/ci/install-admitted-devkit.sh');
+
         foreach ([
             'set -euo pipefail',
             '.verification.verified == true',

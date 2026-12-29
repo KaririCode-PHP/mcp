@@ -114,7 +114,7 @@
     "prefer-stable": true,
     "extra": {
         "kariricode": {
-            "spec": "4.9.0",
+            "spec": "4.11.0",
             "error-code-range": "MCP 5600–5699"
         }
     }
