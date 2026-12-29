@@ -81,7 +81,7 @@ final class Supervisor
     public function run(array $command, mixed $input, mixed $output, mixed $errors): SupervisedRun
     {
         $mark = bin2hex(random_bytes(16));
-        $process = @proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ProcessTree::PULSE => ['pipe', 'w'], 4 => ['pipe', 'r']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => (string) ProcessTree::PULSE, Pulse::ACK => '4', Pulse::LIMIT => (string) $this->limits->callMilliseconds, ProcessTree::VARIABLE => $mark]);
+        $process = @\proc_open(command: $command, descriptor_spec: [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w'], ProcessTree::PULSE => ['pipe', 'w'], 4 => ['pipe', 'r']], pipes: $pipes, env_vars: [...getenv(), Pulse::VARIABLE => (string) ProcessTree::PULSE, Pulse::ACK => '4', Pulse::LIMIT => (string) $this->limits->callMilliseconds, ProcessTree::VARIABLE => $mark]);
 
         if (!is_resource($process)) {
             throw SupervisionException::serverNotStarted();

@@ -178,7 +178,7 @@ final class Pulse
         $except = null;
         $micros = intdiv($left, 1_000);
 
-        if (@stream_select(read: $read, write: $write, except: $except, seconds: intdiv($micros, 1_000_000), microseconds: $micros % 1_000_000) !== 1) {
+        if (@\stream_select(read: $read, write: $write, except: $except, seconds: intdiv($micros, 1_000_000), microseconds: $micros % 1_000_000) !== 1) {
             throw SupervisionException::invalidControl();
         }
     }

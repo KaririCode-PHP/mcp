@@ -129,13 +129,13 @@ final class ProcessTree
             return $entries === false ? array_key_exists($pid, $this->members()) : in_array(needle: $descriptor, haystack: $entries, strict: true);
         }
 
-        if (preg_match(pattern: '/\Apipe:\[(\d+)\]\z/', subject: $target, matches: $found) !== 1 || !in_array(needle: (int) $found[1], haystack: $inodes, strict: true)) {
+        if (\preg_match(pattern: '/\Apipe:\[(\d+)\]\z/', subject: $target, matches: $found) !== 1 || !in_array(needle: (int) $found[1], haystack: $inodes, strict: true)) {
             return false;
         }
 
         $info = @file_get_contents("/proc/{$pid}/fdinfo/{$descriptor}");
 
-        return $info === false || preg_match(pattern: '/^flags:\s+([0-7]+)$/m', subject: $info, matches: $flags) !== 1 || ((int) substr($flags[1], -1) & 3) !== 0;
+        return $info === false || \preg_match(pattern: '/^flags:\s+([0-7]+)$/m', subject: $info, matches: $flags) !== 1 || ((int) substr($flags[1], -1) & 3) !== 0;
     }
 
     /**
@@ -199,7 +199,7 @@ final class ProcessTree
         foreach ((array) scandir('/proc') as $name) {
             $stat = is_string($name) && ctype_digit($name) ? @file_get_contents("/proc/{$name}/stat") : false;
 
-            if ($stat !== false && preg_match(pattern: self::STAT, subject: $stat, matches: $found) === 1 && !in_array(needle: $found['state'], haystack: ['Z', 'X'], strict: true)) {
+            if ($stat !== false && \preg_match(pattern: self::STAT, subject: $stat, matches: $found) === 1 && !in_array(needle: $found['state'], haystack: ['Z', 'X'], strict: true)) {
                 $processes[(int) $name] = ['parent' => (int) $found['parent'], 'start' => $found['start'], 'pages' => (int) $found['pages']];
             }
         }

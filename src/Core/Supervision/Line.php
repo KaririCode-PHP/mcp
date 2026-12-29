@@ -45,7 +45,7 @@ final class Line
             return;
         }
 
-        if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: intdiv($microseconds, 1_000_000), microseconds: $microseconds % 1_000_000) === 0) {
+        if ((int) @\stream_select(read: $read, write: $write, except: $except, seconds: intdiv($microseconds, 1_000_000), microseconds: $microseconds % 1_000_000) === 0) {
             return;
         }
 

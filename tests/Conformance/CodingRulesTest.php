@@ -11,6 +11,8 @@ use PhpParser\ParserFactory;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionClass;
+use ReflectionFunction;
+use ReflectionParameter;
 use ReflectionProperty;
 use Throwable;
 
@@ -129,6 +131,34 @@ final class CodingRulesTest extends TestCase
         }
 
         self::assertSame([], $positional);
+    }
+
+    /**
+     * The tracing JIT frees the wrong memory after a call that gives a reference by the name of its parameter, when the
+     * function is known only at run time: a server ended with a segmentation fault within its first calls. PHP 8.4.29
+     * repaired it (php-src GH-25359). With a leading backslash the compiler knows the function.
+     */
+    #[Test]
+    public function aReferenceIsNotGivenByNameToAFunctionThatIsFoundAtRunTime(): void
+    {
+        $found = [];
+
+        foreach (SourceTree::files('src') as $file => $code) {
+            foreach (new NodeFinder()->findInstanceOf(self::statements($code), Node\Expr\FuncCall::class) as $call) {
+                if (!$call->name instanceof Node\Name || $call->name->isFullyQualified() || $call->isFirstClassCallable()) {
+                    continue;
+                }
+
+                $references = array_filter(new ReflectionFunction($call->name->toString())->getParameters(), static fn(ReflectionParameter $parameter): bool => $parameter->isPassedByReference());
+                $names = array_map(static fn(ReflectionParameter $parameter): string => $parameter->getName(), $references);
+
+                if (array_any($call->getArgs(), static fn(Node\Arg $argument): bool => in_array($argument->name?->toString(), $names, true))) {
+                    $found[] = "{$file}:{$call->getStartLine()}";
+                }
+            }
+        }
+
+        self::assertSame([], $found);
     }
 
     #[Test]

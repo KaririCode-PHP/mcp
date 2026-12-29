@@ -113,7 +113,7 @@ final class Frames
             $write = [$this->output];
             $except = null;
 
-            if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: intdiv($left, 1_000_000_000), microseconds: intdiv($left % 1_000_000_000, 1_000)) > 0) {
+            if ((int) @\stream_select(read: $read, write: $write, except: $except, seconds: intdiv($left, 1_000_000_000), microseconds: intdiv($left % 1_000_000_000, 1_000)) > 0) {
                 return true;
             }
         }
@@ -171,7 +171,7 @@ final class Frames
         $write = null;
         $except = null;
 
-        if ((int) @stream_select(read: $read, write: $write, except: $except, seconds: $seconds) === 0) {
+        if ((int) @\stream_select(read: $read, write: $write, except: $except, seconds: $seconds) === 0) {
             return false;
         }
 
