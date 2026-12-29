@@ -17,6 +17,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 
 /**
  * KC-AI-007-R04 after the wait: a claim waits while another transaction holds
@@ -95,6 +96,38 @@ final class LostWhileWaitingTest extends TestCase
                 $desk->caller = $caller;
             }];
         }
+    }
+
+    /**
+     * @param Closure(Desk): void $break
+     */
+    #[Test]
+    #[DataProvider('failures')]
+    public function aDecisionThatFailsStartsNoEffectAndLeavesNoKey(Closure $break): void
+    {
+        $desk = self::desk();
+        $desk->claims->meanwhile = static fn() => $break($desk);
+
+        $answer = $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY);
+
+        self::assertSame(-32_603, $answer->error());
+        self::assertSame([0, 0, 0], self::left($desk));
+        self::assertSame(['failed'], $desk->log->outcomes());
+        self::assertFalse($desk->pdo->inTransaction());
+    }
+
+    /**
+     * @return iterable<string, array{Closure(Desk): void}>
+     */
+    public static function failures(): iterable
+    {
+        yield 'the authority cannot decide' => [static function (Desk $desk): void {
+            $desk->rights->broken = true;
+        }];
+
+        yield 'the host cannot find the caller' => [static function (Desk $desk): void {
+            $desk->identity = static fn() => throw new RuntimeException('The directory is gone.');
+        }];
     }
 
     #[Test]

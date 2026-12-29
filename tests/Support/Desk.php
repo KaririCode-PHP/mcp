@@ -119,7 +119,7 @@ final class Desk
 
     public function access(): Access
     {
-        return new Access($this->identity ?? fn(): ?Identity => $this->caller, $this->rights, $this->rate);
+        return new Access(fn(): ?Identity => $this->identity === null ? $this->caller : ($this->identity)(), $this->rights, $this->rate);
     }
 
     /**
