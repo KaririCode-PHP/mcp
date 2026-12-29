@@ -78,7 +78,8 @@ time.
 - **KC-AI-007-R12, records.** Each call of a tool MUST be recorded with the tool, the person, the tenant and the trace,
   and without its arguments and its result: once before the tool starts, so that a call which is cut leaves a record,
   and once with its outcome. The second record MUST say whether the client had cancelled the call and whether the result
-  is a stored one. A call that cannot be recorded MUST NOT start.
+  is a stored one. A call that cannot be recorded MUST NOT start. A message that is refused before a tool is looked for MUST
+  leave a record with the reason, and without a text of the client.
 
 ## Scope of 0.1
 
@@ -95,7 +96,7 @@ time.
 | R09 | Everything, with a supervisor for Linux | Limits that hold against an attack. A container has them |
 | R10 | Everything | |
 | R11 | Nothing. There is no transport over HTTP, and the library opens no network connection | HTTP |
-| R12 | Two records for each call, to the PSR-3 logger of the application. A request that the protocol refuses, such as one without its key, or that the client cancels before it starts, is no call and has none | How long records are kept and who may change them, an emergency stop, and a second confirmation by a person. They belong to the application |
+| R12 | Two records for each call and one for each refused message, to the PSR-3 logger of the application. A request that the client cancels before it starts has none | How long records are kept and who may change them, an emergency stop, and a second confirmation by a person. They belong to the application |
 
 ## Protocol
 
@@ -147,7 +148,7 @@ test checks that every test named there exists.
 | KC-AI-007-T09 | Nothing starts after a deadline or from a message that was cut; one slow reader has one deadline; the supervisor ends a server at each of its four limits, says which it was, and passes on what was in the log until then |
 | KC-AI-007-T10 | A result that does not fit or is too large does not leave, and undoes its effect; a failure of the server reads the same for every cause |
 | KC-AI-007-T11 | Nothing in the library opens a network connection |
-| KC-AI-007-T12 | A call has its two records, a cut one has the first, a refused one has the second; no record has an argument, a result or a message of an exception |
+| KC-AI-007-T12 | A call has its two records, a cut one has the first, a refused one has the second; a message that the protocol refuses has one; no record has an argument, a result, a message of an exception or a text of a refused message |
 
 ## ARFA 1.3
 
@@ -156,8 +157,8 @@ maintainer decides it.
 
 | Principle | Where it is |
 |---|---|
-| P1, immutable state | Every value, definition and answer is `final readonly`. What reads, writes or watches a stream has state, and there is one of each for a process or for a call |
+| P1, immutable state | Every value, definition and answer is `final readonly`. What reads, writes or watches a stream has state, and `Decisions` knows whether the rules are deciding right now. There is one of each for a process or for a call |
 | P2, a pipeline that runs in one request | A message is read, checked, decided, run and answered in this order, one message at a time |
 | P3, rules that follow the numbers | Not here; level 1 only recommends it. The limits are values that the application sets |
 | P4, independence of protocols | A tool is a class of the application and knows neither JSON-RPC nor the streams. The rules, the rate and the logger are interfaces |
-| P5, observability of each request | Two records for each call: who, which tool, how it ended, how long it took, and the trace of the client. A failed request has its class and its place |
+| P5, observability of each request | Two records for each call: who, which tool, how it ended, how long it took, and the trace of the client. A failed request has its class and its place, and a refused message has the reason |

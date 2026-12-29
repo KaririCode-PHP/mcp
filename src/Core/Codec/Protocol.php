@@ -45,7 +45,7 @@ final readonly class Protocol
         try {
             $meta = RequestMeta::of($request);
 
-            return $meta instanceof Failure ? $meta : $this->served(request: $request, meta: $meta, connection: $connection);
+            return $meta instanceof Failure ? $this->refuse($meta) : $this->served(request: $request, meta: $meta, connection: $connection);
         } catch (Throwable $thrown) {
             $this->log->error('MCP request failed', [
                 'exception' => $thrown::class,
@@ -58,15 +58,26 @@ final readonly class Protocol
         }
     }
 
+    /**
+     * Refuses a message before a tool is looked for, and leaves one record of it. Every text of a Failure is one of this
+     * library, so the record has none of the client. Nobody was asked who the client is, so it names no person.
+     */
+    public function refuse(Failure $failure, ?RequestMeta $meta = null): Failure
+    {
+        $this->log->notice('MCP message refused', ['code' => $failure->code->value, 'reason' => $failure->message, 'trace' => $meta?->trace]);
+
+        return $failure;
+    }
+
     private function served(Request $request, RequestMeta $meta, Connection $connection): Success|Failure
     {
         return match ($request->method) {
             'server/discover' => $this->cacheable($request, ['supportedVersions' => [self::REVISION], 'capabilities' => $this->capabilities()]),
             'tools/list' => array_key_exists('cursor', $request->params->members)
-                ? Failure::invalidParams($request->id, 'unknown cursor')
+                ? $this->refuse(Failure::invalidParams($request->id, 'unknown cursor'), $meta)
                 : $this->cacheable($request, ['tools' => $this->tools->definitions()]),
             'tools/call' => $this->call(request: $request, meta: $meta, connection: $connection),
-            default => Failure::methodNotFound($request->id),
+            default => $this->refuse(Failure::methodNotFound($request->id), $meta),
         };
     }
 
@@ -86,7 +97,7 @@ final readonly class Protocol
         $params = CallParams::of($request);
 
         if ($params instanceof Failure) {
-            return $params;
+            return $this->refuse($params, $meta);
         }
 
         if (!$this->tools->has($params->name, $meta->trace)) {
@@ -96,7 +107,7 @@ final readonly class Protocol
         $refusal = $this->lacks(request: $request, tool: $params->name, meta: $meta);
 
         if ($refusal !== null) {
-            return $refusal;
+            return $this->refuse($refusal, $meta);
         }
 
         $call = new Call(arguments: $params->arguments, meta: $meta, connection: $connection);

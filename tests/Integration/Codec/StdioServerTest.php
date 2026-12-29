@@ -200,6 +200,7 @@ final class StdioServerTest extends TestCase
 
         self::assertStringContainsString('at most 1000 bytes', $lines[0]);
         self::assertSame([null, 2], array_map(self::id(...), $lines));
+        self::assertSame([['code' => -32_600, 'reason' => 'Invalid Request: a message has at most 1000 bytes.', 'trace' => null]], $talk->log->of('MCP message refused'));
     }
 
     #[Test]

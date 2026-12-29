@@ -561,7 +561,7 @@ why:
 | `mcp-supervise:` | What happened |
 | --- | --- |
 | `the server passed its limit of time` | It passed the limit that the line names: `time`, `memory`, `writing` or `child processes` |
-| `the server ended before it was ready, while it served a message, or by a signal` | An error at its start, a tool that ended the process, or a crash of PHP. What PHP says of it is in the lines before |
+| `the server ended before it was ready, while it served a message, or by a signal` | An error at its start, a tool that ended the process, a crash of PHP, or a client that did not read in time. What PHP or [the log](#the-log) says of it is in the lines before |
 | `a process that a tool left can still write to the client` | It was started in the background and has the streams of the server. Work that goes on after its call belongs in a queue |
 | `the server does not follow the protocol of this supervisor` | The two are not of the same version of this package, or a program that a tool started wrote to their pipes |
 | `the client is gone` | It closed the output of the server, or its standard error |
@@ -596,6 +596,11 @@ the `rule` when the result of a tool did not fit its schema, such as `result.tot
 
 No record has an argument, a result or a message of an exception. A call whose first record cannot be written does not
 start.
+
+A message that is refused before a tool is looked for has one record at the level `notice`, `MCP message refused`. It has the
+`code` of the answer, the `reason` in the words of this library, such as `Parse error.`, and the `trace` when the message
+got that far. It has no text of the client. It names no person either, because nobody was asked who it is. A message that the
+client cancels before it is served has no record.
 
 The other records are about the server, and not about a call:
 

@@ -19,7 +19,7 @@ use Throwable;
 /** Specification §16, §18, §19.8, §29.2 and §30: how types, members, calls and tests are written. */
 final class CodingRulesTest extends TestCase
 {
-    /** What reads, writes or watches a stream changes while it does. One process has one of each, or one for each call. */
+    /** What reads, writes or watches a stream changes while it does, and Decisions while the rules decide. One process has one of each, or one for each call. */
     private const array WITH_STATE = [
         'Core\Codec\Call', 'Core\Codec\Frames', 'Core\Codec\Inbox', 'Core\Codec\Pulse', 'Core\Codec\StdioServer',
         'Core\Decisions',
