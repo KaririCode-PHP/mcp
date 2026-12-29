@@ -148,3 +148,16 @@ test checks that every test named there exists.
 | KC-AI-007-T10 | A result that does not fit or is too large does not leave, and undoes its effect; a failure of the server reads the same for every cause |
 | KC-AI-007-T11 | Nothing in the library opens a network connection |
 | KC-AI-007-T12 | A call has its two records, a cut one has the first, a refused one has the second; no record has an argument, a result or a message of an exception |
+
+## ARFA 1.3
+
+This is what the library does for each principle at level 1. The level itself is declared in `composer.json`, when the
+maintainer decides it.
+
+| Principle | Where it is |
+|---|---|
+| P1, immutable state | Every value, definition and answer is `final readonly`. What reads, writes or watches a stream has state, and there is one of each for a process or for a call |
+| P2, a pipeline that runs in one request | A message is read, checked, decided, run and answered in this order, one message at a time |
+| P3, rules that follow the numbers | Not here; level 1 only recommends it. The limits are values that the application sets |
+| P4, independence of protocols | A tool is a class of the application and knows neither JSON-RPC nor the streams. The rules, the rate and the logger are interfaces |
+| P5, observability of each request | Two records for each call: who, which tool, how it ended, how long it took, and the trace of the client. A failed request has its class and its place |

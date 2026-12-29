@@ -1,8 +1,8 @@
 # Security Policy: kariricode/mcp
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with three requirements of level 3:
-for a message that two programs read (V1.5.3), and for a right that is taken away, also while a call waits (V8.3.2,
-V15.4.2). KaririCode Specification V4.11.1 §12, §20–§24 and §32.
+for a message that two programs read (V1.5.3), for a right that is taken away (V8.3.2) and, in part, for a right that goes
+while a call waits (V15.4.2). KaririCode Specification V4.11.1 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -63,14 +63,14 @@ tool and its child processes ─► stderr, limited and not redacted
 | Threat | Control in this package | What remains with you | ASVS 5.0 |
 |---|---|---|---|
 | A message gives itself a tenant, a role or an identity | They come only from the identity that your application finds. A name that a tool does not declare is refused, and your rules see the names that it does | Find the right person. The credential is in the environment of the process, and every child process inherits it | V8.3.1, V8.4.1 |
-| A person finds or calls a tool that is not for them | The list has only what your rules allow, and each call asks them again with its input. A hidden tool answers like one that does not exist. A rule that fails denies | Decide with the input too, and not only with the name of the tool. The time of an answer is not made equal | V8.2.1, V8.2.2 |
-| A right that was taken away, also while a call waits for its key | Nothing keeps a decision. The person is found and the rules are asked for each message, before the key is looked up and again when its claim returned. A no undoes the claim, and no stored result is read | Look up the rights of now. On PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE`, read them through another connection than the one of the transaction | V8.3.2, V15.4.2 |
-| A call that is sent again, or twice at once, runs its effect twice | The key, the digest of the request, the effect and the result are one transaction, for one person of one tenant. The result can expire, and the key cannot | An effect outside that database can stay `unknown`. Find out what happened, and settle it | V2.3.3, V2.3.4 |
+| A person finds or calls a tool that is not for them | The list has only what your rules allow, and each call asks them again with its input. A hidden tool answers like one that does not exist. A rule that fails denies | Decide with the input too, and not only with the name of the tool. The time of an answer is not made equal. While your rules fail, a hidden tool reads `Internal error.` and an unknown one does not | V8.2.1, V8.2.2 |
+| A right that was taken away, also while a call waits for its key | Nothing keeps a decision. The person is found and the rules are asked for each message, before the key is looked up and again when its claim returned. A no undoes the claim, and no stored result is read | Look up the rights of now. On PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE`, read them through another connection than the one of the transaction. A right that goes after the handler started does not stop it: where it has to hold until the commit, read it with a lock | V8.3.2, V15.4.2 |
+| A call that is sent again, or twice at once, runs its effect twice | The key, the digest of the request, the effect and the result are one transaction, for one person of one tenant. The result can expire, and the key cannot | An effect outside that database can stay `unknown`. Find out what happened, and settle it. Two people who ask for one seat have two keys: that needs a lock or a unique index of yours | V2.3.3, V2.3.4 |
 | The database ends the transaction under a tool, or cannot undo it | What the tool still writes does not stay without its key. After each request the server asks you whether the process can serve another one, and on a no it ends with its connection | Give `healthy` a check that asks the connection. A transaction of your own in the place of `PdoStore::transactional()` has to do the same | V2.3.3, V16.5.3 |
-| A key is used for another request | The digest of the tool and its arguments is compared before anything runs | Nothing | V2.2.3 |
+| A key is used for another request | The digest of the tool and its arguments is compared before anything runs | Nothing | V2.3.3 |
 | Two programs read one message as two requests | One strict reader refuses a repeated name. No value is converted, the schemas are closed at every depth, and a test compares them with an independent validator | A number with a fraction is the nearest double. Use a text for an exact identifier | V1.5.3, V2.2.1, V15.3.3, V15.3.5 |
 | A message that was cut starts a tool | Only a whole line that reads as one object gets further | Nothing | V16.5.3 |
-| A client floods the server, or a tool does not end | Limits for lines, bytes, names, results and writing, a rate for each person of each tenant, and a supervisor that ends the process with everything that it started | Start every server under `mcp-supervise`. It looks every 50 ms and stops accidents. Against an attack, use a container with limits of the kernel | V2.4.1, V15.1.3, V15.2.2 |
+| A client floods the server, or a tool does not end | Limits for lines, bytes, names, results and writing, a rate for each person of each tenant, and a supervisor that ends the process with what it started | Start every server under `mcp-supervise`. It looks every 50 ms while a call runs and stops accidents. It does not find a process that left its parent, cleared its environment and closed all that it got. The rate does not count the list, or a call to a tool that the person does not have. Against an attack, use a container with limits of the kernel | V2.4.1, V15.1.3, V15.2.2 |
 | Nobody can tell who called what | One record before a tool starts, with the tool, the person, the tenant and the trace, and one with the outcome. Refused calls have a record too, and a call that cannot be recorded does not start | Keep the log where the callers cannot change it. A request that the protocol refuses, or that is cancelled before it starts, has no record | V16.2.1, V16.3.2 |
 | An answer or the log tells more than it should | The texts are fixed. A result is checked against its type. A failure of the server reads `Internal error.`, and the log has its class and its place, without its message | A tool can print, and that goes to standard error as it is. `clientMessage()` reaches the client | V16.2.5, V16.3.4, V16.5.1 |
 | What a tool or a child process prints lands among the messages | The protocol has its own copies of the two streams, and the numbers 0 and 1 lead elsewhere | A child inherits the copies while the server lives | None |
@@ -88,20 +88,54 @@ The controls above map to these tests. A conformance test checks that each of th
 
 | Requirement | Control | Tests |
 |---|---|---|
+| V1.2.3 | JSON from an encoder | `MessageWriterTest::aTextStaysInItsPlace` |
+| V1.4.2 | Numbers with bounds | `LimitsTest::eachLimitHasARange`, `SupervisorLimitsTest::aLimitOutOfItsRangeIsRefused`, `ShapeTest::aShapeIsASchemaAndTheRuleThatRuns` |
 | V1.5.3, V2.2.1, V15.3.3, V15.3.5 | One reading of a message, closed types, no conversion | `FailClosedTest::aRepeatedNameIsNotResolved`, `FailClosedTest::aValueIsNotTurnedIntoAnotherType`, `TypedObjectTest::theSchemaHasEveryObjectInItsPlaceAndClosed`, `TypedObjectTest::aValueThatDoesNotFitIsRefusedByItsRule`, `TypedObjectTest::aTypeThatTheTwoSidesCannotBothExpressIsRefused`, `ShapeTest::aPatternThatTwoReadersCouldUnderstandInTwoWaysIsRefused`, and the comparison in [proof/m1](proof/m1/README.md) |
-| V2.2.3 | A key belongs to one request | `FailClosedTest::aKeyOfAnotherRequestIsAConflictAndRunsNothing`, `RequestDigestTest::anotherToolIsAnotherRequest`, `ToolCallTest::theWayARequestIsWrittenDoesNotChangeIt` |
+| V2.3.3 | A key belongs to one request | `FailClosedTest::aKeyOfAnotherRequestIsAConflictAndRunsNothing`, `RequestDigestTest::anotherToolIsAnotherRequest`, `ToolCallTest::theWayARequestIsWrittenDoesNotChangeIt` |
 | V2.3.3, V2.3.4 | One transaction, once | `RestartTest::aServerThatDiesAfterTheCommitLeavesTheResultForTheRepeatedCall`, `RestartTest::aServerThatDiesBeforeTheCommitLeavesNothing`, `OnceInTransactionTest::aToolThatGoesOnAfterItsTransactionEndedHasNoSecondEffect`, `OnceInTransactionTest::aClaimThatIsLostUndoesTheEffect`, `OnceInTransactionTest::aStoreThatCommitsByItselfIsRefused`, `TwoServersTest::aServerThatWaitedGoesOnForACallerThatKeptItsRight`, `ToolCallTest::anExpiredResultNeverRunsTheEffectAgain`, `ToolCallTest::anUnknownOperationRunsNothingUntilItIsReconciled`, `ToolCallTest::aResultThatDoesNotFitUndoesTheEffect`, `CommandTest::aSupervisedEndLosesNoEffect` |
 | V2.4.1, V15.1.3, V15.2.2 | The rate and the limits, which the README describes | `ToolCallTest::theRateIsOfTheCaller`, `ToolCallTest::aResultThatIsTooLargeDoesNotLeave`, `ToolCallTest::theTextOfARefusalHasTheLimitOfAResult`, `ToolCallTest::nothingStartsAfterTheDeadline`, `StdioServerTest::aLineThatIsTooLongIsDroppedAndTheNextOneIsServed`, `StdioServerTest::aMessageWithTooManyNamesIsNotRead`, `FramesTest::aReaderThatTakesALittleNowAndThenHasOneTimeForAll`, `SupervisorTest::aCallThatDoesNotEndIsEnded`, `SupervisorTest::aServerThatTakesTooMuchMemoryIsEnded`, `SupervisorTest::aServerThatWritesTooMuchIsEnded`, `SupervisorTest::aServerThatStartsTooManyProcessesIsEndedWithThem`, `SupervisorTest::aDaemonCountsAsAChild`, `CommandTest::aServerThatPassesALimitIsEndedWithAllThatItStarted`, `CommandTest::aServerThatDoesNotEndAfterItsInputIsEndedInTime` |
 | V8.2.1, V8.2.2 | The tools of this person, for this input | `ToolCallTest::theListHasOnlyWhatTheCallerMayCallNow`, `ToolCallTest::aHiddenToolAnswersLikeAnUnknownOne`, `ToolCallTest::theLastDecisionIsTheOneOverTheInput`, `ToolCallTest::anAuthorityThatFailsDenies`, `AuthorizerAuthorityTest::aPolicyDecidesTheActionOfTheToolWithTheInputOfTheCall` |
 | V8.3.1 | The identity comes from the application | `FailClosedTest::anArgumentThatNamesATenantStopsBeforeAnythingIsTouched`, `FailClosedTest::aTenantInTheArgumentsGivesNoRight`, `ModernRequestsTest::aValidRequestIsNotAGrant`, `ToolCallTest::withoutAnIdentityThereIsNoTool`, `ToolCallTest::aCallerThatCannotBeFoundGetsNothing` |
 | V8.3.2, V15.4.2 | A right that ends | `ToolCallTest::whoLostTheAccessWhileTheServerRunsGetsNothingMore`, `ToolCallTest::aRepeatedCallIsDecidedAgainBeforeTheStoredResultIsRead`, `ToolCallTest::aCallerThatChangesDuringTheCallIsRefused`, `LostWhileWaitingTest::aCallerWithoutTheRightStartsNoEffectAndLeavesNoKey`, `LostWhileWaitingTest::aCallerWithoutTheRightReadsNoStoredResult`, `LostWhileWaitingTest::aDecisionThatFailsStartsNoEffectAndLeavesNoKey`, `TwoServersTest::aServerThatWaitedDoesNothingForACallerWithoutTheRight`, `TwoServersTest::aServerThatWaitedForTheLossOfTheRightDoesNothing`, `InProcessCallTest::whoIsSomebodyElseWhenTheClaimReturnedRunsNothing` |
 | V8.4.1 | One tenant | `ToolCallTest::aKeyIsOfOneCallerOfOneTenant`, `ToolCallTest::oneSubjectInTwoTenantsIsTwoCallers`, `OnceInTransactionTest::aCallerWithoutATenantHasNoKeys`, `AccessTest::anotherCallerThanTheOneOfTheCallIsRefusedWithoutAskingTheAuthority` |
+| V11.2.1, V11.4.1, V11.4.3 | SHA-256 of PHP | `RequestDigestTest::itIsTheSha256OfTheCanonicalRequest` |
 | V16.2.1, V16.3.2 | The records of a call | `ToolCallTest::aCallIsRecordedBeforeItsToolStarts`, `ToolCallTest::aCallThatCannotBeRecordedDoesNotStart`, `ToolCallTest::aRefusedCallIsRecordedWithItsCallerAndItsTrace`, `CommandTest::aCallThatIsCutLeavesTheRecordOfItsStartAndTheReason`, `EpochTest::whatAServerWroteBeforeItDiedIsDelivered` |
 | V16.2.5, V16.3.4, V16.5.1 | Texts without data | `ToolCallTest::theLogTellsWhoCalledWhatAndHowItEndedAndNothingElse`, `ToolCallTest::aFaultOfTheServerIsNoRefusalWhateverTextItHas`, `StdioServerTest::whatFailsIsLoggedWithoutItsMessage`, `ExceptionShapeTest::theSentenceOfARuleDoesNotVary` |
 | V16.5.3 | A failure starts nothing | `FailClosedTest::argumentsThatWereCutEnterNoHandler`, `FramesTest::eofDuringDiscardNeverYieldsATruncatedSecondFrame`, `StdioServerTest::aServerThatCannotServeAnotherMessageAnswersAndEnds`, `OnceInTransactionTest::aServerWhoseTransactionStaysOpenAnswersAndEnds`, `EpochTest::missingOrInvalidStartupFailsClosed`, `PulseTest::untrustedOrMissingAcknowledgementStopsTheServer` |
 
 The refusals among them are in the group `fail-closed`, which `composer security` runs on its own. That two servers with
 one key run one effect is also tested in `kariricode/idempotency`, on each database.
+
+### The other requirements of levels 1 and 2
+
+Every requirement of levels 1 and 2 is in the table above or in this one. `AsvsMapTest` finds one that is missing or in
+both.
+
+| Requirements | Where they belong |
+|---|---|
+| V15.1.1, V15.1.2, V15.2.1 | In this document and in CI: [the times for a correction](#risk-based-remediation-targets), the inventory and the audits of the [supply chain](#supply-chain) |
+| V1.1, V1.2.1, V1.2.2, V1.3.1, V1.3.3–V1.3.5 | Of the client: how a text of a tool is cleaned and escaped before a page, a header or an address shows it. The library writes it as a value of JSON and changes nothing in it |
+| V1.2.4, V1.3.6, V13.1.1, V13.2.4, V13.2.5, V15.3.2 | Yours: the statements and the calls of your tools, and which systems they may reach. The library writes no statement and opens no connection |
+| V2.1, V2.2.2, V2.2.3 | Yours: the rules for your own data, also for values that belong together. The rules of the library are in [KC-AI-007](docs/spec/KC-AI-007.md), and every message is checked in the server |
+| V2.3.1, V2.3.2 | Yours: the steps and the limits of your business. A call is one step, and the library knows no order between two calls |
+| V8.1, V8.2.3 | Yours: your rules, and which fields of a result a person may see. Your rules decide about a tool and its input, and not about a part of its result |
+| V11.1, V11.2.2 | Yours: the inventory and the life of your keys. The library has none, and SHA-256 is its only algorithm |
+| V11.5.1 | Yours: the ids and the keys that nobody should guess. The supervisor draws the mark of its processes from `random_bytes(16)`, and it is no secret |
+| V13.2.1–V13.2.3, V13.3, V13.4 | Yours: the credential that you give to the process, the logins of your tools, the store of your secrets, and the settings of the computer |
+| V14.1, V14.2.1–V14.2.4 | Yours: which data a client and the model behind it may see, and how long a stored result is kept |
+| V15.2.3 | Yours: install with `--no-dev`. The package brings neither its tests nor its tools |
+| V15.3.1, V15.3.4, V15.3.7 | Yours: a tool returns the fields that its result type has, so leave out what nobody needs. There is no address of a caller and no request parameter |
+| V16.1, V16.2.2–V16.2.4, V16.3.1, V16.3.3, V16.4 | Yours: the logger that you pass, with its clock, its format, its place and its rights. The library writes the records that [the README](README.md#the-log) lists to it |
+| V16.5.2 | Yours: what a tool does when a service behind it does not answer |
+| V1.2.5–V1.2.9, V1.3.2, V1.3.7–V1.3.11 | Not applicable: the server starts no program from a message, runs no text as code, and builds no pattern, format, template, mail, LDAP, XPath, LaTeX, JNDI or memcache text from data. `mcp-supervise` starts the one command of its own command line, without a shell |
+| V1.4.1, V1.4.3 | Not applicable: PHP manages the memory |
+| V1.5.1, V1.5.2 | Not applicable: it reads no XML and no serialized PHP value |
+| V3, V14.3, V15.3.6 | Not applicable: it has no page, no cookie and no code for a browser |
+| V4, V5 | Not applicable: messages come over standard input and not over HTTP. It takes and serves no file |
+| V6, V7, V9, V10 | Not applicable: it has no account, password, session, access token or OAuth role. Who asks comes from your application |
+| V11.2.3, V11.3, V11.4.2, V11.4.4, V11.6.1 | Not applicable: it encrypts and signs nothing, stores no password and derives no key |
+| V12 | Not applicable: it opens no network connection |
+| V17 | Not applicable: it has no WebRTC |
 
 ## Supply Chain
 

@@ -296,10 +296,12 @@ await client.connect(new StdioClientTransport({
 
 const answer = await client.callTool({ name: 'find_invoice', arguments: { number: 42 } });
 console.log(answer.structuredContent);   // { cents: 12000, customer: 'Livraria Cariri', number: 42, paid: false }
+await client.close();   // ends the server; without it this program does not end
 ```
 
 The [books lab](https://github.com/KaririCode-PHP/examples/tree/main/labs/books-http-mcp) is a whole application, with one
-use case for HTTP and for MCP.
+use case for HTTP and for MCP. It was written for a state of this library before 0.1.0, so some of its names differ from
+the ones on this page.
 
 ## Who may call what
 
@@ -322,7 +324,8 @@ $rules = new AuthorizerAuthority($authorizer, [
 
 A policy finds the input of the call in the attribute `input`. A tool without a permission is denied.
 
-**How often?** Your `RateLimiter` answers, for each person of each tenant.
+**How often?** Your `RateLimiter` answers, for each person of each tenant. It counts the calls to a tool that the person
+has. The list is not counted, and neither is a call that is refused before: to another name, or without its key.
 
 The tenant is the claim `tenant_id` of the identity, a text of 1 to 128 characters. The log names it beside the person,
 and a tool with an effect refuses an identity without one. An identity whose claim is anything else, such as a number, is
@@ -333,8 +336,23 @@ the two, and with one of them left out the rate, the log and the key are not of 
 
 A `ChangingTool` needs a key for each call. The client creates one for each effect that it intends, keeps it until it has
 the answer, and sends it with the call. The key travels in the extension `org.kariricode/idempotency`
-([ADR-003](docs/adr/ADR-003-idempotency-key.md)). `OnceInTransaction` runs the handler in the transaction that keeps the
-key:
+([ADR-003](docs/adr/ADR-003-idempotency-key.md)), which the client declares. With the official SDK
+([Connect a client](#connect-a-client)):
+
+```js
+const client = new Client({ name: 'my-assistant', version: '1.0.0' }, {
+  capabilities: { extensions: { 'org.kariricode/idempotency': {} } },
+  versionNegotiation: { mode: { pin: '2026-07-28' } },
+});
+// after client.connect(), as above
+await client.callTool({
+  name: 'pay_invoice',
+  arguments: { invoice: 42, cents: 2500 },
+  _meta: { 'org.kariricode/idempotencyKey': 'payment-of-invoice-42' },
+});
+```
+
+`OnceInTransaction` runs the handler in the transaction that keeps the key:
 
 ```php
 // illustrative: PayInvoice, Payment and $pdo are those of the example in the next section
@@ -362,6 +380,9 @@ decides what happens:
 
 Only the first line runs anything, however much time passed. The last three are results with `isError`, and the word is in
 `_meta`, under the name of the extension.
+
+A result is kept for a day, or for the `ttlSeconds` that you give `Idempotency`. After that no client reads it, but its
+row still holds it until your application calls `PdoStore::eraseExpiredResults()`. Run that on a schedule. The key stays.
 
 Two calls with one key can arrive at the same time, in two servers. The second one waits, and then your rules are asked
 once more: a person who lost the right in the meantime, or a client that cancelled, starts nothing and reads no stored
@@ -495,8 +516,9 @@ What a server does around a call is the work of the application here:
   [The log](#the-log), without the arguments and the result.
 - **The time.** The budget is asked before the handler starts, and nothing ends one that hangs. Give the driver of the
   database a time limit of its own.
-- **A failure.** What the handler throws reaches the application as it is. `Failure::of($thrown)->message`, of
-  `kariricode/exception`, is what a model may read of it.
+- **A failure.** What the handler throws reaches the application as it is, and so does what your rules throw.
+  `Failure::of($thrown)->message`, of `kariricode/exception`, is what a model may read of a failure of the handler. One of
+  the rules is not for the model.
 - **Transactions.** `OnceInTransaction` begins its own, and refuses a call while the connection has another one open.
   After a failure ask the connection whether one stayed open, and close the connection then.
 
@@ -517,16 +539,20 @@ vendor/bin/mcp-supervise --call-seconds=30 --memory-mib=256 --written-mib=8 --pr
 | `--written-mib` | What they write to standard output and standard error while one message is served |
 | `--processes` | The child processes that live at once |
 
-A server that passes one is ended with everything that it started, daemons included. The client sees the end of the
-output, starts the server again and repeats the call. An effect that was committed with its key is not run again, and one
-that was not committed did not happen. An effect outside your database is not covered by this.
+A server that passes one is ended with everything that it started, daemons included. Only a process that left its parent,
+cleared its environment and closed all that it got is not found. The client sees the end of the output, starts the server
+again and repeats the call. An effect that was committed with its key is not run again, and one that was not committed did
+not happen. An effect outside your database is not covered by this.
 
-The server and the supervisor speak over a pipe that only they have. The server says when it begins a message and when it
-ended it, and begins the next one after the supervisor counted and passed on all that was written. Both have to be of the
-same version of this package ([ADR-006](docs/adr/ADR-006-supervised-process.md)).
+The server and the supervisor speak over two pipes, and both have to be of the same version of this package
+([ADR-006](docs/adr/ADR-006-supervised-process.md)). The server says when it begins a message and when it ended it, and
+begins the next one after the supervisor counted and passed on all that was written. A program that a tool starts inherits
+the two pipes, and ends the server when it writes to them. So a tool that starts another server of this package starts it
+under a supervisor of its own.
 
 A host that stops the supervisor with a signal stops the server too. When the supervisor is killed it can do nothing, and
-there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor.
+there `setpriv` helps, of util-linux: Linux then ends the server with its supervisor. A program that a tool had started
+goes on then.
 
 The exit status is the one of the server when the server ended by itself between two messages, as it does after its input
 ended, or after your check said that the process is not healthy. Otherwise it is 1, and one line on standard error says
@@ -537,8 +563,8 @@ why:
 | `the server passed its limit of time` | It passed the limit that the line names: `time`, `memory`, `writing` or `child processes` |
 | `the server ended before it was ready, while it served a message, or by a signal` | An error at its start, a tool that ended the process, or a crash of PHP. What PHP says of it is in the lines before |
 | `a process that a tool left can still write to the client` | It was started in the background and has the streams of the server. Work that goes on after its call belongs in a queue |
-| `the server does not follow the protocol of this supervisor` | The two are not of the same version of this package |
-| `the client is gone` | It closed the output of the server |
+| `the server does not follow the protocol of this supervisor` | The two are not of the same version of this package, or a program that a tool started wrote to their pipes |
+| `the client is gone` | It closed the output of the server, or its standard error |
 | `told to stop` | The supervisor got SIGTERM, SIGINT or SIGHUP |
 
 That line is the last one. Before it the supervisor passes on what the server had already written to standard error,
@@ -553,7 +579,8 @@ The server writes to your PSR-3 logger. A call has two records, at the level `in
 | `MCP tool call started` | Before the tool starts | `tool`, `caller`, `tenant`, `trace` |
 | `MCP tool call` | When the call ended | The same four, and `outcome`, `cancelled`, `replayed`, `milliseconds` |
 
-- A call without the second record was cut: the supervisor ended the server, or the tool ended its own process.
+- A call without the second record was cut: the supervisor ended the server, or the tool ended its own process. Or your
+  logger could not write that record. Then the effect stays, and the client reads `Internal error.`
 - `cancelled` says that the client had given the call up, so it read no answer. The outcome beside it can be
   `answered`, because a tool with an effect may have finished.
 - `replayed` says that the result is of an earlier call with the same key, and that no effect ran now.
@@ -569,6 +596,16 @@ the `rule` when the result of a tool did not fit its schema, such as `result.tot
 
 No record has an argument, a result or a message of an exception. A call whose first record cannot be written does not
 start.
+
+The other records are about the server, and not about a call:
+
+| Message | Level | When |
+| --- | --- | --- |
+| `MCP server without a supervisor` | `warning` | At the start, without `mcp-supervise` |
+| `MCP lines waiting` | `warning` | The first time that more lines wait than the server reads ahead ([Limits](#limits)) |
+| `MCP client gone` | `warning` | The client did not read in time or closed the output, and the server ends |
+| `MCP server ended` | `error` | `healthy` said no or failed, and the server ends |
+| `MCP answer not sent` | `error` | An answer could not be written as JSON, and the client reads `Internal error.` |
 
 ## Limits
 
@@ -610,8 +647,8 @@ The server:
 
 The supervisor:
 
-- It looks at the memory and at the processes every 50 ms. It stops accidents. Against an attack, a container with limits
-  of the kernel is the control.
+- It looks at the memory and at the processes every 50 ms while a message is served, and every second between two. It stops
+  accidents. Against an attack, a container with limits of the kernel is the control.
 - It reads the table of processes at each message, so a call costs more on a host with many of them. A container has a
   table of its own, and there it costs less than a millisecond
   ([measurement](docs/quality/M1-RUNTIME.md#what-a-supervised-call-costs)).

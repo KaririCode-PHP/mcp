@@ -2,7 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
-- Refinement accepted: 2026-12-25 (maintainer decision); implementation and admission are pending.
+- Refinement accepted: 2026-12-25 (maintainer decision), and part of the release 0.1.0
 - Refined by: [ADR-008](ADR-008-after-the-wait.md)
 
 ## Context

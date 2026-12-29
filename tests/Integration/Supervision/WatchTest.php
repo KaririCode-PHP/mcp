@@ -234,6 +234,10 @@ final class WatchTest extends TestCase
      */
     private function start(array $command, array $environment, array $more = []): int
     {
+        if (getenv('INFECTION') !== false) {
+            self::markTestSkipped('A mutant of ProcessTree can end every process of its user, so none of them runs.');
+        }
+
         $process = proc_open($command, [['file', '/dev/null', 'r'], ['file', '/dev/null', 'w'], ['file', '/dev/null', 'w'], ...$more], $this->pipes, env_vars: ['PATH' => (string) getenv('PATH'), ...$environment]);
         self::assertIsResource($process);
         $this->processes[] = $process;

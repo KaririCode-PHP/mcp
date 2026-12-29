@@ -23,7 +23,8 @@ the revision `2026-07-28` over standard input and output.
   `org.kariricode/idempotency`.
 - The same tools without a server, in the process of an application or an agent (`Tool::serve()`, `CallResult`).
 - A supervisor (`mcp-supervise`) that ends a server which passes its limit of time, memory, writing or child processes,
-  with everything that it started. It needs Linux and the extensions `posix` and `pcntl`.
+  with what it started, daemons included. [The README](README.md#the-supervisor) says which process it does not find. It
+  needs Linux and the extensions `posix` and `pcntl`.
 - Two log records for each call, without its arguments and its result: one before the tool starts and one with the
   outcome.
 - One exception class with one code for each failure, from `MCP_5600` on. All of them implement `McpException`.
