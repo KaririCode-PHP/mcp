@@ -1,8 +1,8 @@
 # Security Policy: kariricode/mcp
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with one requirement of level 3 that
-decides about a right that is taken away while a call waits (V15.4.2). KaririCode Specification V4.11.0 §12, §20–§24 and
-§32.
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with three requirements of level 3:
+for a message that two programs read (V1.5.3), and for a right that is taken away, also while a call waits (V8.3.2,
+V15.4.2). KaririCode Specification V4.11.0 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
