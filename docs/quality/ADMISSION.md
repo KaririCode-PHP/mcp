@@ -68,3 +68,37 @@ illustrative examples) and secret scan. No protocol or runtime source was
 changed. The dependency refresh is development evidence, not admission.
 Fresh hosted CI and exact-candidate gates remain required. The published
 Serializer still requires Exception 2.x pending its compatibility candidate.
+
+## Exception 3.x and Serializer 5.0 dependency migration — 2026-12-29
+
+The successor of development revision `c48a6db8e8b7b98be3fa01e24a8bded7f7a2058f`
+resolves the published packages through Composer, without path repositories,
+branch aliases or Exception 2.x compatibility:
+
+| Package | Locked version |
+| --- | --- |
+| Contract | 2.17.2 (unchanged) |
+| Exception | 3.0.1 |
+| Serializer | 5.0.0 |
+| Authorization (optional adapter tests) | 5.3.0 |
+| Idempotency (optional adapter tests) | 1.2.0 |
+| OpenAPI (optional adapter tests) | 3.2.0 |
+| Router (transitive development dependency) | 6.1.0 |
+
+The official DevKit 1.15.0 PHAR (SHA-256
+`27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`)
+and PHP 8.4.29 validated the locked successor: 471 tests / 2,676 assertions,
+122 fail-closed tests / 1,471 assertions, maximum PHPStan, Psalm level 1,
+style, 320 methods within the complexity budgets (zero accepted breaches),
+and algorithmic audit (75 files, zero findings). Documentation validation,
+one executable example (three illustrative examples), dependency audits
+(project and toolchain), secret scan and SBOM generation (122 components,
+238 edges, zero unresolved requirements) passed. The three soft
+public-method-count warnings remain visible.
+
+The traceability inventory remains 10 PASS, 1 FAIL and 1 NOT_RUN.
+The two undeclared conformity levels and the historical Specification
+4.9.0 declaration remain explicit in `spec:check`; this migration does
+not advance them. Hosted CI, including mutation and interoperability
+proofs, is separate evidence. Full admission and production release
+remain open; no prior source-bound security receipt is transferred.
