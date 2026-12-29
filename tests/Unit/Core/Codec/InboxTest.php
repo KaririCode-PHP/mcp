@@ -60,24 +60,28 @@ final class InboxTest extends TestCase
         $half = new Frame(str_repeat('x', intdiv(Inbox::MAX_BYTES, 2)));
         $less = new Frame(str_repeat('x', intdiv(Inbox::MAX_BYTES, 2) - 1));
 
-        $inbox->add($half, 1);
+        $one = new Frame('x');
+
+        $inbox->add($one, 1);
         $inbox->add($less, 2);
         self::assertFalse($inbox->isFull());
-        $inbox->add(new Frame('x'), 3);
+        $inbox->add($half, 3);
         self::assertTrue($inbox->isFull());
 
         $inbox->take();
         self::assertFalse($inbox->isFull(), 'a line that left counts no more');
-        $inbox->add($half, 4);
-        self::assertTrue($inbox->isFull());
+        $inbox->add($one, 4);
+        self::assertTrue($inbox->isFull(), 'and those that wait still count');
         $inbox->drop(4);
         self::assertFalse($inbox->isFull(), 'nor does one that was dropped');
+
         $inbox->take();
         $inbox->take();
-        $inbox->take();
+        self::assertNull($inbox->take(), 'nothing is left');
         $inbox->add($half, 5);
+        $inbox->add($less, 6);
         self::assertFalse($inbox->isFull());
-        $inbox->add($half, 6);
+        $inbox->add($one, 7);
         self::assertTrue($inbox->isFull());
     }
 }
