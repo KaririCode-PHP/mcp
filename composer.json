@@ -80,6 +80,10 @@
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
         ],
+        "coverage": [
+            "kcode test --coverage --coverage-clover=build/coverage.xml",
+            "@php tools/quality/coverage.php build/coverage.xml"
+        ],
         "docs-check": [
             "kcode --no-docker docs:verify",
             "kcode --no-docker docs:lint",

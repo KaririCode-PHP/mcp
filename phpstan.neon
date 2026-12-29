@@ -13,6 +13,7 @@ parameters:
         - bin/mcp-supervise
         - src
         - tests
+        - tools
     treatPhpDocTypesAsCertain: false
     reportUnmatchedIgnoredErrors: true
     cognitive_complexity:
