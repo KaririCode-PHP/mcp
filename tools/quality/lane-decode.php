@@ -35,8 +35,12 @@ $line = rtrim(request($kib), "\n");
 $messages = $passes * intdiv(LANE_KIB, $kib);
 $reader = new MessageReader();
 
-for ($i = 0; $i < LANE_WARMUP; ++$i) {
-    $reader->read(rtrim(request(1), "\n"));
+foreach (LANE_WARMUP as $size => $times) {
+    $before = rtrim(request($size), "\n");
+
+    for ($i = 0; $i < $times; ++$i) {
+        $reader->read($before);
+    }
 }
 
 $lines = 0;

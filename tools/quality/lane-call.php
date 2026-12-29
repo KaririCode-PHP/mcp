@@ -90,11 +90,13 @@ $answer = static function (Wire $files) use ($server): string {
     return (string) stream_get_contents($files->output, offset: 0);
 };
 
-$small = Wire::of(Talk::file(), Talk::file());
-fwrite($small->input, request(1));
+foreach (LANE_WARMUP as $size => $times) {
+    $before = Wire::of(Talk::file(), Talk::file());
+    fwrite($before->input, request($size));
 
-for ($i = 0; $i < LANE_WARMUP; ++$i) {
-    $answer($small);
+    for ($i = 0; $i < $times; ++$i) {
+        $answer($before);
+    }
 }
 
 $files = Wire::of(Talk::file(), Talk::file());

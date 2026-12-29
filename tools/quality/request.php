@@ -9,8 +9,12 @@ use KaririCode\Mcp\Tests\Support\Desk;
 /** The KiB of messages that one pass of a lane reads, whatever the size of a message is. */
 const LANE_KIB = 64;
 
-/** The messages of 1 KiB before the first pass, so that the JIT has compiled what each message runs. */
-const LANE_WARMUP = 128;
+/**
+ * How many messages of so many KiB come before the first pass, so that the JIT has compiled what each message runs. A longer
+ * message runs loops that a short one leaves early. When their code is compiled in the pass that is counted, the lane can be
+ * more than 1% above its baseline although the code does no more work, and which change moves it there is a matter of chance.
+ */
+const LANE_WARMUP = [1 => 256, 4 => 24];
 
 /** What every line of the invoice is. The lanes count it to know that they read all of it. */
 const INVOICE_LINE = '{"text":"Dom Casmurro, hardcover","quantity":2}';
