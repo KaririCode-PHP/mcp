@@ -104,6 +104,17 @@ final readonly class WithAnOpenList
     public function __construct(public array $all) {}
 }
 
+final readonly class WithARuleOfItsItems
+{
+    /** @param list<string> $words */
+    public function __construct(#[Property(items: ScalarType::String, maxLength: 5)] public array $words) {}
+}
+
+final readonly class WithARuleOnAnEnum
+{
+    public function __construct(#[Property(maximum: 1)] public Size $size) {}
+}
+
 final readonly class WithTwoTypes
 {
     public function __construct(public int|string $either) {}
@@ -144,9 +155,19 @@ final readonly class WithAHugeBound
     public function __construct(#[Property(maximum: 9_007_199_254_740_992)] public int $number) {}
 }
 
+final readonly class WithAHugeBoundBelow
+{
+    public function __construct(#[Property(minimum: -9_007_199_254_740_992)] public int $number) {}
+}
+
 final readonly class WithABoundInHalves
 {
     public function __construct(#[Property(minimum: 0.5)] public int $number) {}
+}
+
+final readonly class WithAnUpperBoundInHalves
+{
+    public function __construct(#[Property(maximum: 1.5)] public int $number) {}
 }
 
 final readonly class WithAPrivateParameter
@@ -224,6 +245,11 @@ final class TypedObjectTest extends TestCase
             new Everything(name: 'a', count: 1, main: null),
             TypedObject::of(Everything::class)->read(self::object('{"the-name":"a","count":1.0,"main":null}')),
         );
+        self::assertEquals(
+            new Everything(name: 'a', count: 1, main: null, words: ['b'], size: Size::Large),
+            TypedObject::of(Everything::class)->read(self::object('{"size":2,"words":["b"],"the-name":"a","count":1,"main":null}')),
+            'and a value after it stays in its place',
+        );
         self::assertEquals(new Nothing(), TypedObject::of(Nothing::class)->read(new JsonObject()));
     }
 
@@ -278,6 +304,8 @@ final class TypedObjectTest extends TestCase
     {
         yield 'a date' => [WithADate::class, UnsupportedTypeException::uncheckedKeywords(WithADate::class . '::$at', ['type', 'format'])];
         yield 'a format' => [WithAFormat::class, UnsupportedTypeException::uncheckedKeywords(WithAFormat::class . '::$mail', ['format'])];
+        yield 'a rule of a text on a list of texts' => [WithARuleOfItsItems::class, UnsupportedTypeException::uncheckedKeywords(WithARuleOfItsItems::class . '::$words', ['maxLength'])];
+        yield 'a rule of a number on an enum' => [WithARuleOnAnEnum::class, UnsupportedTypeException::uncheckedKeywords(WithARuleOnAnEnum::class . '::$size', ['maximum'])];
         yield 'a list of anything' => [WithAnOpenList::class, UnsupportedTypeException::listWithoutItems(WithAnOpenList::class . '::$all')];
         yield 'two types' => [WithTwoTypes::class, UnsupportedTypeException::severalTypes(WithTwoTypes::class . '::$either')];
         yield 'anything' => [WithAnything::class, UnsupportedTypeException::unknownType(WithAnything::class . '::$anything')];
@@ -285,7 +313,9 @@ final class TypedObjectTest extends TestCase
         yield 'itself inside another' => [WithAChildOfItself::class, UnsupportedTypeException::containingItself(WithAChildOfItself::class)];
         yield 'an enum that a double does not keep' => [WithAHugeEnum::class, UnsupportedTypeException::valuesOutOfReach(WithAHugeEnum::class . '::$huge')];
         yield 'a bound that a double does not keep' => [WithAHugeBound::class, UnsupportedTypeException::boundsOutOfReach(WithAHugeBound::class . '::$number')];
+        yield 'a lower bound that a double does not keep' => [WithAHugeBoundBelow::class, UnsupportedTypeException::boundsOutOfReach(WithAHugeBoundBelow::class . '::$number')];
         yield 'a bound of an integer that is not one' => [WithABoundInHalves::class, UnsupportedTypeException::boundsOutOfReach(WithABoundInHalves::class . '::$number')];
+        yield 'an upper bound of an integer that is not one' => [WithAnUpperBoundInHalves::class, UnsupportedTypeException::boundsOutOfReach(WithAnUpperBoundInHalves::class . '::$number')];
         yield 'a parameter that is not public' => [WithAPrivateParameter::class, UnsupportedTypeException::parameterWithoutProperty(WithAPrivateParameter::class . '::$b')];
         yield 'a parameter that is not a property' => [WithAPlainParameter::class, UnsupportedTypeException::parameterWithoutProperty(WithAPlainParameter::class . '::$number')];
         yield 'a property that the constructor does not take' => [WithAPropertyOfItsOwn::class, UnsupportedTypeException::propertyWithoutParameter(WithAPropertyOfItsOwn::class)];
