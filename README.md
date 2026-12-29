@@ -163,6 +163,10 @@ the autoloader can write among the messages. The host gives the identity: over s
 environment, and never from a message. The process lives as long as its client, so the server asks for the identity at
 each message. One that the host kept would still have the rights that were taken away since.
 
+The tenant is the claim `tenant_id` of the identity. The rate is counted for each person of each tenant, the log names
+both, and a tool with an effect refuses an identity without a tenant. A claim with another name is given to `Access` and
+to `OnceInTransaction`, as `tenantClaim`.
+
 After each request the server asks whether the process can serve another one. When it cannot, the client reads
 `Internal error.` and the server ends, because a transaction that stayed open and a database that is gone both end with
 their connection. The client starts the next one.

@@ -5,6 +5,9 @@ for released APIs and Conventional Commits.
 
 ## [Unreleased]
 
+- Count the rate of a caller for its tenant too, and name the tenant in the record of a
+  call. One subject in two tenants shared one rate, and the log did not tell them apart.
+
 - Decide a call again when the claim of its key returned, for the caller of now.
   A claim waits while another transaction holds the key. A right, a role or a person
   that was gone by then, and a call that the client had cancelled, still ran the effect

@@ -190,7 +190,7 @@ final class ToolCallTest extends TestCase
 
         self::assertSame(['bento', 'ana', 'ana', 'ana'], $desk->rights->callers, 'whether there is such a tool, then the call: its tool, its input, and its input after the claim');
         self::assertSame(4, $asked, 'and the host is asked as often');
-        self::assertSame(['mcp:ana' => 1], $desk->rate->used);
+        self::assertSame(['mcp:["acme","ana"]' => 1], $desk->rate->used);
         self::assertSame('ana', $desk->log->all[1]['context']['caller'] ?? null);
         self::assertSame(1, $desk->rows("invoices WHERE tenant = 'acme'"));
 
@@ -441,7 +441,51 @@ final class ToolCallTest extends TestCase
 
         $desk->caller = Caller::of('bento');
         self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isAnswer());
-        self::assertSame(['mcp:ana' => 5, 'mcp:bento' => 1], $desk->rate->used);
+        self::assertSame(['mcp:["acme","ana"]' => 5, 'mcp:["acme","bento"]' => 1], $desk->rate->used);
+    }
+
+    /** One limiter can serve many processes, and a subject is only unique in its tenant. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function oneSubjectInTwoTenantsIsTwoCallers(): void
+    {
+        $desk = new Desk(Caller::of('42', 'acme'), rate: new Rate(1));
+
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isAnswer());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isRefusal());
+
+        $desk->caller = Caller::of('42', 'globex');
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"globex"}')->isAnswer(), 'the calls of the other tenant are not counted');
+
+        self::assertSame(['mcp:["acme","42"]' => 2, 'mcp:["globex","42"]' => 1], $desk->rate->used);
+        self::assertSame([['42', 'acme'], ['42', 'acme'], ['42', 'globex']], $desk->log->callers());
+        self::assertSame(['answered', 'too_many_calls', 'answered'], $desk->log->outcomes());
+    }
+
+    #[Test]
+    public function aCallerWithoutATenantIsCountedAndRecordedWithoutOne(): void
+    {
+        $desk = new Desk(Caller::withoutTenant());
+        $desk->call('find_invoice', '{"id":1}');
+        $desk->rights->revoke('find_invoice');
+        $desk->call('find_invoice', '{"id":1}');
+        $desk->caller = null;
+        $desk->call('find_invoice', '{"id":1}');
+
+        self::assertSame(['mcp:[null,"ana"]' => 1], $desk->rate->used);
+        self::assertSame([['ana', null], ['ana', null], [null, null]], $desk->log->callers());
+    }
+
+    #[Test]
+    public function theTenantOfARefusedCallIsRecordedToo(): void
+    {
+        $desk = new Desk();
+        $desk->rights->revoke('find_invoice');
+        $desk->call('find_invoice', '{"id":1}');
+        $desk->call('no_such_tool', '{}');
+
+        self::assertSame(['not_allowed', 'unknown_tool'], $desk->log->outcomes());
+        self::assertSame([['ana', 'acme'], ['ana', 'acme']], $desk->log->callers());
     }
 
     /** What the authority takes is time of the call too. */
@@ -474,8 +518,8 @@ final class ToolCallTest extends TestCase
 
         $records = array_values(array_filter($desk->log->all, static fn(array $record): bool => $record['message'] === 'MCP tool call'));
         self::assertCount(2, $records);
-        self::assertSame(['tool', 'outcome', 'caller', 'milliseconds', 'trace'], array_keys($records[0]['context']));
-        self::assertSame(['find_invoice', 'refused_by_tool', 'ana'], array_slice(array_values($records[0]['context']), 0, 3));
+        self::assertSame(['tool', 'outcome', 'caller', 'tenant', 'milliseconds', 'trace'], array_keys($records[0]['context']));
+        self::assertSame(['find_invoice', 'refused_by_tool', 'ana', 'acme'], array_slice(array_values($records[0]['context']), 0, 4));
         self::assertSame([$trace, null], array_column(array_column($records, 'context'), 'trace'));
         self::assertLessThan(1_000, $records[0]['context']['milliseconds']);
     }

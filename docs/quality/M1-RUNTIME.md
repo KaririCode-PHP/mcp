@@ -154,7 +154,6 @@ development controls, not independent C6/R09 admission.
    application has to reconcile it. No tool of this slice does that.
 3. **Closure of the second review.** The candidate implements the acknowledged boundary; C6 remains FAIL until the correction is admitted.
 4. **An attack from a tool.** The supervisor and the streams stop accidents. A tool is code of the application.
-5. **Two callers in one process.** The rate is of the subject of the identity. Before HTTP it has to be of its tenant too.
 
 ## How to repeat it
 

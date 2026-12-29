@@ -20,6 +20,9 @@ use Override;
  * another person or another tenant than the one that made the call, and asks
  * the authority of the application about the identity of now.
  *
+ * A caller is a person of a tenant. The rate is counted for both, under a key
+ * such as mcp:["acme","ana"], so one limiter can serve many processes.
+ *
  * Preconditions: $identity checks the credential when it is called, and gives
  * an instance that no other call has; one that fails denies the message. It is
  * called up to four times for a call with an effect, so it has to be quick.

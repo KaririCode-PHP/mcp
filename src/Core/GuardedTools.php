@@ -14,6 +14,7 @@ use KaririCode\Mcp\ValueObject\Access;
 use KaririCode\Mcp\ValueObject\CallResult;
 use KaririCode\Mcp\ValueObject\Invocation;
 use KaririCode\Mcp\ValueObject\Limits;
+use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use Override;
 use Psr\Log\LoggerInterface;
@@ -125,7 +126,7 @@ final readonly class GuardedTools implements ToolSet
      */
     private function record(?string $tool, CallOutcome $outcome, ?Identity $caller, array $more = []): void
     {
-        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $caller?->subject, ...$more]);
+        $this->log->info('MCP tool call', ['tool' => $tool, 'outcome' => $outcome->value, 'caller' => $caller?->subject, 'tenant' => $this->tenant($caller), ...$more]);
     }
 
     /**
@@ -133,7 +134,7 @@ final readonly class GuardedTools implements ToolSet
      */
     private function serve(Tool $tool, Identity $caller, Call $call): CallResult
     {
-        $rate = $this->access->rate->attempt('mcp:' . $caller->subject);
+        $rate = $this->access->rate->attempt('mcp:' . CanonicalJson::of([$this->tenant($caller), $caller->subject]));
 
         if (!$rate->allowed) {
             return CallResult::refused(CallOutcome::TooManyCalls, "There were too many calls. Try again in {$rate->retryAfter} seconds.");
@@ -144,6 +145,11 @@ final readonly class GuardedTools implements ToolSet
         } catch (ClientSafe $refusal) {
             return CallResult::refused(CallOutcome::RefusedByTool, $refusal->clientMessage());
         }
+    }
+
+    private function tenant(?Identity $caller): ?string
+    {
+        return $caller === null ? null : Access::tenantOf($caller, $this->access->tenantClaim);
     }
 
     /** The tool, when it is registered and the caller may use it now. */

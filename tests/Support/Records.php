@@ -36,9 +36,23 @@ final class Records extends AbstractLogger
      */
     public function outcomes(): array
     {
-        $calls = array_filter($this->all, static fn(array $record): bool => $record['message'] === 'MCP tool call');
+        return array_map(static fn(array $context): string => is_string($context['outcome'] ?? null) ? $context['outcome'] : '', $this->calls());
+    }
 
-        return array_values(array_map(static fn(array $record): string => is_string($record['context']['outcome'] ?? null) ? $record['context']['outcome'] : '', $calls));
+    /**
+     * @return list<array{mixed, mixed}> the person and the tenant of the calls, in their order
+     */
+    public function callers(): array
+    {
+        return array_map(static fn(array $context): array => [$context['caller'] ?? null, $context['tenant'] ?? null], $this->calls());
+    }
+
+    /**
+     * @return list<array<array-key, mixed>> what the calls that ended recorded, in their order
+     */
+    private function calls(): array
+    {
+        return array_column(array_filter($this->all, static fn(array $record): bool => $record['message'] === 'MCP tool call'), 'context');
     }
 
     public function text(): string
