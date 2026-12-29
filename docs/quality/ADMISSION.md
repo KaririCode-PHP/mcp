@@ -102,3 +102,9 @@ The two undeclared conformity levels and the historical Specification
 not advance them. Hosted CI, including mutation and interoperability
 proofs, is separate evidence. Full admission and production release
 remain open; no prior source-bound security receipt is transferred.
+
+The separately locked M0 codec proof is also upgraded to Exception 3.0.1
+and Serializer 5.0.0. Its SDK peer remains independently locked and the
+protocol schema, proof inputs and comparison criteria remain unchanged.
+The original M0 record still refers to its historical proof lock; new
+proof results must be recorded separately.

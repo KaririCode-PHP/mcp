@@ -6,8 +6,8 @@
     "require": {
         "php": "^8.4",
         "kariricode/contract": "^2.17",
-        "kariricode/exception": "^2.2",
-        "kariricode/serializer": "^3.3",
+        "kariricode/exception": "^3.0.1",
+        "kariricode/serializer": "^5.0",
         "psr/log": "^3.0"
     },
     "autoload": {
