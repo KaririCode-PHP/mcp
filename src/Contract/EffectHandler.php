@@ -20,7 +20,9 @@ use KaririCode\Mcp\ValueObject\Recorded;
  * authority said yes to this very call, a repeated one included. The claim of a
  * key can wait, and that yes is then old. So ask $operation->refusal() when the
  * claim returned, before the effect starts or a stored result is read. When it
- * is not null, undo a new claim and return it, but only after the rollback.
+ * is not null, undo a new claim and return it, but only after the rollback. Read
+ * nothing in the transaction before the claim: MySQL and MariaDB go on showing
+ * what was committed at the first read, so the rights from before the wait too.
  *
  * Thread-safety: two processes may handle the same key at once, and one of them
  * runs the effect.

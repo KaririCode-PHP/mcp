@@ -81,7 +81,7 @@ final class TwoServersTest extends TestCase
     {
         [$first, $second] = $this->oneWaitsForTheOther($driver);
 
-        touch("{$this->place}/second/{$loss}");
+        $this->takeAway($loss);
         $this->endTheTransactionOfTheFirst($first, $stored);
 
         $answer = Answer::read((string) $second->line());
@@ -90,6 +90,25 @@ final class TwoServersTest extends TestCase
         self::assertNull($answer->state());
         self::assertSame("yes\nno\n", $this->decisions(), 'the first yes was older than the wait');
         self::assertSame($stored ? [1, 1] : [0, 0], $this->left(), 'only what the first server committed');
+    }
+
+    /** SQLite has one writer, so a claim waits there for whoever takes the right away too. */
+    #[Test]
+    public function aServerThatWaitedForTheLossOfTheRightDoesNothing(): void
+    {
+        $server = $this->server($this->database('sqlite'), 'second');
+        $administrator = $this->connection();
+        $administrator->exec('BEGIN IMMEDIATE');
+        $administrator->exec('DELETE FROM rights');
+
+        $server->write(Desk::line('open_invoice', self::ARGUMENTS, Desk::KEY));
+        $this->waitFor('second/decisions');
+        self::assertTrue($server->isSilent(0.2), 'it waits for the lock of the database');
+        $administrator->exec('COMMIT');
+
+        self::assertSame('The caller may not make this call.', Answer::read((string) $server->line())->text());
+        self::assertSame("yes\nno\n", $this->decisions());
+        self::assertSame([0, 0], $this->left());
     }
 
     /**
@@ -159,6 +178,21 @@ final class TwoServersTest extends TestCase
         return [$first, $second];
     }
 
+    /**
+     * The role goes where the host finds the caller. The right is a row in the
+     * database of the servers, and each server reads it through the connection
+     * of its transaction. While the first one writes in SQLite nobody else can,
+     * so there it goes in a file too.
+     */
+    private function takeAway(string $loss): void
+    {
+        if ($loss === 'no-right' && $this->driver !== 'sqlite') {
+            self::assertSame(1, $this->connection()->exec('DELETE FROM rights'));
+        } else {
+            touch("{$this->place}/second/{$loss}");
+        }
+    }
+
     private function endTheTransactionOfTheFirst(Program $first, bool $stored): Answer
     {
         touch("{$this->place}/first/" . ($stored ? 'commit' : 'refuse'));
@@ -189,17 +223,17 @@ final class TwoServersTest extends TestCase
     {
         $this->driver = $driver;
 
-        if ($driver === 'sqlite') {
-            return ['DESK_DATABASE' => "sqlite:{$this->place}/desk.db"];
+        if ($driver !== 'sqlite') {
+            if (self::variable($driver) === '') {
+                self::markTestSkipped('MCP_' . strtoupper($driver) . ' names no database');
+            }
+
+            $schema = 'mcp_' . bin2hex(random_bytes(6));
+            $this->administrator()->exec("CREATE SCHEMA {$schema}");
+            $this->schema = $schema;
         }
 
-        if (self::variable($driver) === '') {
-            self::markTestSkipped('MCP_' . strtoupper($driver) . ' names no database');
-        }
-
-        $schema = 'mcp_' . bin2hex(random_bytes(6));
-        $this->administrator()->exec("CREATE SCHEMA {$schema}");
-        $this->schema = $schema;
+        $this->connection()->exec('CREATE TABLE rights AS SELECT 1 AS granted');
 
         return ['DESK_DATABASE' => $this->dsn(), 'DESK_USER' => self::variable($driver, '_USER')];
     }
@@ -210,14 +244,22 @@ final class TwoServersTest extends TestCase
         return new PDO(self::variable($this->driver), self::variable($this->driver, '_USER'), options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
     }
 
-    /** The same database server, with the schema of this test as the place of its tables. */
+    /** A connection to the database of the servers. */
+    private function connection(): PDO
+    {
+        return new PDO($this->dsn(), self::variable($this->driver, '_USER'), options: [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    }
+
+    /** The file of SQLite, or the same database server with the schema of this test as the place of its tables. */
     private function dsn(): string
     {
         $dsn = self::variable($this->driver);
 
-        return $this->driver === 'pgsql'
-            ? "{$dsn};options='-c search_path={$this->schema}'"
-            : (string) preg_replace('/(?<=;|:)dbname=[^;]*/', "dbname={$this->schema}", $dsn);
+        return match ($this->driver) {
+            'sqlite' => "sqlite:{$this->place}/desk.db",
+            'pgsql' => "{$dsn};options='-c search_path={$this->schema}'",
+            default => (string) preg_replace('/(?<=;|:)dbname=[^;]*/', "dbname={$this->schema}", $dsn),
+        };
     }
 
     private static function variable(string $driver, string $of = ''): string
@@ -230,7 +272,7 @@ final class TwoServersTest extends TestCase
      */
     private function left(): array
     {
-        $pdo = $this->driver === 'sqlite' ? new PDO("sqlite:{$this->place}/desk.db") : new PDO($this->dsn(), self::variable($this->driver, '_USER'));
+        $pdo = $this->connection();
 
         return array_map(static function (string $table) use ($pdo): int {
             $rows = $pdo->query("SELECT COUNT(*) FROM {$table}");

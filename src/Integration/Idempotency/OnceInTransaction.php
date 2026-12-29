@@ -39,7 +39,9 @@ use Override;
  * it returns, and undoes it when it throws. When the database ends it before,
  * as on a deadlock, nothing that the work wrote stays without its key: that is
  * PdoStore::transactional() of kariricode/idempotency 1.1.1. The handler has no
- * effect outside that database.
+ * effect outside that database. Rights and identities that are read through
+ * that connection are those of now, except on PostgreSQL under REPEATABLE READ
+ * or SERIALIZABLE, where they have to come from another one.
  *
  * Thread-safety: as safe as the store; two processes with one key run the
  * effect once.
@@ -159,6 +161,7 @@ final readonly class OnceInTransaction implements EffectHandler
             return Recorded::late();
         }
 
+        // Nothing may be read in the transaction before this. MySQL and MariaDB go on showing what was committed at its first read.
         $claim = $this->idempotency->begin(key: new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
 
         $refusal = $operation->refusal();

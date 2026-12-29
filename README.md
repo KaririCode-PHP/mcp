@@ -230,8 +230,13 @@ new ChangingTool(
 
 A use case that already keeps its key in its own transaction implements `EffectHandler` instead. The authority is asked
 before the key is looked up, and again when its claim returned, because the claim waits while another transaction holds
-the key. A caller that lost its right by then, or cancelled the call, starts nothing and reads no stored result. Then what
-is under the key decides:
+the key. A caller that lost its right by then, or cancelled the call, starts nothing and reads no stored result.
+
+The second question is asked inside the transaction. An authority may read the rights through the same connection, with
+the default isolation of SQLite, PostgreSQL, MySQL and MariaDB. PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE`
+shows there the rights from before the wait, so read them through another connection then.
+
+What is under the key decides the rest:
 
 | Under the key | The client reads |
 | --- | --- |

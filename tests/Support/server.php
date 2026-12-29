@@ -8,11 +8,12 @@ declare(strict_types=1);
 // and with hang-after-commit it does nothing more from there.
 //
 // DESK_PLACE is a directory in which the test and the server see each other.
-// The caller is a clerk while there is no file "no-role", and has the right
-// while there is no file "no-right". Each decision over a call is a line in
-// "decisions". With DESK_HOLDS the tool writes "held" when its effect is done,
-// and ends its transaction when there is a file "commit" or "refuse", or after
-// 20 seconds.
+// The caller is a clerk while there is no file "no-role". It has the right
+// while there is no file "no-right" and one row in the table "rights", which
+// the server reads through the connection of its transaction. Each decision
+// over a call is a line in "decisions". With DESK_HOLDS the tool writes "held"
+// when its effect is done, and ends its transaction when there is a file
+// "commit" or "refuse", or after 20 seconds.
 
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Core\Wire;
@@ -50,8 +51,8 @@ $place = getenv('DESK_PLACE');
 
 if ($place !== false) {
     $desk->identity = static fn(): Caller => is_file("{$place}/no-role") ? Caller::of() : Caller::of('ana', 'acme', 'clerk');
-    $desk->rights->rule = static function (Identity $caller, ?object $input) use ($place): bool {
-        $allowed = $caller->hasRole('clerk') && !is_file("{$place}/no-right");
+    $desk->rights->rule = static function (Identity $caller, ?object $input) use ($desk, $place): bool {
+        $allowed = $caller->hasRole('clerk') && !is_file("{$place}/no-right") && $desk->rows('rights') === 1;
 
         if ($input !== null) {
             file_put_contents("{$place}/decisions", $allowed ? "yes\n" : "no\n", FILE_APPEND);

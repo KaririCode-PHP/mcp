@@ -67,6 +67,12 @@ So the authority is asked before the claim, as decision 3 says, and once more af
    key of an earlier call stays as it was. The reason does not say what is under the key.
 4. What changes after the handler started does not stop it. A handler that takes long can ask its `Invocation` for the
    time that is left and for a cancellation.
+5. The second decision is taken inside the transaction, because a claim is only undone there. An authority that reads the
+   rights through the same connection sees the ones of now, with the default isolation of SQLite, PostgreSQL, MySQL and
+   MariaDB: nothing is read in the transaction before the claim. PostgreSQL under `REPEATABLE READ` or `SERIALIZABLE` is
+   different. The claim is what fixes the view of the transaction there, so a right that goes during the wait is still
+   seen, and the effect runs. The rights have to come from another connection then. The package cannot see the
+   isolation, so the README says it.
 
 `Operation::refusal()` asks all of it. `OnceInTransaction` uses it, and an `EffectHandler` of the application has to.
 
