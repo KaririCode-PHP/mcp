@@ -10,6 +10,7 @@ use KaririCode\Mcp\Contract\Tool;
 use KaririCode\Mcp\Core\Codec\Call;
 use KaririCode\Mcp\Core\Codec\ToolSet;
 use KaririCode\Mcp\Enum\CallOutcome;
+use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\ValueObject\Access;
 use KaririCode\Mcp\ValueObject\CallResult;
 use KaririCode\Mcp\ValueObject\Invocation;
@@ -156,7 +157,11 @@ final readonly class GuardedTools implements ToolSet
         try {
             return $tool->serve(arguments: $call->arguments, invocation: new Invocation(caller: $caller, budget: $this->limits->budget(), channel: $call), authority: $this->access, key: $call->meta->key);
         } catch (ClientSafe $refusal) {
-            return CallResult::refused(CallOutcome::RefusedByTool, $refusal->clientMessage());
+            $text = $refusal->clientMessage();
+
+            return strlen($text) <= $this->limits->resultBytes
+                ? CallResult::refused(CallOutcome::RefusedByTool, $text)
+                : throw InvalidResultException::tooLarge($this->limits->resultBytes);
         }
     }
 

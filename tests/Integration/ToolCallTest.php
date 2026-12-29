@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Integration;
 
+use Closure;
 use KaririCode\Idempotency\ValueObject\IdempotencyKey;
 use KaririCode\Mcp\Core\ReadingTool;
 use KaririCode\Mcp\Core\RequestDigest;
@@ -436,6 +437,25 @@ final class ToolCallTest extends TestCase
         self::assertSame([0, 0], [$desk->rows('invoices'), $desk->rows('idempotency_keys')]);
         self::assertSame(['refused_by_tool'], $desk->log->outcomes());
         self::assertStringNotContainsString('hunter2', $desk->log->text());
+    }
+
+    /** It goes to the client as a result does, so it has the same limit. */
+    #[Test]
+    #[Group('fail-closed')]
+    public function theTextOfARefusalHasTheLimitOfAResult(): void
+    {
+        $desk = new Desk(limits: new Limits(resultBytes: 100));
+        $refusing = static fn(int $bytes): Closure => static fn(): never => throw new InvoiceMissing(str_repeat('x', $bytes));
+
+        $desk->openInvoice->after = $refusing(100);
+        self::assertSame(str_repeat('x', 100), $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->text());
+
+        $desk->openInvoice->after = $refusing(101);
+        self::assertSame(-32603, $desk->call('open_invoice', self::ARGUMENTS, Desk::KEY)->error());
+
+        self::assertSame(['refused_by_tool', 'failed'], $desk->log->outcomes());
+        self::assertSame([InvalidResultException::class], array_column($desk->log->of('MCP request failed'), 'exception'));
+        self::assertSame([0, 0], [$desk->rows('invoices'), $desk->rows('idempotency_keys')]);
     }
 
     #[Test]
