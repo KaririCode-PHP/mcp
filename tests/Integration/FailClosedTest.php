@@ -19,8 +19,8 @@ final class FailClosedTest extends TestCase
 {
     /** NEG-03, for a tool that declares no tenant: none does. */
     #[Test]
-    #[TestWith(['{"customer":"Bia","total":2500,"tenant_id":"exu"}'])]
-    #[TestWith(['{"customer":"Bia","total":2500,"lines":[{"text":"rent","tenant_id":"exu"}]}'])]
+    #[TestWith(['{"customer":"Bia","total":2500,"tenant_id":"globex"}'])]
+    #[TestWith(['{"customer":"Bia","total":2500,"lines":[{"text":"rent","tenant_id":"globex"}]}'])]
     public function anArgumentThatNamesATenantStopsBeforeAnythingIsTouched(string $arguments): void
     {
         $desk = new Desk();
@@ -40,7 +40,7 @@ final class FailClosedTest extends TestCase
     {
         $desk = new Desk();
 
-        self::assertTrue($desk->call('tenant_report', '{"tenant":"exu"}')->isRefusal());
+        self::assertTrue($desk->call('tenant_report', '{"tenant":"globex"}')->isRefusal());
         self::assertSame(0, $desk->writeReport->runs);
         self::assertTrue($desk->call('tenant_report', '{"tenant":"acme"}')->isAnswer());
         self::assertSame(1, $desk->writeReport->runs);
