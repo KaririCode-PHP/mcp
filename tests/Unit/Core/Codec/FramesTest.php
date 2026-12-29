@@ -37,6 +37,7 @@ final class FramesTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function eofDuringDiscardNeverYieldsATruncatedSecondFrame(): void
     {
         [$client, $server] = Talk::pair();

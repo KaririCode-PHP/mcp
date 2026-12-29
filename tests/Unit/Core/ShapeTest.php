@@ -10,6 +10,7 @@ use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -107,6 +108,7 @@ final class ShapeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[TestWith(['\\d+'])]
     #[TestWith(['\\w'])]
     #[TestWith(['\\bword'])]

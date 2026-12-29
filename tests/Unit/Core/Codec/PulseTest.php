@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Unit\Core\Codec;
 use KaririCode\Mcp\Core\Codec\Pulse;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Talk;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -113,6 +114,7 @@ final class PulseTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[TestWith(['1b0000000000'])]
     #[TestWith(['2h0000000000'])]
     #[TestWith(['1h0000000001'])]

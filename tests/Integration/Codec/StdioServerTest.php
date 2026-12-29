@@ -11,6 +11,7 @@ use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Scripted;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Serializer\ValueObject\JsonObject;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -160,6 +161,7 @@ final class StdioServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aLineThatIsTooLongIsDroppedAndTheNextOneIsServed(): void
     {
         $talk = new Talk(new Scripted(static fn(): JsonObject => Scripted::text('done')), bytes: 1_000);
@@ -171,6 +173,7 @@ final class StdioServerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aMessageWithTooManyNamesIsNotRead(): void
     {
         $names = implode(',', array_map(static fn(int $number): string => "\"n{$number}\" : 1", range(1, 101)));
@@ -196,6 +199,7 @@ final class StdioServerTest extends TestCase
 
     /** A transaction that stayed open, or a database that is gone: the next message would find the same. */
     #[Test]
+    #[Group('fail-closed')]
     #[TestWith(['a no'])]
     #[TestWith(['a check that fails'])]
     public function aServerThatCannotServeAnotherMessageAnswersAndEnds(string $check): void

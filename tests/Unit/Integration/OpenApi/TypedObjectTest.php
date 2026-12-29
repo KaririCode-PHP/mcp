@@ -18,6 +18,7 @@ use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -258,6 +259,7 @@ final class TypedObjectTest extends TestCase
      * @param class-string $class
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('refused')]
     public function aTypeThatTheTwoSidesCannotBothExpressIsRefused(string $class, UnsupportedTypeException $rule): void
     {
@@ -304,6 +306,7 @@ final class TypedObjectTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aValueThatDoesNotFitIsRefusedByItsRule(): void
     {
         try {

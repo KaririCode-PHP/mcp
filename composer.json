@@ -99,7 +99,8 @@
             "@composer audit --locked",
             "@composer audit --locked --working-dir=.kcode",
             "kcode secret:scan --self-test",
-            "kcode secret:scan"
+            "kcode secret:scan",
+            "kcode test --group=fail-closed"
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "check": [
