@@ -13,7 +13,7 @@ use Throwable;
  * what JSON cannot carry. It is a defect of the tool, so the client reads
  * "Internal error.", and the log of the server names the rule.
  *
- * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
  * MCP_5621. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

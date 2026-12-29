@@ -120,7 +120,7 @@ how often this person may. An identity that is anonymous is nobody. The server d
 stdio nobody clears one between two messages, so the application gives a function that finds the caller for each
 message.
 
-A failure follows KaririCode Specification 4.11.0 §8.4: one final class for each failure, with a private constructor, a
+A failure follows KaririCode Specification 4.11.1 §8.4: one final class for each failure, with a private constructor, a
 code from 5600 to 5699 and fixed sentences. No message has a value of the client or a text of a driver.
 
 ## Threats

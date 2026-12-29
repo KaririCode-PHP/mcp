@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * The lanes decode-1k, decode-16k and decode-64k of kcode perf:cachegrind
- * (Specification 4.11.0 §13.4): what it costs to read a message of the client,
+ * (Specification 4.11.1 §13.4): what it costs to read a message of the client,
  * from the text of its line to a request whose names and numbers are safe.
  *
  * usage: lane-decode.php <passes> <KiB of a message>

@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with three requirements of level 3:
 for a message that two programs read (V1.5.3), and for a right that is taken away, also while a call waits (V8.3.2,
-V15.4.2). KaririCode Specification V4.11.0 §12, §20–§24 and §32.
+V15.4.2). KaririCode Specification V4.11.1 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -118,7 +118,7 @@ one key run one effect is also tested in `kariricode/idempotency`, on each datab
   database by the digest of its image. Pull requests get a dependency review.
 - The official SDK of MCP, its conformance framework and the validator of the schemas belong to the comparisons in `proof/`.
   They have locks of their own, which CI audits, and are not a part of the package.
-- Release tags are signed by the maintainer (Specification V4.11.0 §32).
+- Release tags are signed by the maintainer (Specification V4.11.1 §32).
 
 ## Hardening checklist for applications
 

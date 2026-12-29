@@ -29,7 +29,7 @@ export MCP_MYSQL='mysql:host=127.0.0.1;port=13306;dbname=mcp' MCP_MYSQL_USER=roo
 
 Without these variables the tests are skipped. In CI a skipped one is a failure.
 
-## Gates (KaririCode Specification 4.11.0 §29.1)
+## Gates (KaririCode Specification 4.11.1 §29.1)
 
 | Command | Passes when |
 | --- | --- |

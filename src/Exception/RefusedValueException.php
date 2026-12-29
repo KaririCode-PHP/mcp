@@ -14,7 +14,7 @@ use Override;
  * violation names the place in the words of the schema, and never repeats the
  * value or a name that the client chose, so the client may read it.
  *
- * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
  * MCP_5620. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

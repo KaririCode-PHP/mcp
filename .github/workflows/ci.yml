@@ -1,4 +1,4 @@
-# The gates of the KaririCode Specification 4.11.0 (§13, §19, §24, §29.1), run with the official DevKit, and the two
+# The gates of the KaririCode Specification 4.11.1 (§13, §19, §24, §29.1), run with the official DevKit, and the two
 # proofs. Pinned are: the actions by commit, the databases by the digest of their images, the tools of the gates in
 # devkit.lock, and kcode by its signed tag, source commit, SHA-256 and attestation.
 name: CI

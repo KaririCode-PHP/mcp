@@ -3,7 +3,7 @@
 [![CI](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
+[![Spec](https://img.shields.io/badge/Spec-4.11.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.1)
 
 Offers use cases of your PHP application to AI models as MCP tools, and asks your rules before every call.
 
@@ -702,7 +702,7 @@ family, is a fault of the server, and its text stays there even when it is `Clie
 
 | Standard | |
 | --- | --- |
-| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.0 |
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.1 |
 | ARFA 1.3 | No level is declared yet |
 | OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) maps the controls to its requirements and to their tests |
 | MCP 2026-07-28 | The part that [KC-AI-007](docs/spec/KC-AI-007.md) names. [One proof](proof/m0/README.md) runs the codec against the official schema, the official conformance framework and the PHP SDK. [Another](proof/m1/README.md) compares the schemas of the tools with an independent validator |

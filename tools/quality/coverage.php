@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /*
- * The floors of Specification 4.11.0 §19.5: the tests run at least 90% of the
+ * The floors of Specification 4.11.1 §19.5: the tests run at least 90% of the
  * statements of the domain, and at least 80% of all statements in src/.
  *
  * usage: coverage.php <Clover report of PHPUnit>

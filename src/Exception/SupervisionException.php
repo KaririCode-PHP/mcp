@@ -9,7 +9,7 @@ use KaririCode\Exception\RuntimeException;
 /**
  * The supervisor cannot do its work here, so it does not start the server.
  *
- * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
  * MCP_5680. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

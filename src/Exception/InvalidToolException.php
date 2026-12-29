@@ -11,7 +11,7 @@ use Throwable;
  * A tool that cannot be registered: its name or its description is out of
  * form, or the name is taken. The server does not start with it.
  *
- * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
  * MCP_5600. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

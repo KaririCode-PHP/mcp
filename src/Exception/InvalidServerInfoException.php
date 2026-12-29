@@ -10,7 +10,7 @@ use KaririCode\Exception\ConfigurationException;
  * A server whose name or version no client can read. Both are in each answer,
  * so none could leave. The server does not start with such a text.
  *
- * One final class per failure (KaririCode Specification 4.11.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
  * MCP_5603. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
