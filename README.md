@@ -103,7 +103,7 @@ All of it is experimental, except for `Authority`, which is stable ([Compatibili
 
 | Requirement | Needed for |
 | --- | --- |
-| PHP ^8.4 on Linux | everything |
+| PHP ^8.4 (64-bit) on Linux | everything |
 | `kariricode/contract` ^2.17 or ^3.0, `kariricode/exception` ^3.0, `kariricode/serializer` ^5.0, `psr/log` ^3.0 | everything (installed automatically) |
 | `kariricode/openapi` ^3.2 | `TypedObject`, which makes the schemas from your classes |
 | `kariricode/authorization` ^5.3 | `AuthorizerAuthority`. An `Authority` of your own needs nothing |
