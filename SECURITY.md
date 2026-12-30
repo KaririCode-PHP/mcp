@@ -1,8 +1,8 @@
 # Security Policy: kariricode/mcp
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target level 2, with three requirements of level 3:
-for a message that two programs read (V1.5.3), for a right that is taken away (V8.3.2) and, in part, for a right that goes
-while a call waits (V15.4.2). KaririCode Specification V4.11.1 §12, §20–§24 and §32.
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, level 2 (`extra.kariricode.asvs` in `composer.json`),
+with three requirements of level 3: for a message that two programs read (V1.5.3), for a right that is taken away (V8.3.2)
+and, in part, for a right that goes while a call waits (V15.4.2). KaririCode Specification V4.12.0 §12, §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -35,6 +35,9 @@ release is corrected within these calendar days, counted from the day its severi
 They are targets, not guarantees. Specification §24.6 applies as well: a report is acknowledged within 7 days and triaged
 within 14, in private, and disclosure is coordinated. A stricter deadline of another policy comes first. An exception records
 its reason, the mitigation, an owner and an expiry date.
+
+Without a vulnerability, a runtime dependency and a tool that builds a release are updated with the next release, at the
+latest after 180 days.
 
 ## Supported Versions
 
@@ -155,7 +158,7 @@ both.
   database by the digest of its image. Pull requests get a dependency review.
 - The official SDK of MCP, its conformance framework and the validator of the schemas belong to the comparisons in `proof/`.
   They have locks of their own, which CI audits, and are not a part of the package.
-- Release tags are signed by the maintainer (Specification V4.11.1 §32).
+- Release tags are signed by the maintainer (Specification V4.12.0 §32).
 
 ## Hardening checklist for applications
 

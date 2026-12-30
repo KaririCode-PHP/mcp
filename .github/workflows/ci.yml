@@ -1,4 +1,4 @@
-# The gates of the KaririCode Specification 4.11.1 (§13, §19, §24, §29.1), run with the official DevKit, and the two
+# The gates of the KaririCode Specification 4.12.0 (§13, §19, §24, §29.1), run with the official DevKit, and the two
 # proofs. Pinned are: the actions by commit, the databases by the digest of their images, the tools of the gates in
 # devkit.lock, and kcode by its signed tag, source commit, SHA-256 and attestation.
 name: CI
@@ -69,8 +69,8 @@ jobs:
         run: bash tools/ci/install-admitted-devkit.sh
       - name: Install the tools of devkit.lock
         run: kcode init
-      - name: The Specification, with the two levels that nobody declared yet as its only open points
-        run: tests/spec_check.sh
+      - name: The configuration that the Specification asks for
+        run: composer spec-check
       # The suites skip a database that is not there. Here every one has to be.
       - name: Two servers on SQLite, PostgreSQL and MySQL
         run: kcode test --testsuite=integration --filter=TwoServersTest --fail-on-skipped

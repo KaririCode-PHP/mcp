@@ -3,7 +3,7 @@
 [![CI](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/mcp/actions/workflows/ci.yml)
 [![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![Spec](https://img.shields.io/badge/Spec-4.11.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.1)
+[![Spec](https://img.shields.io/badge/Spec-4.12.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.12.0)
 
 Offers use cases of your PHP application to AI models as MCP tools, and asks your rules before every call.
 
@@ -104,7 +104,7 @@ All of it is experimental, except for `Authority`, which is stable ([Compatibili
 | Requirement | Needed for |
 | --- | --- |
 | PHP ^8.4 on Linux | everything |
-| `kariricode/contract` ^2.17, `kariricode/exception` ^3.0, `kariricode/serializer` ^5.0, `psr/log` ^3.0 | everything (installed automatically) |
+| `kariricode/contract` ^2.17 or ^3.0, `kariricode/exception` ^3.0, `kariricode/serializer` ^5.0, `psr/log` ^3.0 | everything (installed automatically) |
 | `kariricode/openapi` ^3.2 | `TypedObject`, which makes the schemas from your classes |
 | `kariricode/authorization` ^5.3 | `AuthorizerAuthority`. An `Authority` of your own needs nothing |
 | `kariricode/idempotency` ^1.2 and a PDO driver for SQLite, PostgreSQL, MySQL or MariaDB | `OnceInTransaction`, for tools with an effect |
@@ -750,9 +750,9 @@ family, is a fault of the server, and its text stays there even when it is `Clie
 
 | Standard | |
 | --- | --- |
-| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.11.1 |
-| ARFA 1.3 | No level is declared yet |
-| OWASP ASVS 5.0 | No level is declared yet. [SECURITY.md](SECURITY.md) maps the controls to its requirements and to their tests |
+| [KaririCode Specification](https://github.com/KaririCode-PHP/specification) | 4.12.0. The [quality record](docs/quality/QD-V4120-COMPLIANCE.md) has the measured value of each gate |
+| ARFA 1.3 | Level 1. [KC-AI-007](docs/spec/KC-AI-007.md#arfa-13) says where each principle is |
+| OWASP ASVS 5.0 | Level 2. [SECURITY.md](SECURITY.md#asvs-50) maps the controls to its requirements and to their tests |
 | MCP 2026-07-28 | The part that [KC-AI-007](docs/spec/KC-AI-007.md) names. [One proof](proof/m0/README.md) runs the codec against the official schema, the official conformance framework and the PHP SDK. [Another](proof/m1/README.md) compares the schemas of the tools with an independent validator |
 
 ## Compatibility
@@ -793,7 +793,8 @@ composer perf-cachegrind   # the instructions of a message and of a call; it nee
   [the identity of an operation](docs/adr/ADR-005-operation-identity.md),
   [the supervised process](docs/adr/ADR-006-supervised-process.md), [the public types](docs/adr/ADR-007-public-types.md),
   [after the wait for a key](docs/adr/ADR-008-after-the-wait.md)
-- Measurements: [the codec against the protocol](docs/quality/M0-CODEC-PROOF.md),
+- Measurements: [the gates of this release](docs/quality/QD-V4120-COMPLIANCE.md),
+  [the codec against the protocol](docs/quality/M0-CODEC-PROOF.md),
   [the supervisor and what it costs](docs/quality/M1-RUNTIME.md)
 
 ## Security

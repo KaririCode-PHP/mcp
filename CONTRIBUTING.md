@@ -29,7 +29,7 @@ export MCP_MYSQL='mysql:host=127.0.0.1;port=13306;dbname=mcp' MCP_MYSQL_USER=roo
 
 Without these variables the tests are skipped. In CI a skipped one is a failure.
 
-## Gates (KaririCode Specification 4.11.1 §29.1)
+## Gates (KaririCode Specification 4.12.0 §29.1)
 
 | Command | Passes when |
 | --- | --- |
@@ -44,7 +44,7 @@ Without these variables the tests are skipped. In CI a skipped one is a failure.
 | `composer check` | all of the above, in the order of CI |
 | `composer security` | valid manifest, no advisory in both locks, no secret in the tree, the refusals are green |
 | `composer coverage` | at least 90% of the statements of the domain and 80% of all are covered |
-| `composer spec-check` | the package fits the specification, except for the levels of ARFA and ASVS, which are not declared yet |
+| `composer spec-check` | the package fits the specification: its manifest, its configuration and its documents |
 | `composer perf-cachegrind` | reading a message and a call need at most 1% more instructions than in `tools/quality/devkit-instructions.json` |
 
 No gate has a list of accepted errors, and none gets one.

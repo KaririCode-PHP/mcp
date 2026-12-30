@@ -121,7 +121,7 @@ how often this person may. An identity that is anonymous is nobody. The server d
 stdio nobody clears one between two messages, so the application gives a function that finds the caller for each
 message.
 
-A failure follows KaririCode Specification 4.11.1 §8.4: one final class for each failure, with a private constructor, a
+A failure follows KaririCode Specification 4.12.0 §8.4: one final class for each failure, with a private constructor, a
 code from 5600 to 5699 and fixed sentences. No message has a value of the client or a text of a driver.
 
 ## Threats
@@ -152,8 +152,7 @@ test checks that every test named there exists.
 
 ## ARFA 1.3
 
-This is what the library does for each principle at level 1. The level itself is declared in `composer.json`, when the
-maintainer decides it.
+This is what the library does for each principle at level 1, the level that `composer.json` declares.
 
 | Principle | Where it is |
 |---|---|

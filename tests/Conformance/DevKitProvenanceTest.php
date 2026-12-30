@@ -42,7 +42,7 @@ final class DevKitProvenanceTest extends TestCase
             // The names of the steps may name it: they run nothing.
             $before = (string) preg_replace('/^ *(- )?name: .*$/m', '', explode(self::INSTALL, $job, 2)[0]);
 
-            self::assertDoesNotMatchRegularExpression('/kcode|composer (check|coverage|mutation|perf-|sbom|security|test)|spec_check|count-instructions/', $before);
+            self::assertDoesNotMatchRegularExpression('/kcode|composer (check|coverage|mutation|perf-|sbom|security|spec-check|test)|count-instructions/', $before);
         }
     }
 
