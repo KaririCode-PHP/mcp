@@ -10,7 +10,7 @@ use KaririCode\Exception\ConfigurationException;
  * The key of an operation cannot be kept with its effect. Thrown inside the
  * transaction, it undoes the effect.
  *
- * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5660. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

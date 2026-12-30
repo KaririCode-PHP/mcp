@@ -10,7 +10,7 @@ use KaririCode\Exception\RuntimeException;
  * The standard streams of the process could not be set apart for the protocol,
  * so the server does not start.
  *
- * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5640. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

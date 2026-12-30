@@ -10,7 +10,7 @@ use KaririCode\Exception\ConfigurationException;
  * A limit out of its range. A limit of zero, or one so high that it limits
  * nothing, is a mistake of the configuration.
  *
- * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5602. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

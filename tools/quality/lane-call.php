@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 /*
  * The lanes call-1k, call-16k and call-64k of kcode perf:cachegrind
- * (Specification 4.11.1 §13.4): what a tools/call costs from the bytes of the
+ * (Specification 4.12.0 §13.4): what a tools/call costs from the bytes of the
  * request to the bytes of the answer, with a tool that returns the invoice it
  * was given. The answer has it twice, as the protocol wants it: as data and as
  * text.

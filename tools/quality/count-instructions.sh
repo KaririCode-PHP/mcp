@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Counts the instructions of the lanes of devkit.php in the PHP build that their baseline comes from
-# (Specification 4.11.1 §13.4). Another build of the same version gives other counts, so this is the
+# (Specification 4.12.0 §13.4). Another build of the same version gives other counts, so this is the
 # official image, pinned by its digest, with the Valgrind of its Debian.
 #
 # usage: tools/quality/count-instructions.sh [--update-baseline | --mode=jit | --json]

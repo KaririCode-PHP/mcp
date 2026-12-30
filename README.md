@@ -645,6 +645,9 @@ The server:
   message, 1 MiB for a result or for the text of a refusal, and 10 s to write one answer or one report of progress. A
   client that reads so slowly that this needs longer is gone for the server: the call reads as cancelled, the log says
   `MCP client gone`, and the server ends.
+- Reading a message can take a hundred times its bytes in memory, and the server reads the next one beside it. Messages
+  of 1 MiB can so pass the `memory_limit` of 128 MiB that PHP has by default, and the server ends then. Give it
+  `memory_limit=256M` and `--memory-mib=320`, or a smaller `messageBytes`.
 - When the client closes the input, the server still answers the messages that it was sent before, and then ends. A
   waiting call with an effect runs too.
 - While a tool runs, the server reads up to 1,024 lines or 8 MiB ahead, whatever the lines are. A cancellation behind more

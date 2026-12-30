@@ -11,7 +11,7 @@ use Throwable;
  * A type that its schema and its reader cannot both express. The tool is not
  * registered, so the difference never waits for a call.
  *
- * One final class per failure (KaririCode Specification 4.11.1 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5601. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *

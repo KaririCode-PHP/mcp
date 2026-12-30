@@ -175,9 +175,10 @@ final class Frames
             return false;
         }
 
-        $chunk = (string) fread($this->input, self::CHUNK);
-        $this->buffer .= $chunk;
-        $this->ended = $chunk === '' && feof($this->input);
+        // An input that cannot be read has ended: select() would call it ready for ever.
+        $chunk = @fread($this->input, self::CHUNK);
+        $this->ended = $chunk === false || ($chunk === '' && feof($this->input));
+        $this->buffer .= (string) $chunk;
 
         return $chunk !== '' || $this->ended;
     }

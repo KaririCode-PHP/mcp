@@ -7,6 +7,7 @@ namespace KaririCode\Mcp\Tests\Unit\Core\Supervision;
 use KaririCode\Mcp\Core\Supervision\Flow;
 use KaririCode\Mcp\Tests\Support\Talk;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FlowTest extends TestCase
@@ -86,5 +87,24 @@ final class FlowTest extends TestCase
         $flow->write();
         self::assertTrue($flow->isBroken());
         self::assertNull($flow->sink());
+    }
+
+    /** What nohup gives a program in the place of a terminal is open for writing only. */
+    #[Test]
+    #[TestWith(['/dev/null', 'w'])]
+    #[TestWith([__DIR__, 'r'])]
+    public function aStreamThatCannotBeReadHasEnded(string $path, string $mode): void
+    {
+        $from = fopen($path, $mode);
+        self::assertNotFalse($from);
+        $flow = new Flow($from, Talk::file());
+        self::assertSame($from, $flow->source());
+
+        $flow->read();
+
+        self::assertNull($flow->source());
+        self::assertTrue($flow->isOver());
+        self::assertTrue($flow->isBroken());
+        self::assertSame(0, $flow->bytes());
     }
 }

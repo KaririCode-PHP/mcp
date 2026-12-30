@@ -31,10 +31,9 @@ with Linux 6.18. Another machine gives other numbers. This command prints them, 
 php tools/quality/supervision-cost.php 250 500 750
 ```
 
-## Second review of supervision
+## Which message a byte belongs to
 
-[ADR-006](../adr/ADR-006-supervised-process.md) refers to this section by its name. It has the observation that the
-acknowledged messages come from.
+The acknowledged messages of [ADR-006](../adr/ADR-006-supervised-process.md) come from this observation.
 
 At first the server only said when a message began and when it ended, and went on. The supervisor could not tell then
 which message a byte belonged to. Under a limit of 128 bytes, two messages of 96 bytes each are allowed, and one of 160

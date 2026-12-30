@@ -70,8 +70,10 @@ final class Flow
     {
         $chunk = @fread($this->from, self::CHUNK);
 
+        // A stream that cannot be read brings nothing more, and select() would call it ready for ever.
         if ($chunk === false) {
             $this->broken = true;
+            $this->ended = true;
 
             return;
         }

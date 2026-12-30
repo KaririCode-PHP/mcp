@@ -7,7 +7,7 @@ namespace KaririCode\Mcp\Core\Codec;
 /**
  * The lines that arrived and wait for their turn, in the order they came.
  * They are kept as text and read again when their turn comes, because the
- * values of a message can take 30 times the memory of its text.
+ * values of a message can take 110 times the memory of its text.
  *
  * @internal
  */

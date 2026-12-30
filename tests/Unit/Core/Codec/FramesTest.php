@@ -9,6 +9,7 @@ use KaririCode\Mcp\Core\Codec\Frames;
 use KaririCode\Mcp\Tests\Support\Talk;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 final class FramesTest extends TestCase
@@ -51,6 +52,20 @@ final class FramesTest extends TestCase
         self::assertNull($frames->wait());
         self::assertNull($frames->poll());
         fclose($server);
+    }
+
+    /** What nohup gives a program in the place of a terminal is open for writing only. */
+    #[Test]
+    #[TestWith(['/dev/null', 'w'])]
+    #[TestWith([__DIR__, 'r'])]
+    public function anInputThatCannotBeReadHasEnded(string $path, string $mode): void
+    {
+        $input = fopen($path, $mode);
+        self::assertNotFalse($input);
+        $frames = new Frames($input, Talk::file());
+
+        self::assertNull($frames->poll());
+        self::assertNull($frames->wait());
     }
 
     #[Test]

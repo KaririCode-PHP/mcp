@@ -62,6 +62,6 @@ but it ignores a name that the object does not have. A client could then send a 
 
 ## References
 
-- [KC-AI-007](../spec/KC-AI-007.md), requirements R03 and R10, and finding M1-A1 of the audit of slice M0.
+- [KC-AI-007](../spec/KC-AI-007.md), requirements R03 and R10.
 - MCP 2026-07-28: [output schema](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#output-schema) and
   [error handling](https://modelcontextprotocol.io/specification/2026-07-28/server/tools#error-handling).

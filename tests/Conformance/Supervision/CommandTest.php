@@ -143,6 +143,17 @@ final class CommandTest extends TestCase
         self::assertSame(1, $program->exitCode());
     }
 
+    /** Standard output is the stream of the messages, and PHP would write there that nobody reads standard error. */
+    #[Test]
+    public function aClientThatClosedStandardErrorReadsNothingOfIt(): void
+    {
+        $command = [PHP_BINARY, '-d', 'display_errors=1', ...array_slice(self::command(), 1), PHP_BINARY, '-r', 'usleep(200_000); exit(3);'];
+        $program = new Program(['sh', '-c', '{ "$@" 2>&1 >&3 | true; } 3>&1', 'sh', ...$command]);
+
+        self::assertNull($program->line());
+        $program->end();
+    }
+
     /** The supervisor knows the process and not the call, so the server writes the call down before it runs. */
     #[Test]
     #[TestWith(['hang', 'the server passed its limit of time, so it was ended with all that it started'])]
