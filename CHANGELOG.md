@@ -3,6 +3,13 @@
 Notable changes of the library, for the people who use it. Versions follow [Semantic Versioning](https://semver.org/).
 Before 1.0 a minor release may change the API.
 
+## [Unreleased]
+
+### Documentation
+
+- The README asks for a 64-bit PHP. The library counts the time of a call in nanoseconds and keeps it in an integer, and on
+  a PHP with 32-bit integers that ends in a `TypeError`.
+
 ## [0.1.0] - 2026-12-30
 
 The first release. It offers the use cases of a PHP application to AI models as tools of the Model Context Protocol, in
