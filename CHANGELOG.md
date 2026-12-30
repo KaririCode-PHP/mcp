@@ -3,7 +3,7 @@
 Notable changes of the library, for the people who use it. Versions follow [Semantic Versioning](https://semver.org/).
 Before 1.0 a minor release may change the API.
 
-## [0.1.0] - Unreleased
+## [0.1.0] - 2026-12-30
 
 The first release. It offers the use cases of a PHP application to AI models as tools of the Model Context Protocol, in
 the revision `2026-07-28` over standard input and output.
