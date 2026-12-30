@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Tests\Support;
 
+use Closure;
 use KaririCode\Contract\Security\Identity;
 use KaririCode\Mcp\Contract\Authority;
 use RuntimeException;
+use Throwable;
 
 /**
  * An authority whose rights change while the server runs. It remembers what it
@@ -25,15 +27,26 @@ final class Rights implements Authority
 
     public bool $broken = false;
 
+    /** What a decision over an input throws, or null. */
+    public ?Throwable $fault = null;
+
     /** The milliseconds that each decision over an input takes. */
     public int $takes = 0;
 
     /** How many more questions get a yes, or null for no such end. */
     public ?int $yes = null;
 
+    /** @var Closure(Identity, ?object): bool|null what the caller needs beside the right */
+    public ?Closure $rule = null;
+
     public function revoke(string $tool): void
     {
         $this->revoked[$tool] = true;
+    }
+
+    public function restore(string $tool): void
+    {
+        unset($this->revoked[$tool]);
     }
 
     public function allows(Identity $caller, string $tool, ?object $input = null): bool
@@ -49,11 +62,17 @@ final class Rights implements Authority
             throw new RuntimeException('password=hunter2');
         }
 
+        if ($this->fault !== null && $input !== null) {
+            throw $this->fault;
+        }
+
         if ($this->yes !== null && $this->yes-- <= 0) {
             return false;
         }
 
-        return !isset($this->revoked[$tool]) && (!$input instanceof ReportOf || $input->tenant === $caller->claim('tenant_id'));
+        return !isset($this->revoked[$tool])
+            && (!$input instanceof ReportOf || $input->tenant === $caller->claim('tenant_id'))
+            && ($this->rule === null || ($this->rule)($caller, $input));
     }
 
     /**

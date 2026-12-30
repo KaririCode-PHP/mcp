@@ -19,11 +19,19 @@ use KaririCode\Mcp\Exception\InvalidLimitException;
  *
  * Example:
  *
- *     new Limits(callMilliseconds: 5_000, resultBytes: 262_144);
+ * ```php
+ * use KaririCode\Mcp\ValueObject\Limits;
+ *
+ * $limits = new Limits(callMilliseconds: 5_000, resultBytes: 262_144);
+ * $budget = $limits->budget();   // one for each call
+ *
+ * assert($budget->resultBytes === 262_144);
+ * assert($budget->milliseconds() <= 5_000 && !$budget->isOver());
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @experimental
  */
 final readonly class Limits
 {
@@ -35,8 +43,8 @@ final readonly class Limits
      * @param int $callMilliseconds  the time in which a call can still start something
      * @param int $messageBytes      the bytes of one line of the client; a longer one is dropped while it arrives
      * @param int $messageNames      the names in one message, because many of them that collide cost far more time than their bytes
-     * @param int $resultBytes       the bytes of one result, before the answer repeats it as text
-     * @param int $writeMilliseconds how long an answer waits for a client that reads nothing, before the server gives up on it
+     * @param int $resultBytes       the bytes of one result, before the answer repeats it as text, or of the text of a refusal
+     * @param int $writeMilliseconds the time in which the client has to take one answer, before the server gives up on it
      *
      * @throws InvalidLimitException
      */

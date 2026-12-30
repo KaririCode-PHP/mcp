@@ -10,7 +10,7 @@ use KaririCode\Exception\RuntimeException;
  * The standard streams of the process could not be set apart for the protocol,
  * so the server does not start.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5640. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -22,11 +22,19 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     Wire::claim();   // MCP_5640 when the process has no standard streams
+ * ```php
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Exception\StreamsTakenException;
+ *
+ * // raised by Wire::claim() in a process whose standard streams cannot be opened
+ * $failure = StreamsTakenException::forTheProtocol();
+ *
+ * assert($failure->errorCode === McpCode::StreamsTaken && $failure->getCode() === 5640);
+ * ```
  *
  * References: MCP 2026-07-28, stdio transport.
  *
- * @api
+ * @experimental
  */
 final class StreamsTakenException extends RuntimeException implements McpException
 {

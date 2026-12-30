@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Exception;
 
-use KaririCode\Exception\RuntimeException;
+use KaririCode\Exception\ConfigurationException;
 
 /**
  * The supervisor cannot do its work here, so it does not start the server.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5680. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -21,13 +21,28 @@ use KaririCode\Exception\RuntimeException;
  *
  * Example:
  *
- *     new Supervisor($limits);   // MCP_5680 on a system without /proc
+ * ```php
+ * use KaririCode\Mcp\Core\Supervision\Supervisor;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Exception\SupervisionException;
+ * use KaririCode\Mcp\ValueObject\SupervisorLimits;
+ *
+ * $limits = new SupervisorLimits(5_000, 268_435_456, 1_048_576, processes: 0);
+ * [$input, $output, $errors] = [tmpfile(), tmpfile(), tmpfile()];
+ *
+ * try {
+ *     (new Supervisor($limits))->run(['/opt/invoices/missing-server'], $input, $output, $errors);
+ * } catch (SupervisionException $refused) {
+ *     assert($refused->errorCode === McpCode::Supervision);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
-final class SupervisionException extends RuntimeException implements McpException
+final class SupervisionException extends ConfigurationException implements McpException
 {
     private function __construct(string $message)
     {
@@ -42,6 +57,11 @@ final class SupervisionException extends RuntimeException implements McpExceptio
     public static function signalsNotSupported(): self
     {
         return new self('The supervisor needs the PHP extension pcntl: without it, whoever ends the supervisor leaves the server running.');
+    }
+
+    public static function invalidControl(): self
+    {
+        return new self('The server lost its supervisor, or the two are not of the same version of this package.');
     }
 
     public static function serverNotStarted(): self

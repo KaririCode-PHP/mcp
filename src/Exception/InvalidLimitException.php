@@ -10,7 +10,7 @@ use KaririCode\Exception\ConfigurationException;
  * A limit out of its range. A limit of zero, or one so high that it limits
  * nothing, is a mistake of the configuration.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5602. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -22,21 +22,37 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new Limits(callMilliseconds: 0);   // MCP_5602
+ * ```php
+ * use KaririCode\Mcp\Exception\InvalidLimitException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\ValueObject\Limits;
+ *
+ * try {
+ *     new Limits(callMilliseconds: 0);
+ * } catch (InvalidLimitException $refused) {
+ *     assert($refused->errorCode === McpCode::InvalidLimit);
+ *     assert($refused->limit === 'callMilliseconds' && $refused->least === 1);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R09.
  *
- * @api
+ * @experimental
  */
 final class InvalidLimitException extends ConfigurationException implements McpException
 {
-    private function __construct(string $message)
-    {
-        parent::__construct(errorCode: McpCode::InvalidLimit, message: $message);
+    private function __construct(
+        /** The name of the limit, as the constructor that refused it has it. */
+        public readonly string $limit,
+        public readonly int $least,
+        public readonly int $most,
+    ) {
+        parent::__construct(errorCode: McpCode::InvalidLimit, message: 'A limit is out of its range.');
     }
 
     public static function outOfRange(string $limit, int $least, int $most): self
     {
-        return new self("{$limit} goes from {$least} to {$most}.");
+        return new self(limit: $limit, least: $least, most: $most);
     }
 }

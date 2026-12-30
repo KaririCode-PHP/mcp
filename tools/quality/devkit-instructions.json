@@ -1,0 +1,54 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.29",
+    "lanes": {
+        "call-16k/jit": {
+            "instructions": 131230362,
+            "ratio": null
+        },
+        "call-16k/opcache": {
+            "instructions": 171148786,
+            "ratio": null
+        },
+        "call-1k/jit": {
+            "instructions": 133412005,
+            "ratio": null
+        },
+        "call-1k/opcache": {
+            "instructions": 171909123,
+            "ratio": null
+        },
+        "call-64k/jit": {
+            "instructions": 131229860,
+            "ratio": null
+        },
+        "call-64k/opcache": {
+            "instructions": 171222839,
+            "ratio": null
+        },
+        "decode-16k/jit": {
+            "instructions": 23847927,
+            "ratio": null
+        },
+        "decode-16k/opcache": {
+            "instructions": 32067681,
+            "ratio": null
+        },
+        "decode-1k/jit": {
+            "instructions": 23953323,
+            "ratio": null
+        },
+        "decode-1k/opcache": {
+            "instructions": 32057032,
+            "ratio": null
+        },
+        "decode-64k/jit": {
+            "instructions": 23832187,
+            "ratio": null
+        },
+        "decode-64k/opcache": {
+            "instructions": 32063853,
+            "ratio": null
+        }
+    }
+}

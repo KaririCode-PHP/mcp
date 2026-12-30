@@ -18,11 +18,18 @@ use KaririCode\Mcp\Exception\InvalidToolException;
  *
  * Example:
  *
- *     new ToolInfo(name: 'find_invoice', description: 'Finds one invoice by its number.');
+ * ```php
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ *
+ * $info = new ToolInfo('find_invoice', 'Finds one invoice by its number. Use it before a refund.');
+ *
+ * assert($info->name === 'find_invoice');
+ * assert(str_contains($info->description, 'refund'));   // what a model chooses the tool by
+ * ```
  *
  * References: MCP 2026-07-28, tool names; KC-AI-007-R02.
  *
- * @api
+ * @experimental
  */
 final readonly class ToolInfo
 {

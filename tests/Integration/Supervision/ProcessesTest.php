@@ -6,9 +6,9 @@ namespace KaririCode\Mcp\Tests\Integration\Supervision;
 
 use KaririCode\Mcp\Core\Supervision\ProcessTree;
 use KaririCode\Mcp\Core\Supervision\Supervisor;
-use KaririCode\Mcp\Core\Supervision\Watch;
 use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
 use PHPUnit\Framework\Attributes\RequiresOperatingSystemFamily;
@@ -22,8 +22,10 @@ use PHPUnit\Framework\TestCase;
  */
 #[RequiresOperatingSystemFamily('Linux')]
 #[RequiresPhpExtension('posix')]
-final class WatchTest extends TestCase
+final class ProcessesTest extends TestCase
 {
+    use EndsProcesses;
+
     /** @var list<resource> */
     private array $processes = [];
 
@@ -98,76 +100,22 @@ final class WatchTest extends TestCase
     }
 
     #[Test]
-    public function theTimeIsOfTheMessageThatIsServed(): void
-    {
-        $watch = $this->watch(callMilliseconds: 60);
-
-        self::assertNull($watch->passed(0));
-        usleep(70_000);
-        self::assertSame(SupervisedEnd::Time, $watch->passed(0), 'before its first pulse it is starting');
-
-        self::assertFalse($watch->pulse('0'));
-        self::assertNull($watch->passed(0), 'nothing is served');
-        self::assertTrue($watch->pulse('1'));
-        self::assertNull($watch->passed(0));
-        usleep(40_000);
-        self::assertTrue($watch->pulse('01'), 'another message');
-        usleep(40_000);
-        self::assertNull($watch->passed(0));
-        self::assertFalse($watch->pulse(''));
-        usleep(30_000);
-        self::assertSame(SupervisedEnd::Time, $watch->passed(0));
-        self::assertTrue($watch->pulse('010'));
-        self::assertNull($watch->passed(0));
-    }
-
-    #[Test]
-    public function theBytesHaveTheirLimit(): void
-    {
-        $watch = $this->watch(writtenBytes: 10);
-
-        self::assertNull($watch->passed(10));
-        self::assertSame(SupervisedEnd::Writing, $watch->passed(11));
-    }
-
-    #[Test]
-    public function theProcessesAndTheirMemoryAreCounted(): void
-    {
-        self::assertNull($this->watch(processes: 1)->passed(0));
-        self::assertSame(SupervisedEnd::Processes, $this->watch(processes: 0)->passed(0));
-        self::assertSame(SupervisedEnd::Memory, $this->watch(memoryBytes: 100_000)->passed(0));
-    }
-
-    /** /proc is not read again at once, and sooner while a message is served. */
-    #[Test]
-    public function aWatchPausesBetweenTwoLooks(): void
-    {
-        $watch = $this->watch(processes: 1);
-        $watch->pulse('0');
-        self::assertNull($watch->passed(0));
-        self::assertGreaterThan(500_000, $watch->pause());
-        self::assertLessThanOrEqual(1_000_000, $watch->pause());
-
-        $watch->pulse('1');
-        self::assertSame(10_000, $watch->pause());
-        $watch->pulse('0');
-        self::assertLessThanOrEqual(50_000, $watch->pause(), 'what a message left behind is looked for soon');
-    }
-
-    #[Test]
     public function aProgramRunsUnderTheSupervisor(): void
     {
         [$input, $output, $errors] = [Talk::file(), Talk::file(), Talk::file()];
         fwrite($input, "hello\n");
         rewind($input);
 
-        $run = new Supervisor(self::limits())->run(['sh', '-c', 'read line; echo "$line back"; echo log >&2; exit 3'], $input, $output, $errors);
+        $code = 'require ' . var_export(dirname(__DIR__, 3) . '/vendor/autoload.php', true) . '; $pulse=\KaririCode\Mcp\Core\Codec\Pulse::toSupervisor(); $pulse->idle(); $pulse->busy(); echo trim(fgets(STDIN)) . " back\n"; fwrite(STDERR, "log\n"); $pulse->idle(); exit(3);';
+        $run = new Supervisor(self::limits())->run([PHP_BINARY, '-r', $code], $input, $output, $errors);
 
         rewind($output);
         rewind($errors);
         self::assertSame([SupervisedEnd::Finished, 3], [$run->end, $run->exitCode]);
         self::assertSame(["hello back\n", "log\n"], [stream_get_contents($output), stream_get_contents($errors)]);
-        self::assertFalse($run->end->isLimit());
+
+        // A terminal that stays as the supervisor needs it would fail the next program of its shell.
+        self::assertSame([true, true, true], array_map(static fn($stream): bool => stream_get_meta_data($stream)['blocked'], [$input, $output, $errors]));
     }
 
     #[Test]
@@ -176,7 +124,6 @@ final class WatchTest extends TestCase
         $run = new Supervisor(self::limits(callMilliseconds: 100))->run(['sleep', '60'], Talk::file(), Talk::file(), Talk::file());
 
         self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
-        self::assertTrue($run->end->isLimit());
     }
 
     #[Test]
@@ -196,17 +143,9 @@ final class WatchTest extends TestCase
         new Supervisor(self::limits())->run(['/no/such/command'], Talk::file(), Talk::file(), Talk::file());
     }
 
-    private function watch(int $callMilliseconds = 5_000, int $memoryBytes = 1_073_741_824, int $writtenBytes = 1_000, int $processes = 5): Watch
+    private static function limits(int $callMilliseconds = 5_000): SupervisorLimits
     {
-        $root = $this->start(['sh', '-c', 'sleep 60 & wait'], []);
-        usleep(50_000);
-
-        return new Watch(self::limits($callMilliseconds, $memoryBytes, $writtenBytes, $processes), new ProcessTree($root, 'none'));
-    }
-
-    private static function limits(int $callMilliseconds = 5_000, int $memoryBytes = 1_073_741_824, int $writtenBytes = 1_000, int $processes = 5): SupervisorLimits
-    {
-        return new SupervisorLimits($callMilliseconds, $memoryBytes, $writtenBytes, $processes);
+        return new SupervisorLimits($callMilliseconds, memoryBytes: 1_073_741_824, writtenBytes: 1_000, processes: 5);
     }
 
     /**

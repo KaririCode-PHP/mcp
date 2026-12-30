@@ -8,6 +8,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 
 /**
  * A request of the client: it waits for one answer, under its id.
+ *
+ * @internal
  */
 final readonly class Request
 {

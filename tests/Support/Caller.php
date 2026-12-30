@@ -24,9 +24,17 @@ final class Caller implements Identity
         private readonly bool $anonymous = false,
     ) {}
 
-    public static function of(string $subject = 'ana', string $tenant = 'crato'): self
+    public static function of(string $subject = 'ana', string $tenant = 'acme', string ...$roles): self
     {
-        return new self(subject: $subject, roles: [], scopes: [], claims: ['tenant_id' => $tenant]);
+        return new self(subject: $subject, roles: array_values($roles), scopes: [], claims: ['tenant_id' => $tenant]);
+    }
+
+    /**
+     * @param array<string, mixed> $claims
+     */
+    public static function claiming(array $claims): self
+    {
+        return new self(subject: 'ana', roles: [], scopes: [], claims: $claims);
     }
 
     public static function withoutTenant(): self
@@ -41,7 +49,7 @@ final class Caller implements Identity
 
     public function hasRole(string $role): bool
     {
-        return false;
+        return in_array($role, $this->roles, true);
     }
 
     public function hasScope(string $scope): bool

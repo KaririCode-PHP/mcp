@@ -22,8 +22,8 @@ use Override;
  * that key, however often it is repeated and however much time passed.
  *
  * The authority is asked about the input on every call, before the handler
- * looks under the key: a caller that lost the right does not read the stored
- * result either.
+ * looks under the key, and the handler asks again after a claim that can wait:
+ * a caller that lost the right does not read the stored result either.
  *
  * Preconditions: the handler keeps the key, the effect and the result in one
  * transaction (OnceInTransaction does).
@@ -34,19 +34,43 @@ use Override;
  *
  * Example:
  *
- *     new ChangingTool(
- *         new ToolInfo('open_invoice', 'Opens an invoice for a customer.'),
- *         input: TypedObject::of(NewInvoice::class),
- *         output: TypedObject::of(Invoice::class),
- *         handler: new OnceInTransaction(new OpenInvoice($invoices), $idempotency, $store->transactional(...), $pdo->inTransaction(...)),
- *     );
+ * ```php
+ * use KaririCode\Mcp\Contract\EffectHandler;
+ * use KaririCode\Mcp\Core\ChangingTool;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Operation;
+ * use KaririCode\Mcp\ValueObject\Recorded;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\Core\CanonicalJson;
  *
- * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005.
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ * $handler = new class implements EffectHandler {
+ *     public function handle(object $input, Operation $operation): Recorded
+ *     {
+ *         return Recorded::answered($operation->check($input));
+ *     }
+ * };
+ * $tool = new ChangingTool(
+ *     new ToolInfo('open_invoice', 'Opens an invoice with the next number.'),
+ *     input: TypedObject::of(InvoiceNumber::class),
+ *     output: TypedObject::of(InvoiceNumber::class),
+ *     handler: $handler,   // OnceInTransaction in an application
+ * );
+ *
+ * assert($tool->changes);   // so a call needs a key
+ * assert(str_contains(CanonicalJson::of($tool->definition), '"readOnlyHint":false'));
+ * ```
+ *
+ * References: KC-AI-007-R02 to R04, R08; ADR-003, ADR-005, ADR-008.
  *
  * @template I of object
  * @template O of object
  *
- * @api
+ * @experimental
  */
 final readonly class ChangingTool implements Tool
 {
@@ -75,21 +99,27 @@ final readonly class ChangingTool implements Tool
     #[Override]
     public function serve(JsonObject $arguments, Invocation $invocation, Authority $authority, ?string $key): CallResult
     {
+        $key = Operation::key($key);
+
+        if ($key === null) {
+            return CallResult::refused(CallOutcome::InvalidArguments, 'The idempotency key is not a text of 16 to 255 letters, digits, "-", ".", "_" or "~".');
+        }
+
         try {
             $input = $this->input->read($arguments);
         } catch (RefusedValueException $refused) {
             return CallResult::refused(CallOutcome::InvalidArguments, $refused->clientMessage());
         }
 
-        return match (true) {
-            !$authority->allows(caller: $invocation->caller, tool: $this->name, input: $input) => CallResult::refused(CallOutcome::NotAllowed),
-            $invocation->budget->isOver() => CallResult::refused(CallOutcome::Late),
-            default => CallResult::recorded($this->handler->handle($input, $this->operation(arguments: $arguments, invocation: $invocation, key: (string) $key))),
-        };
-    }
+        $operation = new Operation(
+            tool: $this->name,
+            key: $key,
+            digest: RequestDigest::of($this->name, $arguments),
+            invocation: $invocation,
+            output: $this->output,
+            allowed: fn(): bool => $authority->allows(caller: $invocation->caller, tool: $this->name, input: $input),
+        );
 
-    private function operation(JsonObject $arguments, Invocation $invocation, string $key): Operation
-    {
-        return new Operation(tool: $this->name, key: $key, digest: RequestDigest::of($this->name, $arguments), invocation: $invocation, output: $this->output);
+        return CallResult::recorded($operation->refusal() ?? $this->handler->handle($input, $operation));
     }
 }

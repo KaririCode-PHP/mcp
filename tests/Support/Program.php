@@ -17,6 +17,9 @@ final class Program
     /** @var array<int, resource> */
     private array $pipes = [];
 
+    /** @var resource a file, so that a program that writes much there does not wait for the test */
+    private readonly mixed $errors;
+
     private string $buffer = '';
 
     private int $exitCode = -1;
@@ -27,7 +30,8 @@ final class Program
      */
     public function __construct(array $command, array $environment = [])
     {
-        $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], ['pipe', 'w']], $this->pipes, env_vars: [...getenv(), ...$environment]);
+        $this->errors = Talk::file();
+        $process = proc_open($command, [['pipe', 'r'], ['pipe', 'w'], $this->errors], $this->pipes, env_vars: [...getenv(), ...$environment]);
         $this->process = is_resource($process) ? $process : throw new LogicException('The program did not start.');
     }
 
@@ -41,6 +45,14 @@ final class Program
         return new self([PHP_BINARY, __DIR__ . '/server.php'], $environment);
     }
 
+    /** How many processes have the text in their command. A test gives it one that no other process has. */
+    public static function running(string $mark): int
+    {
+        $files = glob('/proc/[0-9]*/cmdline');
+
+        return count(array_filter($files === false ? [] : $files, static fn(string $file): bool => str_contains((string) @file_get_contents($file), $mark)));
+    }
+
     public function write(string $line): void
     {
         fwrite($this->pipes[0], $line . "\n");
@@ -50,6 +62,13 @@ final class Program
     {
         fclose($this->pipes[0]);
         unset($this->pipes[0]);
+    }
+
+    /** The client is not there any more to read an answer. */
+    public function closeOutput(): void
+    {
+        fclose($this->pipes[1]);
+        unset($this->pipes[1]);
     }
 
     /** The next line, or null when the program ended its output without one. */
@@ -81,17 +100,40 @@ final class Program
         return $line;
     }
 
-    /** Waits for the end, and gives what is left on standard error. */
+    /** Whether the program says nothing for so long. */
+    public function isSilent(float $seconds): bool
+    {
+        $read = [$this->pipes[1]];
+        $none = null;
+
+        return $this->buffer === '' && stream_select($read, $none, $none, 0, (int) ($seconds * 1_000_000)) === 0;
+    }
+
+    /** Waits for the end, and gives what is on standard error. Its output stays open meanwhile, as with a client that is still there. */
     public function end(): string
     {
         if (isset($this->pipes[0])) {
             $this->closeInput();
         }
 
-        $errors = (string) stream_get_contents($this->pipes[2]);
-        $this->exitCode = proc_close($this->process);
+        $end = microtime(true) + 60.0;
 
-        return $errors;
+        do {
+            usleep(1_000);
+            $status = proc_get_status($this->process);
+
+            if ($status['running'] && microtime(true) > $end) {
+                proc_terminate($this->process, 9);
+
+                throw new LogicException('The program did not end in time.');
+            }
+        } while ($status['running']);
+
+        $this->exitCode = $status['exitcode'];
+        proc_close($this->process);
+        rewind($this->errors);
+
+        return (string) stream_get_contents($this->errors);
     }
 
     public function exitCode(): int

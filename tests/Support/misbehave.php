@@ -27,10 +27,20 @@ ini_set('memory_limit', '-1');
 
 require __DIR__ . '/../../vendor/autoload.php';
 
-$log = new Records();
+$log = new Records('php://stderr');
+$pid = (string) getenv('MISBEHAVE_PID');
+
+if ($pid !== '') {
+    file_put_contents($pid, getmypid());
+}
+
 $tool = new ReadingTool(new ToolInfo('misbehave', 'Does what a tool should not.'), TypedObject::of(How::class), TypedObject::of(Done::class), new Misbehave());
 
 new McpServer(new ServerInfo('misbehave', '1.0.0'), new ToolRegistry($tool), new Access(Caller::of(...), new Rights(), new Rate()), $log, static fn(): bool => true)->serve($wire);
 
-file_put_contents('php://stderr', implode("\n", array_column($log->all, 'message')) . "\n");
+// The input ended, and this server does not. Without a supervisor it would sleep on.
+if (getenv('MISBEHAVE_END') === 'late') {
+    sleep(6);
+}
+
 exit(7);

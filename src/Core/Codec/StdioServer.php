@@ -20,6 +20,8 @@ use Throwable;
  * starts and is answered. It comes too late for a tool that never asks, and
  * for an answer that is being written. It is not seen in time either behind
  * more lines than Inbox holds, which the server reports once.
+ *
+ * @internal
  */
 final class StdioServer implements Connection
 {
@@ -55,16 +57,24 @@ final class StdioServer implements Connection
      */
     public function run(Closure $healthy, Pulse $pulse = new Pulse()): void
     {
-        while (!$this->abandoned && !$this->ended && ($line = $this->next($pulse)) !== null) {
+        $pulse->idle();
+
+        while (!$this->ended && ($line = $this->next()) !== null) {
+            $pulse->busy();
             $message = $this->read($line);
 
             if ($message !== null) {
                 $this->serve($message, $healthy);
             }
-        }
 
-        if ($this->abandoned) {
-            $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
+            if ($this->abandoned) {
+                // The supervisor would wait for the same client before it says that the message is over.
+                $this->log->warning('MCP client gone', ['reason' => 'it did not read an answer in time']);
+
+                return;
+            }
+
+            $pulse->idle();
         }
     }
 
@@ -78,7 +88,8 @@ final class StdioServer implements Connection
             $this->log->warning('MCP lines waiting', ['reason' => 'a cancellation behind them is seen late', 'lines' => Inbox::MAX_LINES, 'bytes' => Inbox::MAX_BYTES]);
         }
 
-        return $this->cancelled;
+        // A client that is given up reads neither the answer nor another report.
+        return $this->cancelled || $this->abandoned;
     }
 
     #[Override]
@@ -93,13 +104,9 @@ final class StdioServer implements Connection
      * The next line, from those that wait or from the input. The supervisor
      * counts the time of a message from here, its reading included.
      */
-    private function next(Pulse $pulse): ?Frame
+    private function next(): ?Frame
     {
-        $pulse->idle();
-        $line = $this->inbox->take() ?? $this->frames->wait();
-        $pulse->busy();
-
-        return $line;
+        return $this->inbox->take() ?? $this->frames->wait();
     }
 
     /**
@@ -112,7 +119,7 @@ final class StdioServer implements Connection
 
         // What arrived behind the message can already cancel it.
         if (!$this->isCancelled()) {
-            $answer = $message instanceof Request ? $this->answer($message, $healthy) : $message;
+            $answer = $message instanceof Request ? $this->answer($message, $healthy) : $this->protocol->answer($message, $this);
 
             if (!$this->isCancelled()) {
                 $this->send($answer);
@@ -153,7 +160,9 @@ final class StdioServer implements Connection
         while (!$this->inbox->isFull() && ($line = $this->frames->poll()) !== null) {
             $message = $this->read($line);
 
-            if ($message !== null) {
+            if ($message === null) {
+                $this->inbox->pass($line);
+            } else {
                 $this->inbox->add($line, $message->id);
             }
         }

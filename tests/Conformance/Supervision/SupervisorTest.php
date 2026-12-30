@@ -8,6 +8,9 @@ use KaririCode\Mcp\Core\Supervision\Supervisor;
 use KaririCode\Mcp\Enum\SupervisedEnd;
 use KaririCode\Mcp\Exception\SupervisionException;
 use KaririCode\Mcp\Tests\Support\Desk;
+use KaririCode\Mcp\Tests\Support\EndsProcesses;
+use KaririCode\Mcp\Tests\Support\Program;
+use KaririCode\Mcp\Tests\Support\Records;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Mcp\ValueObject\SupervisedRun;
 use KaririCode\Mcp\ValueObject\SupervisorLimits;
@@ -19,14 +22,16 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 
 /**
- * C6: one test for each limit, against a server that is a process and passes
- * it. What the server started has to be gone each time.
+ * One test for each limit, against a server that is a process and passes it.
+ * What the server started has to be gone each time.
  */
 #[Group('fail-closed')]
 #[RequiresOperatingSystemFamily('Linux')]
 #[RequiresPhpExtension('posix')]
 final class SupervisorTest extends TestCase
 {
+    use EndsProcesses;
+
     private const int MEBIBYTE = 1_048_576;
 
     /** The seconds that the children of this test sleep: no other process has them. */
@@ -48,7 +53,7 @@ final class SupervisorTest extends TestCase
 
         self::assertSame([SupervisedEnd::Finished, 7], [$run->end, $run->exitCode]);
         self::assertSame(3, substr_count($this->output, '"structuredContent":{"done":true}'));
-        self::assertSame("MCP tool call\nMCP tool call\nMCP tool call\n", $this->errors, 'the server knows that it is watched');
+        self::assertSame(array_merge(...array_fill(0, 3, ['MCP tool call started', 'MCP tool call'])), Records::among($this->errors)->messages(), 'the server knows that it is watched');
     }
 
     #[Test]
@@ -62,6 +67,15 @@ final class SupervisorTest extends TestCase
 
         self::assertSame([SupervisedEnd::Time, null], [$run->end, $run->exitCode]);
         self::assertLessThan(3_000, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertSame(1, substr_count($this->output, '"done":true'), 'the call before it was answered');
+    }
+
+    #[Test]
+    public function aToolThatEndsTheProcessIsNotAnsweredAndNotTakenForTheEndOfTheServer(): void
+    {
+        $run = $this->supervise(['behave', 'exit', 'behave']);
+
+        self::assertSame([SupervisedEnd::Crashed, null], [$run->end, $run->exitCode]);
         self::assertSame(1, substr_count($this->output, '"done":true'), 'the call before it was answered');
     }
 
@@ -121,16 +135,25 @@ final class SupervisorTest extends TestCase
     #[TestWith(['leave a daemon'])]
     #[TestWith(['leave a daemon without an environment'])]
     #[TestWith(['leave a child on the streams'])]
-    public function whatAToolLeavesBehindEndsWithTheServer(string $how): void
+    public function survivingSharedWritersPreventTheNextCall(string $how): void
     {
         $began = hrtime(true);
 
         $run = $this->supervise([$how, 'nap'], processes: 5);
 
+        self::assertSame([SupervisedEnd::Leftover, null], [$run->end, $run->exitCode]);
+        self::assertLessThanOrEqual(1, substr_count($this->output, '"done":true'));
+        self::assertSame(0, $this->left());
+        self::assertLessThan(4_000, intdiv(hrtime(true) - $began, 1_000_000));
+    }
+
+    #[Test]
+    public function aGenuinelyIsolatedChildAllowsTheNextCall(): void
+    {
+        $run = $this->supervise(['isolated child', 'nap'], processes: 1);
         self::assertSame([SupervisedEnd::Finished, 7], [$run->end, $run->exitCode]);
         self::assertSame(2, substr_count($this->output, '"done":true'));
         self::assertSame(0, $this->left());
-        self::assertLessThan(4_000, intdiv(hrtime(true) - $began, 1_000_000));
     }
 
     #[Test]
@@ -213,9 +236,6 @@ final class SupervisorTest extends TestCase
     /** How many processes of this test are alive. */
     private function left(): int
     {
-        $files = glob('/proc/[0-9]*/cmdline');
-        $commands = array_map(static fn(string $file): string => (string) @file_get_contents($file), $files === false ? [] : $files);
-
-        return count(array_filter($commands, fn(string $command): bool => str_contains($command, $this->mark)));
+        return Program::running($this->mark);
     }
 }

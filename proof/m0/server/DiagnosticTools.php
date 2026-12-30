@@ -52,7 +52,7 @@ final class DiagnosticTools implements ToolSet
         );
     }
 
-    public function has(string $name): bool
+    public function has(string $name, ?string $trace): bool
     {
         return array_key_exists($name, self::DESCRIPTIONS);
     }

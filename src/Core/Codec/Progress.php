@@ -6,6 +6,8 @@ namespace KaririCode\Mcp\Core\Codec;
 
 /**
  * How far the request is that asked for its progress with this token.
+ *
+ * @internal
  */
 final readonly class Progress
 {

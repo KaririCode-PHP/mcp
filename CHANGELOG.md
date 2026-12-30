@@ -1,63 +1,36 @@
 # Changelog
 
-All notable changes are recorded here. This project uses Semantic Versioning
-for released APIs and Conventional Commits.
+Notable changes of the library, for the people who use it. Versions follow [Semantic Versioning](https://semver.org/).
+Before 1.0 a minor release may change the API.
 
-## [Unreleased]
+## [0.1.0] - 2026-12-30
+
+The first release. It offers the use cases of a PHP application to AI models as tools of the Model Context Protocol, in
+the revision `2026-07-28` over standard input and output.
 
 ### Added
 
-- Serve the registered tools of an application over stdio, in the revision
-  `2026-07-28` of MCP: `McpServer`, `ToolRegistry`, `ReadingTool` and `ChangingTool`.
-- Generate the two schemas of a tool from its PHP types, closed at every depth, with
-  `Integration\OpenApi\TypedObject`. A differential test compares them with an
-  independent validator (`proof/m1`).
-- Decide each call and each repeated call through the port `Authority`, with an adapter
-  for `kariricode/authorization`. The list shows only what the caller may call. The
-  host finds the caller at each message, so a right that was taken away ends at once.
-- Run an effect once for each key, in one transaction with its result, through the port
-  `EffectHandler` and the adapter `OnceInTransaction` for `kariricode/idempotency`.
-- End the server, after an internal error, when the host says that the process cannot
-  serve another message: a transaction that stayed open, or a database that is gone.
-- End a server that passes its limit of time, memory, writing or child processes, with
-  everything that it started: `Supervisor` and `bin/mcp-supervise`, which needs the
-  extensions `posix` and `pcntl`.
-- Bound the names of a message, and the time that an answer waits for a client that
-  does not read.
-- Record the evidence of slice M1 in `docs/quality/M1-RUNTIME.md`, with what an
-  independent review found and what was corrected. The slice is in review, and no level
-  is declared.
-- Establish the English v0.3.0 draft specifications, acceptance oracles and
-  component ownership before runtime implementation.
-- Document the applicable KaririCode Specification and evidence requirements.
-- Accept ADR-002: the package speaks MCP with a codec of its own, and the official
-  SDK is a peer in the compatibility proof.
-- Accept ADR-003: a tool with an effect requires an idempotency key, carried as the
-  MCP extension `org.kariricode/idempotency`.
-- Accept ADR-001 for the revision `2026-07-28` over stdio, and for nothing else.
-- Add the compatibility proof of the codec that ADR-002 asks for, in `proof/m0`,
-  outside the package. Slice M0 is admitted for the profile in the record of the
-  proof, which also says what two independent reviews found, what was corrected and
-  what is left. It is not a runtime, nor a claim of conformance with MCP.
-- Accept the entry gate of slice M1: the reuse review, the new types with their
-  reasons, the acceptance criteria and the threat model in `SECURITY.md`.
-- Decide that tools publish closed schemas that agree with the validation (ADR-004),
-  that time never makes a used key new (ADR-005) and that a supervisor is mandatory
-  (ADR-006). KC-AI-007-R03, R08 and R09 say so.
+- Tools made of PHP classes: one kind that reads (`ReadingTool`) and one that changes something (`ChangingTool`).
+  `TypedObject` makes the two schemas of a tool from its input and its output class, and reads values without converting
+  them.
+- A server (`McpServer`) that answers `server/discover`, `tools/list` and `tools/call`, with progress and cancellation,
+  and with limits for time, bytes and names (`Limits`).
+- Rules of the application for each call (`Authority`), and an adapter for the policies of `kariricode/authorization`
+  (`AuthorizerAuthority`). A person sees only the tools that are for them. The person is found and the rules are asked
+  for every message, and for an effect once more after its key was claimed.
+- Effects that run once for each key (`OnceInTransaction`). The key, the change and the result are one transaction on
+  SQLite, PostgreSQL, MySQL or MariaDB, through `kariricode/idempotency`. A client sends the key in the extension
+  `org.kariricode/idempotency`.
+- The same tools without a server, in the process of an application or an agent (`Tool::serve()`, `CallResult`).
+- A supervisor (`mcp-supervise`) that ends a server which passes its limit of time, memory, writing or child processes,
+  with what it started, daemons included. [The README](README.md#the-supervisor) says which process it does not find. It
+  needs Linux and the extensions `posix` and `pcntl`.
+- Two log records for each call, without its arguments and its result: one before the tool starts and one with the
+  outcome. A message that the protocol refuses has one with the reason, and without its text.
+- One exception class with one code for each failure, from `MCP_5600` on. All of them implement `McpException`.
 
-### Changed
+### Before you start
 
-- Refine ADR-006 to require acknowledged, bounded writing epochs and quiescent
-  writers. A second review reproduced a writing-limit bypass; C6 is not admitted.
-  This is a normative decision, not a runtime correction or release.
-
-- Move the codec from `proof/m0` to `src/Core/Codec`. The proof runs against it there.
-- Write the log to PSR-3 and require `psr/log`. No KaririCode component implements the
-  logger interface of Contract.
-- Make `composer.json` the manifest of the future library, with Contract, Exception and
-  Serializer as its only packages, and add the configuration of the quality tools.
-- Move `docs/specifications/` to `docs/spec/`, the folder that KaririCode
-  Specification §17.2 gives to specifications.
-- Give ADR-001 the five sections of a decision record. Its decision is the same.
-
-No runtime API, public package or formal conformity level is released.
+- A client that opens with `initialize`, as those of revision 2025-11-25 and earlier do, cannot connect.
+- `Authority` is stable. The other types are experimental, and a minor release may change them.
+- The library needs PHP 8.4 or later on Linux, and `kariricode/exception` 3.

@@ -13,10 +13,12 @@ use KaririCode\Mcp\Tests\Support\Invoice;
 use KaririCode\OpenApi\Attribute\Property;
 use KaririCode\OpenApi\Attribute\Undocumented;
 use KaririCode\OpenApi\Enum\ScalarType;
+use KaririCode\OpenApi\Exception\OpenApiException;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -102,6 +104,17 @@ final readonly class WithAnOpenList
     public function __construct(public array $all) {}
 }
 
+final readonly class WithARuleOfItsItems
+{
+    /** @param list<string> $words */
+    public function __construct(#[Property(items: ScalarType::String, maxLength: 5)] public array $words) {}
+}
+
+final readonly class WithARuleOnAnEnum
+{
+    public function __construct(#[Property(maximum: 1)] public Size $size) {}
+}
+
 final readonly class WithTwoTypes
 {
     public function __construct(public int|string $either) {}
@@ -142,9 +155,19 @@ final readonly class WithAHugeBound
     public function __construct(#[Property(maximum: 9_007_199_254_740_992)] public int $number) {}
 }
 
+final readonly class WithAHugeBoundBelow
+{
+    public function __construct(#[Property(minimum: -9_007_199_254_740_992)] public int $number) {}
+}
+
 final readonly class WithABoundInHalves
 {
     public function __construct(#[Property(minimum: 0.5)] public int $number) {}
+}
+
+final readonly class WithAnUpperBoundInHalves
+{
+    public function __construct(#[Property(maximum: 1.5)] public int $number) {}
 }
 
 final readonly class WithAPrivateParameter
@@ -222,6 +245,11 @@ final class TypedObjectTest extends TestCase
             new Everything(name: 'a', count: 1, main: null),
             TypedObject::of(Everything::class)->read(self::object('{"the-name":"a","count":1.0,"main":null}')),
         );
+        self::assertEquals(
+            new Everything(name: 'a', count: 1, main: null, words: ['b'], size: Size::Large),
+            TypedObject::of(Everything::class)->read(self::object('{"size":2,"words":["b"],"the-name":"a","count":1,"main":null}')),
+            'and a value after it stays in its place',
+        );
         self::assertEquals(new Nothing(), TypedObject::of(Nothing::class)->read(new JsonObject()));
     }
 
@@ -257,76 +285,97 @@ final class TypedObjectTest extends TestCase
      * @param class-string $class
      */
     #[Test]
+    #[Group('fail-closed')]
     #[DataProvider('refused')]
-    public function aTypeThatTheTwoSidesCannotBothExpressIsRefused(string $class, string $reason): void
+    public function aTypeThatTheTwoSidesCannotBothExpressIsRefused(string $class, UnsupportedTypeException $rule): void
     {
-        $this->expectException(UnsupportedTypeException::class);
-        $this->expectExceptionMessage($reason);
-
-        TypedObject::of($class);
+        try {
+            TypedObject::of($class);
+            self::fail("{$class} is no type of a tool");
+        } catch (UnsupportedTypeException $refused) {
+            self::assertSame([$rule->getMessage(), $rule->type, $rule->keywords], [$refused->getMessage(), $refused->type, $refused->keywords]);
+        }
     }
 
     /**
-     * @return iterable<string, array{class-string, string}>
+     * @return iterable<string, array{class-string, UnsupportedTypeException}>
      */
     public static function refused(): iterable
     {
-        yield 'a date' => [WithADate::class, '$at cannot be a type of a tool: nothing here checks the rule type, format'];
-        yield 'a format' => [WithAFormat::class, '$mail cannot be a type of a tool: nothing here checks the rule format'];
-        yield 'a list of anything' => [WithAnOpenList::class, 'a list says what its items are'];
-        yield 'two types' => [WithTwoTypes::class, 'it has one type'];
-        yield 'anything' => [WithAnything::class, 'mixed is not text'];
-        yield 'itself' => [WithItself::class, 'it contains itself'];
-        yield 'itself inside another' => [WithAChildOfItself::class, 'it contains itself'];
-        yield 'an enum without values' => [WithAPureEnum::class, 'kariricode/openapi has no schema for it'];
-        yield 'an enum that a double does not keep' => [WithAHugeEnum::class, 'the values of an enum are integers that every JSON reader keeps'];
-        yield 'a bound that a double does not keep' => [WithAHugeBound::class, 'the bounds of an integer are integers that every JSON reader keeps'];
-        yield 'a bound of an integer that is not one' => [WithABoundInHalves::class, 'the bounds of an integer are integers that every JSON reader keeps'];
-        yield 'a parameter that is not public' => [WithAPrivateParameter::class, '$b cannot be a type of a tool: each parameter of its constructor is a public property'];
-        yield 'a parameter that is not a property' => [WithAPlainParameter::class, '$number cannot be a type of a tool: each parameter of its constructor is a public property'];
-        yield 'a property that the constructor does not take' => [WithAPropertyOfItsOwn::class, 'its constructor takes every public property'];
-        yield 'a property that the schema leaves out' => [WithASecret::class, 'it is left out of the schema'];
-        yield 'a class that nobody can build' => [NotBuilt::class, 'it is a class that can be built'];
+        yield 'a date' => [WithADate::class, UnsupportedTypeException::uncheckedKeywords(WithADate::class . '::$at', ['type', 'format'])];
+        yield 'a format' => [WithAFormat::class, UnsupportedTypeException::uncheckedKeywords(WithAFormat::class . '::$mail', ['format'])];
+        yield 'a rule of a text on a list of texts' => [WithARuleOfItsItems::class, UnsupportedTypeException::uncheckedKeywords(WithARuleOfItsItems::class . '::$words', ['maxLength'])];
+        yield 'a rule of a number on an enum' => [WithARuleOnAnEnum::class, UnsupportedTypeException::uncheckedKeywords(WithARuleOnAnEnum::class . '::$size', ['maximum'])];
+        yield 'a list of anything' => [WithAnOpenList::class, UnsupportedTypeException::listWithoutItems(WithAnOpenList::class . '::$all')];
+        yield 'two types' => [WithTwoTypes::class, UnsupportedTypeException::severalTypes(WithTwoTypes::class . '::$either')];
+        yield 'anything' => [WithAnything::class, UnsupportedTypeException::unknownType(WithAnything::class . '::$anything')];
+        yield 'itself' => [WithItself::class, UnsupportedTypeException::containingItself(WithItself::class)];
+        yield 'itself inside another' => [WithAChildOfItself::class, UnsupportedTypeException::containingItself(WithAChildOfItself::class)];
+        yield 'an enum that a double does not keep' => [WithAHugeEnum::class, UnsupportedTypeException::valuesOutOfReach(WithAHugeEnum::class . '::$huge')];
+        yield 'a bound that a double does not keep' => [WithAHugeBound::class, UnsupportedTypeException::boundsOutOfReach(WithAHugeBound::class . '::$number')];
+        yield 'a lower bound that a double does not keep' => [WithAHugeBoundBelow::class, UnsupportedTypeException::boundsOutOfReach(WithAHugeBoundBelow::class . '::$number')];
+        yield 'a bound of an integer that is not one' => [WithABoundInHalves::class, UnsupportedTypeException::boundsOutOfReach(WithABoundInHalves::class . '::$number')];
+        yield 'an upper bound of an integer that is not one' => [WithAnUpperBoundInHalves::class, UnsupportedTypeException::boundsOutOfReach(WithAnUpperBoundInHalves::class . '::$number')];
+        yield 'a parameter that is not public' => [WithAPrivateParameter::class, UnsupportedTypeException::parameterWithoutProperty(WithAPrivateParameter::class . '::$b')];
+        yield 'a parameter that is not a property' => [WithAPlainParameter::class, UnsupportedTypeException::parameterWithoutProperty(WithAPlainParameter::class . '::$number')];
+        yield 'a property that the constructor does not take' => [WithAPropertyOfItsOwn::class, UnsupportedTypeException::propertyWithoutParameter(WithAPropertyOfItsOwn::class)];
+        yield 'a property that the schema leaves out' => [WithASecret::class, UnsupportedTypeException::leftOutOfTheSchema(WithASecret::class . '::$password')];
+        yield 'a class that nobody can build' => [NotBuilt::class, UnsupportedTypeException::notBuildable(NotBuilt::class)];
     }
 
     #[Test]
+    public function theCauseSaysWhyThereIsNoSchema(): void
+    {
+        try {
+            TypedObject::of(WithAPureEnum::class);
+            self::fail('an enum without values has no schema');
+        } catch (UnsupportedTypeException $refused) {
+            self::assertSame(WithAPureEnum::class, $refused->type);
+            self::assertInstanceOf(OpenApiException::class, $refused->getPrevious());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function aValueThatDoesNotFitIsRefusedByItsRule(): void
     {
         try {
             TypedObject::of(Part::class)->read(self::object('{"size":3}'));
             self::fail('3 is not a size');
         } catch (RefusedValueException $refused) {
-            self::assertSame('arguments.size is not one of: 1, 2', $refused->rule);
+            self::assertSame(['arguments.size', 'enum', 'arguments.size is not one of: 1, 2'], [$refused->violation->field, $refused->violation->code, $refused->violation->message]);
             self::assertSame('Invalid arguments: arguments.size is not one of: 1, 2.', $refused->clientMessage());
         }
     }
 
     #[Test]
     #[DataProvider('results')]
-    public function aResultThatDoesNotFitDoesNotLeave(object $result, string $reason): void
+    public function aResultThatDoesNotFitDoesNotLeave(object $result, string $rule, string $keyword): void
     {
-        $this->expectException(InvalidResultException::class);
-        $this->expectExceptionMessage($reason);
-
-        TypedObject::of(Everything::class)->write($result);
+        try {
+            TypedObject::of(Everything::class)->write($result);
+            self::fail($rule);
+        } catch (InvalidResultException $refused) {
+            self::assertSame([$rule, $keyword], [$refused->violation?->message, $refused->violation?->code]);
+        }
     }
 
     /**
-     * @return iterable<string, array{object, string}>
+     * @return iterable<string, array{object, string, string}>
      */
     public static function results(): iterable
     {
         $with = static fn(mixed ...$members): object => new ReflectionClass(Everything::class)->newInstance(...['name' => 'a', 'count' => 1, 'main' => null, ...$members]);
 
-        yield 'another class' => [new Nothing(), 'it holds something that is not a ' . Everything::class];
-        yield 'a bound' => [$with(count: 10), 'result.count is more than 9'];
-        yield 'an item of another type' => [$with(numbers: ['1']), 'result.numbers[] is not an integer'];
-        yield 'an item of another class' => [$with(parts: [new Nothing()]), 'it holds something that is not a ' . Part::class];
-        yield 'an item that is not an object' => [$with(parts: ['part']), 'it holds something that is not a ' . Part::class];
-        yield 'an item of another enum' => [$with(sizes: [3]), 'result.sizes[] is not one of: 1, 2'];
-        yield 'a list with names' => [$with(words: ['a' => 'b']), 'result.words is not an array'];
-        yield 'a property that a subclass adds' => [$with(main: new PartWithMore(Size::Small)), 'it has a public property that ' . Part::class . ' does not declare'];
-        yield 'not a number' => [$with(weights: [NAN]), 'result.weights[] is not a number'];
+        yield 'another class' => [new Nothing(), 'result is not a ' . Everything::class, 'type'];
+        yield 'a bound' => [$with(count: 10), 'result.count is more than 9', 'maximum'];
+        yield 'an item of another type' => [$with(numbers: ['1']), 'result.numbers[] is not an integer', 'type'];
+        yield 'an item of another class' => [$with(parts: [new Nothing()]), 'result.parts[] is not a ' . Part::class, 'type'];
+        yield 'an item that is not an object' => [$with(parts: ['part']), 'result.parts[] is not a ' . Part::class, 'type'];
+        yield 'an item of another enum' => [$with(sizes: [3]), 'result.sizes[] is not one of: 1, 2', 'enum'];
+        yield 'a list with names' => [$with(words: ['a' => 'b']), 'result.words is not an array', 'type'];
+        yield 'a property that a subclass adds' => [$with(main: new PartWithMore(Size::Small)), 'result.main has a public property that ' . Part::class . ' does not declare', 'additionalProperties'];
+        yield 'not a number' => [$with(weights: [NAN]), 'result.weights[] is not a number', 'type'];
     }
 
     private static function object(string $json): JsonObject

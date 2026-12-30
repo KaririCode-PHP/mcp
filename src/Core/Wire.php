@@ -15,6 +15,30 @@ use KaririCode\Mcp\Exception\StreamsTakenException;
  *
  * This stops accidents, not attacks: a child process still inherits the
  * copies, under other numbers. What goes to standard error is not redacted.
+ *
+ * Preconditions: of() takes two open streams that nothing else uses; claim()
+ * needs STDIN and STDOUT.
+ *
+ * Thread-safety: belongs to one process, which has one pair of standard
+ * streams.
+ *
+ * Side effects: claim() closes STDIN and STDOUT; of() has none.
+ *
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Mcp\Core\Wire;
+ *
+ * [$input, $output] = [tmpfile(), tmpfile()];   // a socket of the host, or the files of a test
+ * $wire = Wire::of($input, $output);
+ *
+ * assert($wire->input === $input && $wire->output === $output);
+ * assert($wire->standIns === []);   // only Wire::claim() replaces STDIN and STDOUT
+ * ```
+ *
+ * References: MCP 2026-07-28, stdio transport.
+ *
+ * @experimental
  */
 final class Wire
 {

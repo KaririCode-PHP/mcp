@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\ValueObject;
 
+use Closure;
 use KaririCode\Mcp\Contract\ToolType;
 use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\Exception\RefusedValueException;
@@ -23,11 +24,54 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * Example:
  *
- *     $claim = $this->idempotency->begin(new IdempotencyKey($operation->key), fingerprint: $operation->digest, scope: $scope);
+ * ```php
+ * use KaririCode\Contract\Security\Identity;
+ * use KaririCode\Mcp\Enum\CallOutcome;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Budget;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\Operation;
  *
- * References: KC-AI-007-R08; ADR-003, ADR-005; RFC 8785.
+ * $ana = new class implements Identity {
+ *     public string $subject = 'ana';
+ *     public array $roles = [], $scopes = [], $claims = ['tenant_id' => 'acme'];
+ *     public function hasRole(string $role): bool { return false; }
+ *     public function hasScope(string $scope): bool { return false; }
+ *     public function hasAnyRole(string ...$roles): bool { return false; }
+ *     public function hasAllScopes(string ...$scopes): bool { return false; }
+ *     public function claim(string $key, mixed $default = null): mixed
+ *     {
+ *         return $this->claims[$key] ?? $default;
+ *     }
+ *     public function isAnonymous(): bool { return false; }
+ * };
+ * final readonly class Receipt
+ * {
+ *     public function __construct(public int $total) {}
+ * }
+ * assert(Operation::key('short') === null);   // a key has 16 to 255 characters
  *
- * @api
+ * $allowed = true;
+ * $operation = new Operation(
+ *     tool: 'open_invoice',
+ *     key: 'order-2026-000042',
+ *     digest: hash('sha256', 'total=2500'),
+ *     invocation: new Invocation($ana, Budget::of(1_000, 4_096)),
+ *     output: TypedObject::of(Receipt::class),
+ *     allowed: static function () use (&$allowed): bool { return $allowed; },
+ * );
+ *
+ * assert($operation->refusal() === null);   // the effect may start
+ * $allowed = false;                         // the right was taken away
+ * assert($operation->refusal()?->outcome === CallOutcome::NotAllowed);
+ *
+ * assert($operation->check(new Receipt(2_500))->json === '{"total":2500}');
+ * assert($operation->stored('{"total":"2500"}') === null);   // no longer fits the type
+ * ```
+ *
+ * References: KC-AI-007-R04, R08, R09; ADR-003, ADR-005, ADR-008; RFC 8785.
+ *
+ * @experimental
  */
 final readonly class Operation
 {
@@ -41,8 +85,9 @@ final readonly class Operation
     private const string KEY_FORM = '/\A[A-Za-z0-9\-._~]{16,255}\z/';
 
     /**
-     * @param string           $digest SHA-256 of the tool and its arguments in canonical JSON
+     * @param string           $digest  SHA-256 of the tool and its arguments in canonical JSON
      * @param ToolType<object> $output
+     * @param Closure(): bool  $allowed whether the caller may make the call, asked anew each time
      */
     public function __construct(
         public string $tool,
@@ -50,12 +95,32 @@ final readonly class Operation
         public string $digest,
         public Invocation $invocation,
         private ToolType $output,
+        private Closure $allowed,
     ) {}
 
     /** The value as a key, or null when it has not the form of one. */
     public static function key(mixed $value): ?string
     {
         return is_string($value) && preg_match(self::KEY_FORM, $value) === 1 ? $value : null;
+    }
+
+    /**
+     * Why the effect may not start and no stored result may be read, or null
+     * when nothing is against it. The answer is about now: ask it again after
+     * anything that can wait, as the claim of a key does.
+     *
+     * @phpstan-impure
+     */
+    public function refusal(): ?Recorded
+    {
+        return match (true) {
+            $this->invocation->budget->isOver() => Recorded::late(),
+            $this->invocation->isCancelled() => Recorded::cancelled(),
+            !($this->allowed)() => Recorded::notAllowed(),
+            // The decision took time of the call too.
+            $this->invocation->budget->isOver() => Recorded::late(),
+            default => null,
+        };
     }
 
     /**

@@ -17,11 +17,20 @@ use KaririCode\Mcp\Enum\SupervisedEnd;
  *
  * Example:
  *
- *     $run->end->isLimit() ? 1 : $run->exitCode;
+ * ```php
+ * use KaririCode\Mcp\Enum\SupervisedEnd;
+ * use KaririCode\Mcp\ValueObject\SupervisedRun;
+ *
+ * $finished = new SupervisedRun(SupervisedEnd::Finished, exitCode: 0);
+ * $ended = new SupervisedRun(SupervisedEnd::Memory);
+ *
+ * assert(($finished->exitCode ?? 1) === 0);   // the status of the supervisor
+ * assert(($ended->exitCode ?? 1) === 1);
+ * ```
  *
  * References: ADR-006.
  *
- * @api
+ * @internal
  */
 final readonly class SupervisedRun
 {

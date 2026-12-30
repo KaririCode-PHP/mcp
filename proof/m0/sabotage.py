@@ -30,26 +30,24 @@ LAX = """    private static function lax(string $line): mixed
 """
 # The defect, the file, the right code, the wrong code, the group of checks and the check that has to fail.
 DEFECTS = [
-    # Found by the independent review of 2026-12-22.
-    ("a number with a fraction or an exponent becomes an id (M0-A1, M0-A2)", "src/Core/Codec/MessageReader.php",
+    # Defects that an earlier version of the codec had.
+    ("a number with a fraction or an exponent becomes an id", "src/Core/Codec/MessageReader.php",
      "return is_int($value) || is_string($value) ? $value : null;",
      "return is_int($value) || is_string($value) ? $value : (is_float($value) && abs($value) <= 9_007_199_254_740_992.0 && floor($value) === $value ? (int) $value : null);",
      "correlation", "each one comes back exactly, or is refused without an id"),
-    ("a second parser finds the id of an ambiguous line (M0-A3)", "src/Core/Codec/MessageReader.php",
+    ("a second parser finds the id of an ambiguous line", "src/Core/Codec/MessageReader.php",
      "Failure::ambiguous($malformed->offset);", "Failure::invalidRequest(self::id(json_decode($line, true)['id'] ?? null), 'ambiguous');",
      "correlation", "and does not answer for the request that has that id"),
-    ("the name of a capability declares it (M0-A4)", "src/Core/Codec/RequestMeta.php",
+    ("the name of a capability declares it", "src/Core/Codec/RequestMeta.php",
      "                'sampling' => Shape::object(['context' => $any, 'tools' => $any]),\n", "",
      "table", "a capability is declared by an object, not by its name"),
-    ("any text is a log level (M0-A5)", "src/Core/Codec/RequestMeta.php",
-     "Shape::oneOf('debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency')", "$text",
+    ("any text is a log level", "src/Core/Codec/RequestMeta.php",
+     "Shape::oneOf(['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'])", "$text",
      "table", "a log level is one of the schema"),
-    ("only 64 lines are read ahead (M0-A6)", "src/Core/Codec/Inbox.php", "MAX_LINES = 1_024", "MAX_LINES = 64",
+    ("only 64 lines are read ahead", "src/Core/Codec/Inbox.php", "MAX_LINES = 1_024", "MAX_LINES = 64",
      "cancellation", "a cancellation behind 64 requests is seen"),
-    # Found when the review was repeated.
     ("a malformed cancellation counts", "src/Core/Codec/StdioServer.php", " && self::cancellation()->broken($notification->params, 'params') === null", "",
      "malformed_cancellations", "malformed cancellations do not stop a request that runs"),
-    # Found while the review was answered.
     ("a large progress token is written through a double", "src/Core/Codec/MessageWriter.php",
      "self::id($message->token)", "CanonicalJson::of($message->token)", "correlation", "a progress token comes back exactly"),
     ("standard input is not set apart", "src/Core/Wire.php", "        fclose($stdin);\n", "", "purity", "a tool cannot take the messages of the client"),
@@ -73,7 +71,7 @@ DEFECTS = [
     ("any revision is accepted", "src/Core/Codec/RequestMeta.php", "? Failure::unsupportedVersion(id: $request->id, requested: $version, supported: Protocol::REVISION)", "? self::ofThisRevision($request, $meta)",
      "vectors", "another revision is refused with the one that is served"),
     ("a missing capability is ignored", "src/Core/Codec/Protocol.php", "$missing !== [] =>", "false =>", "table", "a tool that needs a capability refuses a client that does not declare it"),
-    ("the message of an exception reaches the client", "src/Core/Codec/Protocol.php", "return Failure::internal($request->id);", "return Failure::invalidRequest($request->id, $thrown->getMessage());",
+    ("the message of an exception reaches the client", "src/Core/Codec/Protocol.php", "return Failure::internal($message->id);", "return Failure::invalidRequest($message->id, $thrown->getMessage());",
      "purity", "the exception leaves its class, not its message"),
     ("the code of an unsupported version is the one of a draft", "src/Enum/RpcErrorCode.php", "-32_022", "-32_004", "vectors", "another revision is refused with the one that is served"),
     ("missing client capabilities are accepted", "src/Core/Codec/RequestMeta.php",
@@ -87,7 +85,7 @@ DEFECTS = [
     ("a waiting request cannot be cancelled", "src/Core/Codec/StdioServer.php", "        $this->inbox->drop($id);\n", "", "cancellation", "a waiting request that is cancelled never starts"),
     ("a line that is too long is kept", "src/Core/Codec/Frames.php", "$tooLong = strlen($line) > $this->limit;", "$tooLong = false;", "limits", "an endless line is refused before it ends"),
     ("the last line needs its break", "src/Core/Codec/Frames.php", "$last = $this->ended && $line !== '';", "$last = false;", "framing", "the last line may miss its break"),
-    ("progress is sent under another token", "src/Core/Codec/Call.php", "new Progress(token: $this->progressToken,", "new Progress(token: 'other',", "table", "progress is sent before the result, under the token of the request"),
+    ("progress is sent under another token", "src/Core/Codec/Call.php", "new Progress(token: $token,", "new Progress(token: 'other',", "table", "progress is sent before the result, under the token of the request"),
     ("standard output is not set apart", "src/Core/Wire.php", "        fclose($stdout);\n", "", "purity", "only messages reach standard output"),
 ]
 

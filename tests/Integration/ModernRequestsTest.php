@@ -22,11 +22,11 @@ final readonly class InvoiceId
 }
 
 /**
- * The four requests that the draft of the specification wrote before there was
- * a server (tests/fixtures/modern-requests.json), sent to this one.
+ * Four requests that were written from the protocol, before there was a server
+ * (tests/fixtures/modern-requests.json), and are sent to this one.
  */
 #[Group('fail-closed')]
-final class DraftFixturesTest extends TestCase
+final class ModernRequestsTest extends TestCase
 {
     #[Test]
     public function discoveryNeedsNoHandshake(): void

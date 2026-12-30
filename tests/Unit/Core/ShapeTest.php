@@ -10,6 +10,7 @@ use KaririCode\Mcp\Exception\UnsupportedTypeException;
 use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\StrictJsonReader;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -33,7 +34,7 @@ final class ShapeTest extends TestCase
         self::assertSame($schema, CanonicalJson::of($shape->schema));
 
         foreach ($verdicts as $json => $broken) {
-            self::assertSame($broken, $shape->broken(StrictJsonReader::read((string) $json), 'in'), (string) $json);
+            self::assertSame($broken, $shape->broken(StrictJsonReader::read((string) $json), 'in')?->message, (string) $json);
         }
     }
 
@@ -58,8 +59,8 @@ final class ShapeTest extends TestCase
         ]];
         yield 'true or false' => [static fn(): Shape => Shape::flag(), '{"type":"boolean"}', ['true' => null, 'false' => null, '0' => 'in is not true or false', '"true"' => 'in is not true or false']];
         yield 'an id' => [static fn(): Shape => Shape::id(), '{"type":["string","integer"]}', ['1' => null, '"1"' => null, '1.0' => 'in is not a string or a 64-bit integer in plain digits']];
-        yield 'one of some texts' => [static fn(): Shape => Shape::oneOf('a', 'b'), '{"enum":["a","b"]}', ['"a"' => null, '"c"' => 'in is not one of: a, b', 'null' => 'in is not one of: a, b']];
-        yield 'one of some integers' => [static fn(): Shape => Shape::oneOf(0, 2), '{"enum":[0,2]}', ['0' => null, '2.0' => null, '2.5' => 'in is not one of: 0, 2', '1e300' => 'in is not one of: 0, 2', '"2"' => 'in is not one of: 0, 2', 'false' => 'in is not one of: 0, 2']];
+        yield 'one of some texts' => [static fn(): Shape => Shape::oneOf(['a', 'b']), '{"enum":["a","b"]}', ['"a"' => null, '"c"' => 'in is not one of: a, b', 'null' => 'in is not one of: a, b']];
+        yield 'one of some integers' => [static fn(): Shape => Shape::oneOf([0, 2]), '{"enum":[0,2]}', ['0' => null, '2.0' => null, '2.5' => 'in is not one of: 0, 2', '1e300' => 'in is not one of: 0, 2', '"2"' => 'in is not one of: 0, 2', 'false' => 'in is not one of: 0, 2']];
         yield 'a list' => [static fn(): Shape => Shape::listOf(Shape::flag()), '{"items":{"type":"boolean"},"type":"array"}', ['[]' => null, '[true,false]' => null, '[true,1]' => 'in[] is not true or false', '{}' => 'in is not an array']];
         yield 'a closed object' => [static fn(): Shape => Shape::closed(['a' => Shape::integer(), 'b' => Shape::flag()], ['a']), '{"additionalProperties":false,"properties":{"a":{"maximum":9007199254740991,"minimum":-9007199254740991,"type":"integer"},"b":{"type":"boolean"}},"required":["a"],"type":"object"}', [
             '{"a":1}' => null, '{"b":true,"a":1}' => null, '{}' => 'in has no a', '{"a":1,"c":1}' => 'in has a name that is not declared; it takes: a, b', '{"a":"1"}' => 'in.a is not an integer', '[]' => 'in is not an object', '{"a":1,"0":2}' => 'in has a name that is not declared; it takes: a, b',
@@ -71,10 +72,34 @@ final class ShapeTest extends TestCase
         yield 'what is said about it' => [static fn(): Shape => Shape::flag()->described(['description' => 'Paid?']), '{"description":"Paid?","type":"boolean"}', ['true' => null, '1' => 'in is not true or false']];
     }
 
+    /** The field and the code are for a program, and the message says both to a person. */
+    #[Test]
+    #[TestWith(['{"text":1}', 'in.text', 'type'])]
+    #[TestWith(['{"text":""}', 'in.text', 'minLength'])]
+    #[TestWith(['{"text":"abcd"}', 'in.text', 'maxLength'])]
+    #[TestWith(['{"text":"A"}', 'in.text', 'pattern'])]
+    #[TestWith(['{"count":0}', 'in.count', 'minimum'])]
+    #[TestWith(['{"count":10}', 'in.count', 'maximum'])]
+    #[TestWith(['{"text":"a","sizes":[1,3]}', 'in.sizes[]', 'enum'])]
+    #[TestWith(['{}', 'in', 'required'])]
+    #[TestWith(['{"text":"a","more":1}', 'in', 'additionalProperties'])]
+    public function aBrokenRuleNamesTheMemberAndTheKeyword(string $json, string $field, string $keyword): void
+    {
+        $shape = Shape::closed(
+            ['text' => Shape::text(1, 3, '^[a-z]*$'), 'count' => Shape::integer(1, 9), 'sizes' => Shape::listOf(Shape::oneOf([1, 2]))],
+            required: $json === '{}' ? ['text'] : [],
+        );
+        $broken = $shape->broken(StrictJsonReader::read($json), 'in');
+
+        self::assertSame([$field, $keyword], [$broken?->field, $broken?->code]);
+        self::assertStringStartsWith("{$field} ", $broken->message ?? '');
+    }
+
     #[Test]
     #[TestWith(['^[a-z]+(?:-[a-z]+)*$'])]
     #[TestWith(['^\\$[0-9]{1,3}(?:\\.[0-9]{2})?$'])]
     #[TestWith(['[^\\]\\-]'])]
+    #[TestWith(['[^^]'])]
     #[TestWith(['a|b|'])]
     #[TestWith(['(ab)+?c{2,}'])]
     #[TestWith([''])]
@@ -84,6 +109,7 @@ final class ShapeTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     #[TestWith(['\\d+'])]
     #[TestWith(['\\w'])]
     #[TestWith(['\\bword'])]
@@ -99,14 +125,20 @@ final class ShapeTest extends TestCase
     #[TestWith([']'])]
     #[TestWith(['(a'])]
     #[TestWith(['[z-a]'])]
+    #[TestWith(['[^]'])]
+    #[TestWith(['^[^][a]$'])]
     #[TestWith(['\\-'])]
     #[TestWith(['(*UTF8)a'])]
     #[TestWith(["a\xE9"])]
     public function aPatternThatTwoReadersCouldUnderstandInTwoWaysIsRefused(string $pattern): void
     {
-        $this->expectException(UnsupportedTypeException::class);
-
-        Shape::text(pattern: $pattern);
+        try {
+            Shape::text(pattern: $pattern);
+            self::fail('two readers could understand it in two ways');
+        } catch (UnsupportedTypeException $refused) {
+            self::assertSame($pattern, $refused->type);
+            self::assertStringContainsString('the same in PCRE and in ECMA-262', $refused->getMessage());
+        }
     }
 
     /**
@@ -124,7 +156,17 @@ final class ShapeTest extends TestCase
         $shape = Shape::text(pattern: $pattern);
 
         self::assertNull($shape->broken($text, 'in'));
-        self::assertSame("in does not match {$pattern}", $shape->broken(substr($text, 1) . '!', 'in'));
+        self::assertSame("in does not match {$pattern}", $shape->broken(substr($text, 1) . '!', 'in')?->message);
+    }
+
+    #[Test]
+    public function theFallbackPatternStaysAnchored(): void
+    {
+        $pattern = '^(?:(?:(?:(?:a|b)|c)|d)|e)+$';
+        $shape = Shape::text(pattern: $pattern);
+        $text = str_repeat('a', 4_000) . '!' . str_repeat('a', 5_999);
+
+        self::assertSame("in does not match {$pattern}", $shape->broken($text, 'in')?->message);
     }
 
     /**
@@ -142,13 +184,16 @@ final class ShapeTest extends TestCase
 
         self::assertSame(10_000, $shape->schema->members['maxLength'] ?? null);
         self::assertNull($shape->broken(str_repeat('a', 10_000), 'in'));
-        self::assertSame('in has more than 10000 characters', $shape->broken(str_repeat('a', 10_001), 'in'));
+        self::assertSame('in has more than 10000 characters', $shape->broken(str_repeat('a', 10_001), 'in')?->message);
         self::assertSame(20, Shape::text(most: 20, pattern: $pattern)->schema->members['maxLength'] ?? null, 'and a type can say less');
 
-        $this->expectException(UnsupportedTypeException::class);
-        $this->expectExceptionMessage('10000 characters');
-
-        Shape::text(most: 10_001, pattern: $pattern);
+        try {
+            Shape::text(most: 10_001, pattern: $pattern);
+            self::fail('PCRE could give up on such a text');
+        } catch (UnsupportedTypeException $refused) {
+            self::assertSame($pattern, $refused->type);
+            self::assertStringContainsString('at most 10000 characters', $refused->getMessage());
+        }
     }
 
     #[Test]
@@ -166,15 +211,15 @@ final class ShapeTest extends TestCase
     {
         $shape = Shape::text(pattern: '^(?:a+)+$');
 
-        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken(str_repeat('a', 40) . '!', 'in'));
-        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken("a\xE9", 'in'), 'nor can what is not UTF-8');
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken(str_repeat('a', 40) . '!', 'in')?->message);
+        self::assertSame('in cannot be checked against ^(?:a+)+$', $shape->broken("a\xE9", 'in')?->message, 'nor can what is not UTF-8');
     }
 
     #[Test]
     public function aNumberThatIsNotOneDoesNotFit(): void
     {
-        self::assertSame('x is not a number', Shape::number()->broken(NAN, 'x'));
-        self::assertSame('x is not a number', Shape::number()->broken(INF, 'x'));
-        self::assertSame('x is not an array', Shape::listOf(Shape::flag())->broken(['a' => true], 'x'));
+        self::assertSame('x is not a number', Shape::number()->broken(NAN, 'x')?->message);
+        self::assertSame('x is not a number', Shape::number()->broken(INF, 'x')?->message);
+        self::assertSame('x is not an array', Shape::listOf(Shape::flag())->broken(['a' => true], 'x')?->message);
     }
 }

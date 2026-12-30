@@ -10,7 +10,7 @@ use KaririCode\Exception\ConfigurationException;
  * The key of an operation cannot be kept with its effect. Thrown inside the
  * transaction, it undoes the effect.
  *
- * One final class per failure (KaririCode Specification 4.9.0 §8.4): code
+ * One final class per failure (KaririCode Specification 4.12.0 §8.4): code
  * MCP_5660. Its private constructor fixes the code, and each named constructor
  * states one rule.
  *
@@ -22,16 +22,40 @@ use KaririCode\Exception\ConfigurationException;
  *
  * Example:
  *
- *     new OnceInTransaction($handler, $overRedis, $transaction);   // MCP_5660
+ * ```php
+ * use KaririCode\Idempotency\Core\Idempotency;
+ * use KaririCode\Idempotency\Core\Store\InMemoryStore;
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\Exception\KeyNotKeptException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\Integration\Idempotency\OnceInTransaction;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ *
+ * $handler = new class implements ToolHandler {
+ *     public function handle(object $input, Invocation $invocation): object { return $input; }
+ * };
+ *
+ * try {
+ *     // the in-memory store commits by itself, apart from the effect of the tool
+ *     $idempotency = new Idempotency(new InMemoryStore());
+ *     new OnceInTransaction($handler, $idempotency, static fn (Closure $work) => $work());
+ * } catch (KeyNotKeptException $refused) {
+ *     assert($refused->errorCode === McpCode::KeyNotKept);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KC-AI-007-R08; ADR-005.
  *
- * @api
+ * @experimental
  */
 final class KeyNotKeptException extends ConfigurationException implements McpException
 {
-    private function __construct(string $message)
-    {
+    private function __construct(
+        string $message,
+        /** The claim that names no tenant; null when something else is wrong. */
+        public readonly ?string $claim = null,
+    ) {
         parent::__construct(errorCode: McpCode::KeyNotKept, message: $message);
     }
 
@@ -42,7 +66,7 @@ final class KeyNotKeptException extends ConfigurationException implements McpExc
 
     public static function callerWithoutTenant(string $claim): self
     {
-        return new self("The identity of the caller has no text in the claim {$claim}, so its keys would have no tenant.");
+        return new self('The identity of the caller names no tenant, so its keys would have none.', $claim);
     }
 
     public static function claimLost(): self

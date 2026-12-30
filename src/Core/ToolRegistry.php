@@ -19,13 +19,33 @@ use KaririCode\Mcp\Exception\InvalidToolException;
  *
  * Example:
  *
- *     $tools = new ToolRegistry($findInvoice, $openInvoice);
- *     $tools->find('find_invoice');   // the tool
- *     $tools->find('FindInvoice');    // null
+ * ```php
+ * use KaririCode\Mcp\Contract\ToolHandler;
+ * use KaririCode\Mcp\Core\ReadingTool;
+ * use KaririCode\Mcp\Core\ToolRegistry;
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\Mcp\ValueObject\Invocation;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ * use KaririCode\OpenApi\Attribute\Property;
+ *
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(#[Property(minimum: 1)] public int $number) {}
+ * }
+ * $handler = new class implements ToolHandler {
+ *     public function handle(object $input, Invocation $invocation): object { return $input; }
+ * };
+ * $type = TypedObject::of(InvoiceNumber::class);
+ * $find = new ReadingTool(new ToolInfo('find_invoice', 'Finds an invoice.'), $type, $type, $handler);
+ * $tools = new ToolRegistry($find);
+ *
+ * assert($tools->find('find_invoice') === $find && $tools->all() === [$find]);
+ * assert($tools->find('FindInvoice') === null);   // a name never becomes a class or a method
+ * ```
  *
  * References: KC-AI-007-R02.
  *
- * @api
+ * @experimental
  */
 final readonly class ToolRegistry
 {

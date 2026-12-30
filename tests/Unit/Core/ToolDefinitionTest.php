@@ -34,7 +34,7 @@ final class ToolDefinitionTest extends TestCase
             ToolDefinition::of(info: new ToolInfo('weigh', $description), input: TypedObject::of($input), output: TypedObject::of(InvoiceNumber::class), changes: false);
             self::fail('it was taken');
         } catch (InvalidToolException $refused) {
-            self::assertStringContainsString('weigh', $refused->getMessage());
+            self::assertSame('weigh', $refused->tool);
             self::assertInstanceOf(UnencodableDataException::class, $refused->getPrevious());
         }
     }

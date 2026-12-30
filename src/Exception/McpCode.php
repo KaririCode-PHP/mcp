@@ -23,21 +23,34 @@ use Override;
  *
  * Example:
  *
- *     $failure->errorCode === McpCode::UnsupportedType; // MCP_5601
+ * ```php
+ * use KaririCode\Mcp\Exception\InvalidToolException;
+ * use KaririCode\Mcp\Exception\McpCode;
+ * use KaririCode\Mcp\ValueObject\ToolInfo;
+ *
+ * try {
+ *     new ToolInfo('find_invoice', ' ');
+ * } catch (InvalidToolException $refused) {
+ *     assert($refused->errorCode === McpCode::InvalidTool && $refused->getCode() === 5600);
+ * }
+ * assert(isset($refused) && McpCode::prefix() === 'MCP');
+ * ```
  *
  * References: kariricode/exception, CODE-BLOCKS.md.
  *
- * @api
+ * @experimental
  */
 enum McpCode: int implements ErrorCode
 {
     case InvalidTool = 5600;
     case UnsupportedType = 5601;
     case InvalidLimit = 5602;
+    case InvalidServerInfo = 5603;
     case RefusedValue = 5620;
     case InvalidResult = 5621;
     case StreamsTaken = 5640;
     case KeyNotKept = 5660;
+    case OperationRefused = 5661;
     case Supervision = 5680;
 
     #[Override]

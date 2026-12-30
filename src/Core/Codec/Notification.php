@@ -8,6 +8,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 
 /**
  * A notification of the client: it is never answered.
+ *
+ * @internal
  */
 final readonly class Notification
 {

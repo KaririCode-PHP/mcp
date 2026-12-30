@@ -11,6 +11,7 @@ use KaririCode\Mcp\Tests\Support\Desk;
 use KaririCode\Mcp\Tests\Support\Scripted;
 use KaririCode\Mcp\Tests\Support\Talk;
 use KaririCode\Serializer\ValueObject\JsonObject;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
@@ -93,6 +94,53 @@ final class StdioServerTest extends TestCase
         self::assertCount(1, $talk->lines(self::work(1) . "\n"));
     }
 
+    /** "The progress value MUST increase with each notification." */
+    #[Test]
+    public function aReportThatIsNotPastTheLastOneDoesNotLeave(): void
+    {
+        $talk = new Talk(new Scripted(static function (Call $call): JsonObject {
+            foreach ([5, 3, 5, -1, 6] as $done) {
+                $call->progress($done, 10);
+            }
+
+            return Scripted::text('done');
+        }));
+
+        self::assertSame(
+            ['"progress":5,"total":10', '"progress":6,"total":10'],
+            self::reports($talk->lines(self::work(1, ',"progressToken":"t"') . "\n")),
+        );
+    }
+
+    /** "Progress notifications MUST stop after completion", and only tokens of active requests are used. */
+    #[Test]
+    #[TestWith([false])]
+    #[TestWith([true])]
+    public function aCallThatEndedReportsNothingAndIsCancelledForWhoKeptIt(bool $fails): void
+    {
+        $kept = null;
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$kept, &$seen, $fails): JsonObject {
+            if ($kept instanceof Call) {
+                $kept->progress(9, 10);
+                $seen = ['kept' => $kept->isCancelled(), 'now' => $call->isCancelled()];
+
+                return Scripted::text('done');
+            }
+
+            $kept = $call;
+            $call->progress(1, 10);
+
+            return $fails ? throw new RuntimeException('The first call fails.') : Scripted::text('done');
+        }));
+
+        $lines = $talk->lines(self::work(1, ',"progressToken":"t"') . "\n" . self::work(2, ',"progressToken":"u"') . "\n");
+
+        self::assertSame(['"progress":1,"total":10'], self::reports($lines));
+        self::assertSame([null, 1, 2], array_map(self::id(...), $lines));
+        self::assertSame(['kept' => true, 'now' => false], $seen);
+    }
+
     #[Test]
     public function aClientThatReadsNothingIsGivenUp(): void
     {
@@ -109,10 +157,41 @@ final class StdioServerTest extends TestCase
         self::assertGreaterThanOrEqual(200, $milliseconds);
         self::assertLessThan(5_000, $milliseconds);
         self::assertSame(['MCP client gone'], array_column($talk->log->all, 'message'));
-        self::assertGreaterThan(0, strlen((string) fread($client, 8_192)), 'what fitted was written');
+        self::assertGreaterThan(0, strlen(Talk::readExpected($client, 8_192)), 'what fitted was written');
+    }
+
+    /** One limit for all that it does not read: each report would wait for the same client again. */
+    #[Test]
+    public function aToolLearnsThatItsClientWasGivenUp(): void
+    {
+        [$client, $server] = Talk::pair();
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$seen): JsonObject {
+            $reports = 0;
+
+            while ($reports < 40 && !$call->isCancelled()) {
+                $call->progress(++$reports, 40);
+            }
+
+            $seen = [$reports < 40, $call->isCancelled()];
+
+            return Scripted::text('done');
+        }));
+        $input = Talk::file();
+        fwrite($input, self::work(1, ',"progressToken":"' . str_repeat('t', 50_000) . '"') . "\n" . self::work(2) . "\n");
+        rewind($input);
+        $began = hrtime(true);
+
+        $talk->over($input, $server, writeMilliseconds: 200)->run($talk->healthy);
+
+        self::assertSame([true, true], $seen);
+        self::assertLessThan(5_000, intdiv(hrtime(true) - $began, 1_000_000));
+        self::assertSame(['MCP client gone'], array_column($talk->log->all, 'message'));
+        self::assertGreaterThan(0, strlen(Talk::readExpected($client, 8_192)));
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aLineThatIsTooLongIsDroppedAndTheNextOneIsServed(): void
     {
         $talk = new Talk(new Scripted(static fn(): JsonObject => Scripted::text('done')), bytes: 1_000);
@@ -121,9 +200,11 @@ final class StdioServerTest extends TestCase
 
         self::assertStringContainsString('at most 1000 bytes', $lines[0]);
         self::assertSame([null, 2], array_map(self::id(...), $lines));
+        self::assertSame([['code' => -32_600, 'reason' => 'Invalid Request: a message has at most 1000 bytes.', 'trace' => null]], $talk->log->of('MCP message refused'));
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aMessageWithTooManyNamesIsNotRead(): void
     {
         $names = implode(',', array_map(static fn(int $number): string => "\"n{$number}\" : 1", range(1, 101)));
@@ -144,10 +225,12 @@ final class StdioServerTest extends TestCase
         self::assertStringNotContainsString('hunter2', $lines[0] . $talk->log->text());
         self::assertSame(RuntimeException::class, $talk->log->all[0]['context']['exception'] ?? null);
         self::assertMatchesRegularExpression('/\AStdioServerTest\.php:\d+\z/', self::text($talk->log->all[0]['context']['at'] ?? null));
+        self::assertSame(['rule' => null, 'trace' => null], array_diff_key($talk->log->all[0]['context'], ['exception' => true, 'at' => true]));
     }
 
     /** A transaction that stayed open, or a database that is gone: the next message would find the same. */
     #[Test]
+    #[Group('fail-closed')]
     #[TestWith(['a no'])]
     #[TestWith(['a check that fails'])]
     public function aServerThatCannotServeAnotherMessageAnswersAndEnds(string $check): void
@@ -221,18 +304,70 @@ final class StdioServerTest extends TestCase
         self::assertSame(['MCP lines waiting'], array_column($talk->log->all, 'message'));
     }
 
+    /** It reads no further than the limit, whether a line has an answer or not. */
     #[Test]
+    #[Group('fail-closed')]
+    #[TestWith([''])]
+    #[TestWith(['{"jsonrpc":"2.0","method":"notifications/progress","params":{}}'])]
+    #[TestWith(['{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":7}}'])]
+    #[TestWith(['{"jsonrpc":"2.0","id":7,"result":{}}'])]
+    public function linesWithoutAnAnswerCountToo(string $line): void
+    {
+        $seen = [];
+        $talk = new Talk(new Scripted(static function (Call $call) use (&$seen): JsonObject {
+            $seen[] = $call->isCancelled();
+
+            return Scripted::text('done');
+        }));
+
+        $lines = $talk->lines(self::work(1) . "\n" . str_repeat("{$line}\n", Inbox::MAX_LINES) . self::cancel('1') . "\n" . self::work(2) . "\n");
+
+        self::assertSame([false, false], $seen, 'the cancellation is behind the lines that are read ahead');
+        self::assertSame([1, 2], array_map(self::id(...), $lines));
+        self::assertSame(['MCP lines waiting'], array_column($talk->log->all, 'message'));
+    }
+
+    #[Test]
+    #[\PHPUnit\Framework\Attributes\RequiresPhpExtension("pcntl")]
     public function thePulseSaysWhenAMessageIsServed(): void
     {
-        [$input, $output, $pulse] = [Talk::file(), Talk::file(), Talk::file()];
+        [$input, $output] = [Talk::file(), Talk::file()];
+        [$events, $server] = Talk::pair();
+        [$acks, $host] = Talk::pair();
         fwrite($input, self::work(1) . "\n" . self::work(2) . "\n");
         rewind($input);
 
-        $talk = self::echoes();
-        $talk->over($input, $output)->run($talk->healthy, new Pulse($pulse));
+        $child = pcntl_fork();
+        self::assertGreaterThanOrEqual(0, $child);
 
-        rewind($pulse);
-        self::assertSame('010101', stream_get_contents($pulse), 'idle and busy, for two messages and the end');
+        if ($child === 0) {
+            fclose($server);
+            fclose($acks);
+            foreach (['1H0000000000', '1B0000000001', '1E0000000001', '1B0000000002', '1E0000000002'] as $record) {
+                if (fread($events, 12) !== $record) {
+                    exit(2);
+                }
+                fwrite($host, strtolower($record));
+            }
+            exit(0);
+        }
+
+        fclose($events);
+        fclose($host);
+        try {
+            $talk = self::echoes();
+            $talk->over($input, $output)->run($talk->healthy, new Pulse(stream: $server, ack: $acks));
+        } finally {
+            fclose($server);
+            fclose($acks);
+            $status = 0;
+            pcntl_waitpid($child, $status);
+        }
+
+        self::assertIsInt($status);
+        self::assertSame(0, pcntl_wexitstatus($status));
+        rewind($output);
+        self::assertSame(2, substr_count((string) stream_get_contents($output), '"id":'));
     }
 
     private static function echoes(): Talk
@@ -248,6 +383,18 @@ final class StdioServerTest extends TestCase
     private static function cancel(string $id): string
     {
         return '{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":' . $id . '}}';
+    }
+
+    /**
+     * @param list<string> $lines
+     *
+     * @return list<string> what the notifications of progress say
+     */
+    private static function reports(array $lines): array
+    {
+        $reports = array_filter($lines, static fn(string $line): bool => str_contains($line, '"notifications/progress"'));
+
+        return array_values(array_map(static fn(string $line): string => rtrim(substr($line, (int) strpos($line, '"progress":')), '}'), $reports));
     }
 
     private static function id(string $line): mixed

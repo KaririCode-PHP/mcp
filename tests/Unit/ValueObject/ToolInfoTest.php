@@ -43,8 +43,12 @@ final class ToolInfoTest extends TestCase
     #[Test]
     public function aToolWithoutADescriptionIsRefused(): void
     {
-        $this->expectExceptionMessage('The tool find_invoice has no description');
-
-        new ToolInfo('find_invoice', " \n");
+        try {
+            new ToolInfo('find_invoice', " \n");
+            self::fail('a client could not choose it');
+        } catch (InvalidToolException $refused) {
+            self::assertSame(InvalidToolException::withoutDescription('find_invoice')->getMessage(), $refused->getMessage());
+            self::assertSame('find_invoice', $refused->tool);
+        }
     }
 }

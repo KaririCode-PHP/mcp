@@ -17,10 +17,20 @@ use KaririCode\Contract\Exception\ExceptionInterface;
  *
  * Example:
  *
- *     try { $server->serve($wire); } catch (McpException $failure) { … }
+ * ```php
+ * use KaririCode\Mcp\Exception\McpException;
+ * use KaririCode\Mcp\ValueObject\Limits;
  *
- * References: KaririCode Specification 4.9.0 §8.4.
+ * try {
+ *     new Limits(resultBytes: 0);
+ * } catch (McpException $failure) {   // any failure of this package
+ *     assert($failure->getCode() === 5602);
+ * }
+ * assert(isset($failure));
+ * ```
  *
- * @api
+ * References: KaririCode Specification 4.12.0 §8.4.
+ *
+ * @experimental
  */
 interface McpException extends ExceptionInterface {}

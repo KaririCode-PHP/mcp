@@ -1,11 +1,12 @@
-# M0: compatibility proof of the MCP codec
+# The codec against the protocol
 
-[ADR-002](../../docs/adr/ADR-002-protocol-codec.md) decides that `kariricode/mcp` speaks the protocol with a
-codec of its own, and that nothing of the runtime is written before a proof passes. This is that proof. Its
-results are in the [record](../../docs/quality/M0-CODEC-PROOF.md), which also says for which profile it was admitted.
+[ADR-002](../../docs/adr/ADR-002-protocol-codec.md) decides that `kariricode/mcp` speaks the protocol with a codec of its
+own. This folder compares the codec with the protocol: with the official schema, with the official conformance framework
+and with the client of the official PHP SDK. The [results](../../docs/quality/M0-CODEC-PROOF.md) say what holds, and for
+which part of the protocol.
 
-It is not the package. It has a manifest of its own, it is never published, and its server only has tools
-that test the codec.
+It is not a part of the package. It has a manifest of its own, it is never published, and its server only has tools that
+test the codec. The SDK has another manifest, so that none of its packages is loaded beside the codec.
 
 ## Run it
 

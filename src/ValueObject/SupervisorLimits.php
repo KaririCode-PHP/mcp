@@ -18,11 +18,19 @@ use KaririCode\Mcp\Exception\InvalidLimitException;
  *
  * Example:
  *
- *     new SupervisorLimits(callMilliseconds: 30_000, memoryBytes: 268_435_456, writtenBytes: 8_388_608, processes: 0);
+ * ```php
+ * use KaririCode\Mcp\ValueObject\SupervisorLimits;
+ *
+ * $limits = new SupervisorLimits(callMilliseconds: 30_000, memoryBytes: 268_435_456,
+ *     writtenBytes: 8_388_608, processes: 0);
+ *
+ * assert($limits->processes === 0);   // the server may start no child process
+ * assert($limits->memoryBytes === 256 * 1024 * 1024);
+ * ```
  *
  * References: KC-AI-007-R09; ADR-006.
  *
- * @api
+ * @internal
  */
 final readonly class SupervisorLimits
 {

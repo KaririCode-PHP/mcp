@@ -544,7 +544,7 @@ def purity(php):
 
 
 def bounds(php):
-    """What slice M0 left open: a client that stops reading, and a message with many names."""
+    """The two bounds of a server: a client that stops reading, and a message with many names."""
     server = Server(php)
     server.send(dump(request(1, name="proof_echo", arguments={"text": "x" * 200_000})) + b"\n")
     began = time.monotonic()

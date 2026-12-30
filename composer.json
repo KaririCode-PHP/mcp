@@ -1,6 +1,6 @@
 {
     "name": "kariricode/mcp",
-    "description": "Application-facing Model Context Protocol server over stdio: closed schemas from PHP types, authorization on every call and one effect for each key.",
+    "description": "Offers use cases of your PHP application to AI models as MCP tools, and asks your rules before every call.",
     "type": "library",
     "license": "MIT",
     "keywords": [
@@ -27,22 +27,27 @@
     },
     "require": {
         "php": "^8.4",
-        "kariricode/contract": "^2.17",
-        "kariricode/exception": "^2.2",
-        "kariricode/serializer": "^3.3",
+        "kariricode/contract": "^2.17 || ^3.0",
+        "kariricode/exception": "^3.0",
+        "kariricode/serializer": "^5.0",
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "kariricode/authorization": "^5.2.1",
-        "kariricode/idempotency": "dev-main as 1.1.1",
-        "kariricode/openapi": "^3.1.5"
+        "kariricode/authorization": "^5.3",
+        "kariricode/idempotency": "^1.2",
+        "kariricode/openapi": "^3.2"
+    },
+    "conflict": {
+        "kariricode/authorization": "<5.3 || >=6.0",
+        "kariricode/idempotency": "<1.2 || >=2.0",
+        "kariricode/openapi": "<3.2 || >=4.0"
     },
     "suggest": {
         "ext-pcntl": "Ends the supervised server when its supervisor is told to end (bin/mcp-supervise)",
         "ext-posix": "Ends a supervised server with all that it started (bin/mcp-supervise)",
-        "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority",
-        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.1.1)",
-        "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject"
+        "kariricode/authorization": "Decides each call and each repeated call, through Integration\\Authorization\\AuthorizerAuthority (^5.3)",
+        "kariricode/idempotency": "Keeps the key, the effect and the result of a tool in one transaction, through Integration\\Idempotency\\OnceInTransaction (^1.2)",
+        "kariricode/openapi": "Generates the schemas of a tool from its two types, through Integration\\OpenApi\\TypedObject (^3.2)"
     },
     "bin": [
         "bin/mcp-supervise"
@@ -59,7 +64,7 @@
         }
     },
     "scripts": {
-        "spec-check": "tests/spec_check.sh",
+        "spec-check": "kcode --no-docker spec:check",
         "cs-check": "kcode cs:fix --check",
         "cs-fix": "kcode cs:fix",
         "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
@@ -73,7 +78,16 @@
         "test-fail-closed": "kcode test --group=fail-closed",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
+            "kcode test --filter=UnderInfectionTest",
             "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
+        "coverage": [
+            "kcode test --coverage --coverage-clover=build/coverage.xml",
+            "@php tools/quality/coverage.php build/coverage.xml"
+        ],
+        "perf-cachegrind": [
+            "Composer\\Config::disableProcessTimeout",
+            "tools/quality/count-instructions.sh"
         ],
         "docs-check": [
             "kcode --no-docker docs:verify",
@@ -86,7 +100,8 @@
             "@composer audit --locked",
             "@composer audit --locked --working-dir=.kcode",
             "kcode secret:scan --self-test",
-            "kcode secret:scan"
+            "kcode secret:scan",
+            "kcode test --group=fail-closed"
         ],
         "sbom": "kcode sbom sbom.cdx.json",
         "check": [
@@ -109,13 +124,16 @@
     "prefer-stable": true,
     "extra": {
         "kariricode": {
-            "spec": "4.9.0",
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.12.0",
             "error-code-range": "MCP 5600–5699"
         }
-    },
-    "repositories": [{
-            "type": "vcs",
-            "url": "https://github.com/KaririCode-PHP/idempotency",
-            "no-api": true
-        }]
+    }
 }

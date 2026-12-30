@@ -2,7 +2,7 @@
 
 - Status: Accepted on 2026-12-22 for the revision `2026-07-28` over stdio, and for
   nothing else. HTTP, any other revision and optional extensions need a decision of
-  their own. It admits no runtime code. The choice between the SDK and a codec of our
+  their own. It brings no runtime code. The choice between the SDK and a codec of our
   own is settled by [ADR-002](ADR-002-protocol-codec.md).
 - Date: 2026-12-22
 
@@ -27,7 +27,7 @@ Use a narrow boundary around a tested protocol implementation. Initial
 experiments must evaluate a pinned upstream implementation and authoritative
 schemas for the 2026-07-28 protocol with stdio. Keep an explicitly opted-in
 legacy profile isolated from modern traffic; disable unimplemented
-capabilities. Remote HTTP and optional extensions require independent admission.
+capabilities. Remote HTTP and optional extensions need a decision of their own.
 
 Evaluate the official PHP SDK before creating a custom parser or transport.
 Inspect its actual dependency graph, version/API stability, isolation behavior,

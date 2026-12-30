@@ -23,17 +23,19 @@ final class SupervisorLimitsTest extends TestCase
     }
 
     #[Test]
-    #[TestWith(['callMilliseconds', 0])]
-    #[TestWith(['callMilliseconds', 86_400_001])]
-    #[TestWith(['memoryBytes', 0])]
-    #[TestWith(['writtenBytes', 0])]
-    #[TestWith(['processes', -1])]
-    #[TestWith(['processes', 32_769])]
-    public function aLimitOutOfItsRangeIsRefused(string $limit, int $value): void
+    #[TestWith(['callMilliseconds', 0, 86_400_000])]
+    #[TestWith(['callMilliseconds', 86_400_001, 86_400_000])]
+    #[TestWith(['memoryBytes', 0, PHP_INT_MAX])]
+    #[TestWith(['writtenBytes', 0, PHP_INT_MAX])]
+    #[TestWith(['processes', -1, 32_768])]
+    #[TestWith(['processes', 32_769, 32_768])]
+    public function aLimitOutOfItsRangeIsRefused(string $limit, int $value, int $most): void
     {
-        $this->expectException(InvalidLimitException::class);
-        $this->expectExceptionMessage("{$limit} goes from ");
-
-        new SupervisorLimits(...[...self::LEAST, $limit => $value]);
+        try {
+            new SupervisorLimits(...[...self::LEAST, $limit => $value]);
+            self::fail("{$limit} takes {$value}");
+        } catch (InvalidLimitException $refused) {
+            self::assertSame([$limit, self::LEAST[$limit] ?? null, $most], [$refused->limit, $refused->least, $refused->most]);
+        }
     }
 }

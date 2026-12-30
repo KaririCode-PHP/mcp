@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-22
+- Refined by: [ADR-008](ADR-008-after-the-wait.md)
 
 ## Context
 

@@ -13,8 +13,8 @@ use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
- * REUSE-NEG-05: the client repeats a call after the server died. Both servers
- * are processes of their own, and all they share is the database.
+ * The client repeats a call after the server died. Both servers are processes
+ * of their own, and all they share is the database.
  */
 #[Group('fail-closed')]
 #[RequiresPhpExtension('posix')]

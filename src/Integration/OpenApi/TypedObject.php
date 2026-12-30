@@ -31,12 +31,26 @@ use Override;
  *
  * Example:
  *
- *     final readonly class InvoiceNumber
- *     {
- *         public function __construct(#[Property(description: 'As printed.', minimum: 1)] public int $number) {}
- *     }
+ * ```php
+ * use KaririCode\Mcp\Integration\OpenApi\TypedObject;
+ * use KaririCode\OpenApi\Attribute\Property;
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
  *
- *     TypedObject::of(InvoiceNumber::class)->read(new JsonObject(['number' => 42]));   // InvoiceNumber
+ * final readonly class InvoiceNumber
+ * {
+ *     public function __construct(
+ *         #[Property(description: 'As printed.', minimum: 1)]
+ *         public int $number,
+ *     ) {}
+ * }
+ * $type = TypedObject::of(InvoiceNumber::class);
+ * $invoice = $type->read(new JsonObject(['number' => 42]));
+ *
+ * assert($invoice instanceof InvoiceNumber && $invoice->number === 42);
+ * assert(CanonicalJson::of($type->write($invoice)) === '{"number":42}');
+ * assert(str_contains(CanonicalJson::of($type->schema), '"additionalProperties":false'));
+ * ```
  *
  * References: KC-AI-007-R03, R10; ADR-004.
  *
@@ -44,19 +58,17 @@ use Override;
  *
  * @implements ToolType<T>
  *
- * @api
+ * @experimental
  */
 final readonly class TypedObject implements ToolType
 {
     public JsonObject $schema;
 
     /**
-     * @param class-string<T> $class
+     * @param Binding<T, JsonObject> $binding
      */
-    private function __construct(
-        private string $class,
-        private Binding $binding,
-    ) {
+    private function __construct(private Binding $binding)
+    {
         $this->schema = $binding->shape->schema;
     }
 
@@ -72,9 +84,9 @@ final readonly class TypedObject implements ToolType
     public static function of(string $class): self
     {
         try {
-            return new self($class, new TypeReader(new SchemaGenerator()->generate($class))->read($class));
+            return new self(new TypeReader(new SchemaGenerator()->generate($class))->read($class));
         } catch (OpenApiException $refused) {
-            throw UnsupportedTypeException::because($class, 'kariricode/openapi has no schema for it (' . $refused->getMessage() . ')');
+            throw UnsupportedTypeException::withoutSchema($class, $refused);
         }
     }
 
@@ -82,19 +94,16 @@ final readonly class TypedObject implements ToolType
     public function read(JsonObject $value): object
     {
         $broken = $this->binding->shape->broken($value, 'arguments');
-        /** @var mixed $object Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        $object = $broken === null ? ($this->binding->toPhp)($value) : null;
 
-        return $object instanceof $this->class ? $object : throw RefusedValueException::because((string) $broken);
+        return $broken === null ? ($this->binding->toPhp)($value) : throw RefusedValueException::doesNotFit($broken);
     }
 
     #[Override]
     public function write(object $value): JsonObject
     {
-        /** @var mixed $json Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        $json = ($this->binding->toJson)($value);
+        $json = ($this->binding->toJson)($value, 'result');
         $broken = $this->binding->shape->broken($json, 'result');
 
-        return $json instanceof JsonObject && $broken === null ? $json : throw InvalidResultException::because((string) $broken);
+        return $broken === null ? $json : throw InvalidResultException::doesNotFit($broken);
     }
 }

@@ -40,12 +40,12 @@ A compatibility proof, kept outside the manifest, tests the codec first:
 2. the official conformance framework accepts the server;
 3. the client of the official SDK exchanges messages with it.
 
-No runtime code is admitted before the proof passes (KC-AI-007-R01, R05).
+The package gets no runtime code before the proof passes (KC-AI-007-R01, R05).
 
 This record is reviewed if the proof fails, or when `mcp/schema` has its first
 tagged release.
 
-The proof was admitted on 2026-12-22, for the profile that its
+The proof passed on 2026-12-22, for the profile that its
 [record](../quality/M0-CODEC-PROOF.md) describes.
 
 ## Consequences
@@ -53,7 +53,7 @@ The proof was admitted on 2026-12-22, for the profile that its
 - The package keeps zero third-party runtime dependencies.
 - Each revision of the protocol is our work: its messages, its error codes and a
   new proof.
-- Streamable HTTP keeps its own admission (KC-AI-007-R11). This record does not
+- Streamable HTTP needs a decision of its own (KC-AI-007-R11). This record does not
   settle who implements it.
 - Devkit has an MCP server of its own for development tools, and a production
   dependency on Devkit is forbidden. The two codecs stay separate, so a fix in
@@ -68,7 +68,7 @@ The proof was admitted on 2026-12-22, for the profile that its
   Rejected today: it has no tagged release, and it would still be a third-party
   runtime dependency with an experimental API.
 - **The SDK behind an adapter in `Integration/`.** Rejected for the first delivery:
-  two implementations of the same messages to admit.
+  two implementations of the same messages to test.
 - **The codec of Devkit.** Rejected: the component specification forbids a
   production dependency on Devkit.
 

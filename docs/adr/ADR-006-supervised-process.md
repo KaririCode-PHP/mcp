@@ -2,7 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-22
-- Refinement accepted: 2026-12-25 (maintainer decision); implementation and admission are pending.
+- Refinement accepted: 2026-12-25 (maintainer decision), and part of the release 0.1.0
+- Refined by: [ADR-008](ADR-008-after-the-wait.md)
 
 ## Context
 
@@ -43,12 +44,12 @@ it writes, and a child process inherits the streams of the protocol.
 
 ## Accepted refinement: acknowledged writing epochs
 
-The second adversarial review of revision `34290d9101a16ad9e61cd44c7bcb24662feb2185` found
+A test of the first implementation found
 that a fast-exiting writer of 4,096 bytes was reported as Finished in eight of eight runs
 against a 128-byte limit. The one-way pulse cannot identify when the two output pipes
 cross message boundaries: 96 + 96 valid bytes and 160 + 32 invalid bytes can produce
 the same 192 identical bytes and the pulse sequence `1010`. Reordering polls is not a
-solution. See the [review record](../quality/M1-RUNTIME.md#second-review-of-supervision).
+solution. See [what was observed](../quality/M1-RUNTIME.md#which-message-a-byte-belongs-to).
 
 The following constraints supersede the original one-way pulse; R09 and the public MCP
 stdio wire format remain unchanged.
@@ -78,7 +79,7 @@ stdio wire format remain unchanged.
    against adversarial tools and escaped descendants; user-space polling is not a
    security sandbox.
 6. The server and reference supervisor upgrade together. Version mismatches, including
-   the legacy pulse, fail closed; a legacy process is not R09-admitted by silently
+   the legacy pulse, fail closed; a legacy process does not meet R09 by silently
    switching accounting modes. The existing public MCP compatibility profile is preserved.
 7. Account both stdout and stderr against the configured per-epoch limit before forwarding
    excess bytes. A failed epoch terminates the process tree with an accurate failure
@@ -89,7 +90,7 @@ The research prototype passed 270 process-pipe and backpressure controls. A sepa
 16-run forked-process witness showed that a surviving writer can write after an empty
 pipe check and before acknowledgement. A handshake by itself is therefore insufficient.
 
-### Acceptance before C6 or M1 can be admitted
+### What has to be tested
 
 - Distinguish 96 + 96 (success) from 160 + 32 (failure), 128 from 129, combined stdout
   and stderr, repeated epochs, incomplete active EOF, and final idle output.
@@ -101,8 +102,7 @@ pipe check and before acknowledgement. A handshake by itself is therefore insuff
 - Run the official DevKit gates, positive/negative controls, fault injection and
   differential tests in PHP 8.4 and 8.5. Measure latency and instruction cost against
   the existing profile. Preserve existing limits and evidence requirements.
-- Keep C6 and M1 in review until the production implementation and independent
-  acceptance evidence satisfy the criteria. The standalone prototype is not admission.
+- Test the implementation itself. What the prototype showed does not count for it.
 
 ## Consequences
 

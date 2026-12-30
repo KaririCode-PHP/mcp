@@ -11,6 +11,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 /**
  * What every request of 2026-07-28 says about itself in params._meta. There
  * is no handshake, so nothing is taken from an earlier request.
+ *
+ * @internal
  */
 final readonly class RequestMeta
 {
@@ -19,6 +21,10 @@ final readonly class RequestMeta
     /** A traceparent of W3C Trace Context. */
     private const string TRACE = '/\A[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}\z/';
 
+    /**
+     * @param string|null $key   the idempotency key of a call to a tool that changes something
+     * @param string|null $trace the trace that the client says the request belongs to
+     */
     private function __construct(
         private JsonObject $capabilities,
         public int|string|null $progressToken,
@@ -84,7 +90,7 @@ final readonly class RequestMeta
 
         $broken = self::shape()->broken($meta, '_meta');
 
-        return $broken === null ? new self(capabilities: $capabilities, progressToken: $token, key: Operation::key($meta->members[Operation::KEY_NAME] ?? null), trace: self::trace($meta->members['traceparent'] ?? null)) : self::refused($request, $broken);
+        return $broken === null ? new self(capabilities: $capabilities, progressToken: $token, key: Operation::key($meta->members[Operation::KEY_NAME] ?? null), trace: self::trace($meta->members['traceparent'] ?? null)) : self::refused($request, $broken->message);
     }
 
     /** The trace of the client, for the log. A text of another form is not one, and is left out. */
@@ -102,7 +108,7 @@ final readonly class RequestMeta
         $any = Shape::object();
         $text = Shape::text();
         $icon = Shape::object(
-            members: ['src' => $text, 'mimeType' => $text, 'sizes' => Shape::listOf($text), 'theme' => Shape::oneOf('dark', 'light')],
+            members: ['src' => $text, 'mimeType' => $text, 'sizes' => Shape::listOf($text), 'theme' => Shape::oneOf(['dark', 'light'])],
             required: ['src'],
         );
 
@@ -118,7 +124,7 @@ final readonly class RequestMeta
                 members: ['name' => $text, 'version' => $text, 'title' => $text, 'description' => $text, 'websiteUrl' => $text, 'icons' => Shape::listOf($icon)],
                 required: ['name', 'version'],
             ),
-            self::PREFIX . 'logLevel' => Shape::oneOf('debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'),
+            self::PREFIX . 'logLevel' => Shape::oneOf(['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency']),
         ]);
     }
 

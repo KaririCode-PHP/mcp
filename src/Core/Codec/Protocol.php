@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Mcp\Core\Codec;
 
+use KaririCode\Mcp\Exception\InvalidResultException;
 use KaririCode\Mcp\ValueObject\Operation;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use Psr\Log\LoggerInterface;
@@ -32,20 +33,47 @@ final readonly class Protocol
     ) {}
 
     /**
+     * The answer to a request, or to a message that the reader refused.
+     *
      * What fails here is written to the log by its class and place only: a
-     * message can hold data of the tool. The client reads "Internal error."
+     * message can hold data of the tool. The rule that a result broke has
+     * none. The trace leads to the record of the call. The client reads
+     * "Internal error." When this record cannot be written either, the
+     * exception of the log ends the server.
      */
-    public function answer(Request $request, Connection $connection): Success|Failure
+    public function answer(Request|Failure $message, Connection $connection): Success|Failure
     {
+        $meta = null;
+
         try {
-            $meta = RequestMeta::of($request);
+            if ($message instanceof Failure) {
+                return $this->refuse($message);
+            }
 
-            return $meta instanceof Failure ? $meta : $this->served(request: $request, meta: $meta, connection: $connection);
+            $meta = RequestMeta::of($message);
+
+            return $meta instanceof Failure ? $this->refuse($meta) : $this->served(request: $message, meta: $meta, connection: $connection);
         } catch (Throwable $thrown) {
-            $this->log->error('MCP request failed', ['exception' => $thrown::class, 'at' => basename($thrown->getFile()) . ':' . $thrown->getLine()]);
+            $this->log->error('MCP request failed', [
+                'exception' => $thrown::class,
+                'at' => basename($thrown->getFile()) . ':' . $thrown->getLine(),
+                'rule' => $thrown instanceof InvalidResultException ? $thrown->violation?->message : null,
+                'trace' => $meta instanceof RequestMeta ? $meta->trace : null,
+            ]);
 
-            return Failure::internal($request->id);
+            return Failure::internal($message->id);
         }
+    }
+
+    /**
+     * Refuses a message whose call did not begin, and leaves one record of it. The text of a Failure is one of this library,
+     * so only the trace is of the client. Most messages end here before anybody asks for the person: the record names none.
+     */
+    private function refuse(Failure $failure, ?RequestMeta $meta = null): Failure
+    {
+        $this->log->notice('MCP message refused', ['code' => $failure->code->value, 'reason' => $failure->message, 'trace' => $meta?->trace]);
+
+        return $failure;
     }
 
     private function served(Request $request, RequestMeta $meta, Connection $connection): Success|Failure
@@ -53,10 +81,10 @@ final readonly class Protocol
         return match ($request->method) {
             'server/discover' => $this->cacheable($request, ['supportedVersions' => [self::REVISION], 'capabilities' => $this->capabilities()]),
             'tools/list' => array_key_exists('cursor', $request->params->members)
-                ? Failure::invalidParams($request->id, 'unknown cursor')
+                ? $this->refuse(Failure::invalidParams($request->id, 'unknown cursor'), $meta)
                 : $this->cacheable($request, ['tools' => $this->tools->definitions()]),
             'tools/call' => $this->call(request: $request, meta: $meta, connection: $connection),
-            default => Failure::methodNotFound($request->id),
+            default => $this->refuse(Failure::methodNotFound($request->id), $meta),
         };
     }
 
@@ -76,26 +104,26 @@ final readonly class Protocol
         $params = CallParams::of($request);
 
         if ($params instanceof Failure) {
-            return $params;
+            return $this->refuse($params, $meta);
         }
 
-        if (!$this->tools->has($params->name)) {
+        if (!$this->tools->has($params->name, $meta->trace)) {
             return Failure::unknownTool($request->id);
         }
 
         $refusal = $this->lacks(request: $request, tool: $params->name, meta: $meta);
 
         if ($refusal !== null) {
-            return $refusal;
+            return $this->refuse($refusal, $meta);
         }
 
-        $result = $this->tools->call($params->name, new Call(
-            arguments: $params->arguments,
-            connection: $connection,
-            progressToken: $meta->progressToken,
-            key: $meta->key,
-            trace: $meta->trace,
-        ));
+        $call = new Call(arguments: $params->arguments, meta: $meta, connection: $connection);
+
+        try {
+            $result = $this->tools->call($params->name, $call);
+        } finally {
+            $call->end();
+        }
 
         return $result === null ? Failure::unknownTool($request->id) : $this->success($request, $result->members);
     }

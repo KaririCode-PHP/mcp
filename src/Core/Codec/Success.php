@@ -8,6 +8,8 @@ use KaririCode\Serializer\ValueObject\JsonObject;
 
 /**
  * The answer to a request that was served.
+ *
+ * @internal
  */
 final readonly class Success
 {
